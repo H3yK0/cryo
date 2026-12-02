@@ -49,6 +49,7 @@ class LockFlowTest {
             r.settings.clear()
             SettingsRepository(app, sandbox = true).clear()
             io.github.h3yk0.cryo.notify.AlertState(app).reminderAsked = true
+            markMonthClosedSeen(app)
             val acc = r.repo.saveAccount(Account(name = "Minha conta", type = AccountType.CHECKING, initialBalance = 50000, color = Palette.pick(1)))
             r.settings.setDefaultAccount(acc)
             r.settings.setOnboardingDone(true)
@@ -165,6 +166,11 @@ class LockFlowTest {
         rule.onNode(androidx.compose.ui.test.hasContentDescription("Perfil e ajustes")).performClick()
         waitText("Todos os ajustes")
         rule.onNode(androidx.compose.ui.test.hasText("Todos os ajustes")).performClick()
+        // Desde a 1.8 a Aparência tem mais linhas (a cor do tema, as animações, as datas festivas): a parte da privacidade
+        // fica abaixo da dobra, então espera a lista dos Ajustes e rola até ela.
+        waitFor { rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty() && exists("Aparência") }
+        rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[0]
+            .performScrollToNode(androidx.compose.ui.test.hasText("Privacidade e segurança"))
         waitText("Privacidade e segurança")
         rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[0]
             .performScrollToNode(androidx.compose.ui.test.hasText("Modo privacidade"))

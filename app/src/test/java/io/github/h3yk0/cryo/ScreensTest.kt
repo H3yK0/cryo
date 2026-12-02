@@ -97,8 +97,24 @@ class TestApp : Application() {
         io.github.h3yk0.cryo.data.GuideStore(this).enabled = false
         // RF-FES-07: e as datas festivas também (as imagens da loja nunca ganham enfeites; FestiveFlowTest liga).
         io.github.h3yk0.cryo.ui.components.Festive.enabled = false
+        // RF-MOM-04: nos dias 1 a 3 do mês, a primeira abertura mostra "como o mês passado fechou", numa janela por cima de
+        // tudo (os testes de tela achavam duas raízes e os toques não chegavam). Os testes começam com ele já visto; o
+        // momento tem os testes dele (MomentsTest, Screens17Test).
+        markMonthClosedSeen(this)
     }
 }
+
+/** O momento "como o mês passado fechou" (RF-MOM-04) do mês de hoje dado por visto. */
+fun markMonthClosedSeen(ctx: Context) {
+    val prev = LocalDate.now().minusMonths(1)
+    io.github.h3yk0.cryo.notify.AlertState(ctx).markMoment("month:" + (prev.year * 100 + prev.monthValue))
+}
+
+/**
+ * Um dia do meio do mês, para os testes que dependem dos dados do mês de "hoje": no começo do mês ainda não entrou o
+ * salário, há poucas categorias de gasto e nenhuma conta venceu. Do dia 15 em diante é hoje; antes, o dia 20 do mês passado.
+ */
+fun midMonthDay(now: LocalDate = LocalDate.now()): LocalDate = if (now.dayOfMonth >= 15) now else now.minusMonths(1).withDayOfMonth(20)
 
 /** Gera imagens das telas com dados de exemplo, para revisar o visual sem um celular. */
 @RunWith(RobolectricTestRunner::class)

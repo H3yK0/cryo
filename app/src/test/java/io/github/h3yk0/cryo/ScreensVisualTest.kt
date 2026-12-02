@@ -61,7 +61,7 @@ class ScreensVisualTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var c: AppContainer
-    private val day = LocalDate.now()
+    private val day = midMonthDay()
     private val settings = AppSettings(onboardingDone = true, defaultAccountId = 1, dynamicColor = false, userName = "Marina")
 
     @Before fun setUp() {

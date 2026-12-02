@@ -78,7 +78,7 @@ class InsightsFlowTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var c: AppContainer
-    private val day = LocalDate.now()
+    private val day = midMonthDay()
     private val settings = AppSettings(onboardingDone = true, dynamicColor = false, userName = "Marina")
 
     @Before fun setUp() {

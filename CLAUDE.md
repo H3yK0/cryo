@@ -483,6 +483,8 @@ Direta** (PRC-12): uma ordem do Hanry em forma de lista ("AD1: ..."), que vai di
 
 00. **1.8** (`versionCode` 13): as LAs 1, 2 e 4 a 12 (DLA de 24/11/2026). Commit em `versao-1.8` em 02/12/2026 ("pode salvar
     e commitar"); o APK vai para ele testar; **push de `versao-1.8` e `main` só no "pode publicar"**, e as Releases são dele.
+    Suíte inteira: 1.227 testes; as 12 falhas da primeira rodada eram dos testes que dependiam do dia (corrigidos, seção 10)
+    e de um teste da tela de Ajustes que esperava ver a privacidade sem rolar.
     Depois da 1.8, as alterações novas que ele tem vão para a **1.9** (LA → DLA → código, ou AD).
 0. **1.7** (`versionCode` 12, branch `versao-1.7`): os lotes LA1–LA12 da 1.7, menos a LA5 (DLA aprovada em 23/11/2026). APK
    `Cryo-1.7.apk` (SHA-256 `7b8fe0de4d0bd956ad47b29f8e638c3f226f2dcd352a7f649b251d374d157af0`) entregue para ele testar em 23/11/2026; nada de commit nem push antes do
@@ -897,6 +899,12 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
   uma imagem estável, comece o teste já com os ajustes lidos (`remember { runBlocking { c.settings.current() } }`).
 - **Arrumação parcial não move nada**: `ScreenLayout` só reordena o que está na ordem guardada; o app sempre guarda a ordem
   inteira (`moved`). Teste com a ordem inteira.
+- **Testes que usam o dia de hoje** (suíte de 02/12/2026: 11 falhas que aconteciam igual no código da 1.7): nos dias 1 a 3
+  do mês, a primeira abertura mostra "como o mês passado fechou" (RF-MOM-04), uma janela por cima de tudo (o teste acha duas
+  raízes e os toques não chegam); e no começo do mês os dados do mês são poucos (ainda sem salário, poucas categorias de
+  gasto, nenhuma conta vencida). O `TestApp` dá o momento por visto (`markMonthClosedSeen`, também nos fluxos com o
+  `CryoApp`), e os testes que dependem dos dados do mês usam `midMonthDay()` (hoje, do dia 15 em diante; antes, o dia 20
+  do mês passado).
 - **Imagem de tela sem `@GraphicsMode(GraphicsMode.Mode.NATIVE)`**: o Roborazzi grava um "dump" (caixas coloridas com
   textos) em vez da tela. Toda classe que tira imagem precisa da anotação.
 - **Duas rodadas do Gradle ao mesmo tempo** corrompem o cache incremental do Kotlin ("Storage ... is already registered",
