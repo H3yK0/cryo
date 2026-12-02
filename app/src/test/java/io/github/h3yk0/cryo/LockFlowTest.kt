@@ -129,7 +129,10 @@ class LockFlowTest {
         waitText("Cryo bloqueado")
     }
 
-    /** RF-BLQ-07 (ERR-070, issue #7): o modo privacidade protege a janela; sem ele, ou sem o bloqueio, não (Android 13+). */
+    /**
+     * RF-BLQ-07 (ERR-070, issue #7): o modo privacidade protege a janela; sem ele, não (Android 13+). Desde a 1.8 (RF-BLQ-09,
+     * LA8, decisão do Hanry), desligar o bloqueio não desliga o modo privacidade: a proteção continua até a pessoa desligá-la.
+     */
     @Test fun modoPrivacidadeProtegeAJanela() {
         fun secure() = rule.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
         lockWith(60, privacy = true)
@@ -138,10 +141,21 @@ class LockFlowTest {
         waitFor { !secure() }
         runBlocking { app.real.settings.setPrivacyMode(true) }
         waitFor { secure() }
-        // Desligar o bloqueio desliga a proteção.
+        // RF-BLQ-09: sem o bloqueio, o modo privacidade continua protegendo.
         runBlocking { app.real.settings.setLock(false) }
+        rule.waitForIdle()
+        assertTrue(secure())
+        runBlocking { app.real.settings.setPrivacyMode(false) }
         waitFor { !secure() }
         assertFalse(secure())
+    }
+
+    /** RF-BLQ-09 (1.8, LA8): o modo privacidade sozinho, sem o bloqueio do app, já protege a janela. */
+    @Test fun modoPrivacidadeSemBloqueio() {
+        fun secure() = rule.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+        runBlocking { app.real.settings.setLock(false); app.real.settings.setPrivacyMode(true) }
+        waitFor { secure() }
+        assertTrue(secure())
     }
 
     /** Imagem 133: Ajustes › Privacidade e segurança com o bloqueio ligado ("Bloquear de novo" e o modo privacidade). */

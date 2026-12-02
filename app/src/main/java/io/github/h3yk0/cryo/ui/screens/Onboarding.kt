@@ -163,7 +163,7 @@ fun OnboardingScreen() {
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(),
     ) {
         // DS-MOV-09: a barra de progresso anda com suavidade.
-        val progress by animateFloatAsState((step + 1f) / Step.COUNT, tween(Motion.MEDIUM, easing = Motion.Emphasized), label = "progresso")
+        val progress by animateFloatAsState((step + 1f) / Step.COUNT, io.github.h3yk0.cryo.ui.components.motion(tween(Motion.MEDIUM, easing = Motion.Emphasized)), label = "progresso")
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp))
         AnimatedContent(step, modifier = Modifier.weight(1f), transitionSpec = { steps() }, label = "onboarding") { s ->
             if (s == Step.TOUR) {
@@ -239,8 +239,8 @@ fun OnboardingScreen() {
                         // DS-MOV-09: os campos do cartão se abrem com a altura animada.
                         AnimatedVisibility(
                             hasCard,
-                            enter = expandVertically(tween(Motion.MEDIUM, easing = Motion.Emphasized)) + fadeIn(tween(Motion.MEDIUM)),
-                            exit = shrinkVertically(tween(Motion.MEDIUM, easing = Motion.Emphasized)) + fadeOut(tween(Motion.SHORT)),
+                            enter = io.github.h3yk0.cryo.ui.components.motionEnter(expandVertically(tween(Motion.MEDIUM, easing = Motion.Emphasized)) + fadeIn(tween(Motion.MEDIUM))),
+                            exit = io.github.h3yk0.cryo.ui.components.motionExit(shrinkVertically(tween(Motion.MEDIUM, easing = Motion.Emphasized)) + fadeOut(tween(Motion.SHORT))),
                         ) { Column {
                             OutlinedTextField(
                                 cardName, { cardName = it }, label = { Text(Res.s(R.string.wallet_nome_cartao)) }, singleLine = true,

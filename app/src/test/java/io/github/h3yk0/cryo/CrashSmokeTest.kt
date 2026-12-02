@@ -203,7 +203,31 @@ class CrashSmokeTest {
             },
             // RF-WID-02: a tela de editar o widget (uma Activity própria, sem dados).
             "editar o widget" to { WidgetConfigScreen(WidgetConfig()) {} },
+            // 1.8 (DLA de 24/11/2026): a cor do tema (com a cor livre aberta), as datas festivas, o fluxo em Pizza, o Início no
+            // Natal e no Réveillon (com as animações) e o app numa cor gerada.
+            "cor do tema" to { io.github.h3yk0.cryo.ui.screens.ThemeScreen() },
+            "cor do tema, cor livre" to {
+                CompositionLocalProvider(LocalSettings provides LocalSettings.current.copy(themeColor = "custom", themeCustom = io.github.h3yk0.cryo.ui.theme.ThemeChoice.packCustom(120.0, 0.2))) {
+                    io.github.h3yk0.cryo.ui.screens.ThemeScreen()
+                }
+            },
+            "datas festivas" to { io.github.h3yk0.cryo.ui.screens.FestiveScreen() },
+            "fluxo em pizza" to { CompositionLocalProvider(LocalSettings provides LocalSettings.current.copy(flowView = 2)) { InsightsScreen() } },
+            "início no natal" to { festive(java.time.LocalDate.of(2026, 12, 20)) { HomeScreen() } },
+            "início no réveillon" to { festive(java.time.LocalDate.of(2026, 12, 31)) { HomeScreen() } },
+            "app no grafite" to {
+                io.github.h3yk0.cryo.ui.theme.CryoThemeFor(io.github.h3yk0.cryo.ui.theme.ThemeChoice.Preset(io.github.h3yk0.cryo.ui.theme.ThemeColor.GRAFITE), dark = false) { HomeScreen() }
+            },
         )
+    }
+
+    /** As datas festivas ligadas só nesta tela (o TestApp as desliga), num dia de festa. */
+    @androidx.compose.runtime.Composable
+    private fun festive(day: java.time.LocalDate, content: @androidx.compose.runtime.Composable () -> Unit) {
+        // Liga antes de a tela compor (a data festiva é lida na primeira composição) e desliga ao sair.
+        io.github.h3yk0.cryo.ui.components.Festive.enabled = true
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { io.github.h3yk0.cryo.ui.components.Festive.enabled = false } }
+        CompositionLocalProvider(io.github.h3yk0.cryo.ui.components.LocalFixedToday provides day, content = content)
     }
 
     private fun openAll(settings: AppSettings, dark: Boolean = false) {

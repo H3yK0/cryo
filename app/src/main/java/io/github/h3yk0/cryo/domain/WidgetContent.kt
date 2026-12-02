@@ -34,6 +34,12 @@ data class WidgetConfig(
 /** Uma linha do widget: o nome, um detalhe curto (quando vence) e o valor. */
 data class WidgetRow(val name: String, val detail: String, val amount: Long)
 
+/**
+ * RF-WID-08 (1.8, LA11): o segundo número do widget (embaixo à direita, como a máxima e a mínima no widget do clima):
+ * quanto dá por dia até o fim do mês ou, sem sobra, a próxima conta a pagar.
+ */
+data class WidgetSecond(val label: String, val value: Long)
+
 /** Uma barra do widget (orçamento ou meta): o nome, quanto já foi (0 a 1, pode passar de 1) e o detalhe. */
 data class WidgetBar(val name: String, val ratio: Float, val detail: String, val color: Int)
 
@@ -51,6 +57,8 @@ data class WidgetContent(
     val config: WidgetConfig,
     /** Ainda não há dados no Cryo. */
     val empty: Boolean,
+    /** RF-WID-08: o segundo número (null = nada a mostrar). */
+    val second: WidgetSecond? = null,
 )
 
 /**
@@ -95,7 +103,24 @@ object WidgetContents {
                 val r = l.goalSaved(g.id).toFloat() / g.target
                 WidgetBar(g.name, r, Num.percent((r * 100).toInt()), g.color)
             }
-        return WidgetContent(label, value, sign, hint, bills, budgets, goals, config, empty)
+        return WidgetContent(label, value, sign, hint, bills, budgets, goals, config, empty, second(l, ym, config.main))
+    }
+
+    /**
+     * RF-WID-08: quanto dá por dia até o fim do mês (a mesma conta do Início); sem sobra, a próxima conta a pagar (deste mês
+     * ou do que vem). No Geral, quanto do que resta dele dá por dia.
+     */
+    private fun second(l: Ledger, ym: YearMonth, main: WidgetMain): WidgetSecond? {
+        val daysLeft = (ym.lengthOfMonth() - l.today.dayOfMonth + 1).coerceAtLeast(1)
+        val perDay = when (main) {
+            WidgetMain.GENERAL -> GeneralBudget.usage(l, ym)?.remaining?.takeIf { it > 0 }?.let { it / daysLeft } ?: 0L
+            else -> MonthEnds.of(l).perDay
+        }
+        if (perDay > 0) return WidgetSecond(Res.s(R.string.widget_second_per_day), perDay)
+        val next = (l.billStatuses(ym) + l.billStatuses(ym.plusMonths(1)))
+            .filter { it.payment == null && it.bill.kind == CategoryKind.EXPENSE }
+            .minByOrNull { it.due } ?: return null
+        return WidgetSecond(next.bill.name + " · " + Dates.relative(next.due, l.today), next.bill.amount)
     }
 
     private data class Main(val label: String, val value: Long?, val sign: Int, val hint: String?)

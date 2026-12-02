@@ -43,12 +43,16 @@ object LockRules {
         ownLaunchAt > 0 && stoppedAt >= ownLaunchAt && stoppedAt - ownLaunchAt <= OWN_LAUNCH_WINDOW_MS
 
     /**
-     * RF-BLQ-07 e RF-BLQ-05: a janela fica protegida (prints, gravações e a miniatura em Recentes saem pretos). Só com o
-     * bloqueio ligado. No Android 12 ou mais antigo ([sdk] < 33), é o único jeito de esconder a miniatura em Recentes, então
-     * ali vale sempre que o bloqueio está ligado; no 13 ou mais novo, só com o modo privacidade.
+     * RF-BLQ-07, RF-BLQ-09 e RF-BLQ-05: a janela fica protegida (prints, gravações e a miniatura em Recentes saem pretos).
+     * Desde a 1.8 (LA8), o modo privacidade vale **com ou sem o bloqueio**. No Android 12 ou mais antigo ([sdk] < 33),
+     * proteger a janela é o único jeito de esconder a miniatura em Recentes, então ali ela vale também sempre que o bloqueio
+     * está ligado.
      */
-    fun secure(lockOn: Boolean, privacy: Boolean, sdk: Int): Boolean = lockOn && (privacy || sdk < 33)
+    fun secure(lockOn: Boolean, privacy: Boolean, sdk: Int): Boolean = privacy || (lockOn && sdk < 33)
 
-    /** No Android 12 ou mais antigo, o modo privacidade não é escolha: com o bloqueio, a proteção já vem ligada. */
-    fun privacyLocked(sdk: Int): Boolean = sdk < 33
+    /**
+     * No Android 12 ou mais antigo, com o bloqueio ligado, o modo privacidade não é escolha: a proteção já vem ligada. Sem o
+     * bloqueio ([lockOn] falso), a chave fica livre (RF-BLQ-09).
+     */
+    fun privacyLocked(sdk: Int, lockOn: Boolean = true): Boolean = sdk < 33 && lockOn
 }

@@ -32,8 +32,8 @@ Scrivi o di' "pranzo 14 con bancomat" o "tv 1000 in 10 rate con carta di credito
 <li>Backup su file ed esportazione in foglio di calcolo (CSV)</li>
 </ul>
 
-<b>Design Material You</b>
-I colori seguono lo sfondo (Android 12 o più recente), con tema chiaro e scuro.
+<b>I tuoi colori</b>
+10 colori pronti, quelli dello sfondo (Android 12+) o un colore tuo, e l’icona e il widget lo seguono. Tema chiaro e scuro, e decorazioni di Natale e Capodanno.
 
 La voce viene capita sul telefono da Whisper: scarica una volta il modello vocale con il browser e Cryo controlla il file. Scrivere la frase funziona sempre.
 

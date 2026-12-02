@@ -298,8 +298,8 @@ fun GuideHost(place: GuidePlace?, ready: Boolean, blocked: Boolean, modifier: Mo
     BackHandler(enabled = visible) { c.guide.markLater(today); tip = null }
     AnimatedVisibility(
         visible, modifier,
-        enter = slideInVertically(tween(Motion.MEDIUM, easing = Motion.EmphasizedDecelerate)) { it / 2 } + fadeIn(tween(Motion.MEDIUM)),
-        exit = slideOutVertically(tween(Motion.SHORT, easing = Motion.EmphasizedAccelerate)) { it / 2 } + fadeOut(tween(Motion.SHORT)),
+        enter = motionEnter(slideInVertically(tween(Motion.MEDIUM, easing = Motion.EmphasizedDecelerate)) { it / 2 } + fadeIn(tween(Motion.MEDIUM))),
+        exit = motionExit(slideOutVertically(tween(Motion.SHORT, easing = Motion.EmphasizedAccelerate)) { it / 2 } + fadeOut(tween(Motion.SHORT))),
     ) {
         last?.let { l ->
             GuideTipCard(

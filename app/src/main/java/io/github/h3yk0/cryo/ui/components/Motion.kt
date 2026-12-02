@@ -59,6 +59,13 @@ object Motion {
     val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
     val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
+    /**
+     * RF-TEM-05 (1.8): "Animações do app" (Ajustes › Aparência). Desligada, as telas trocam na hora e as peças do Cryo
+     * aparecem já prontas, como no "Remover animações" do Android (que continua desligando tudo). A [MainActivity] copia
+     * dos ajustes; as animações das datas festivas têm a chave delas (RF-FES-05).
+     */
+    @Volatile var enabled: Boolean = true
+
     /** Quanto a tela desliza no eixo X (DS-MOV-02): um décimo da largura, só para mostrar a direção. */
     private const val SHIFT = 10
 
@@ -71,42 +78,42 @@ object Motion {
     /* ---------- DS-MOV-02: abrir e voltar telas (eixo X do Material) ---------- */
 
     /** A tela nova entra pela direita. */
-    fun forwardEnter(): EnterTransition =
+    fun forwardEnter(): EnterTransition = if (!enabled) EnterTransition.None else
         slideInHorizontally(tween(MEDIUM, easing = EmphasizedDecelerate)) { dir * it / SHIFT } +
             fadeIn(tween(MEDIUM - 90, delayMillis = 90, easing = EmphasizedDecelerate))
 
     /** A tela de baixo sai um pouco para a esquerda. */
-    fun forwardExit(): ExitTransition =
+    fun forwardExit(): ExitTransition = if (!enabled) ExitTransition.None else
         slideOutHorizontally(tween(MEDIUM, easing = EmphasizedAccelerate)) { -dir * it / SHIFT } +
             fadeOut(tween(90, easing = EmphasizedAccelerate))
 
     /** Ao voltar, a tela de baixo volta da esquerda. */
-    fun backEnter(): EnterTransition =
+    fun backEnter(): EnterTransition = if (!enabled) EnterTransition.None else
         slideInHorizontally(tween(MEDIUM, easing = EmphasizedDecelerate)) { -dir * it / SHIFT } +
             fadeIn(tween(MEDIUM - 90, delayMillis = 90, easing = EmphasizedDecelerate))
 
     /** Ao voltar, a tela de cima sai pela direita. */
-    fun backExit(): ExitTransition =
+    fun backExit(): ExitTransition = if (!enabled) ExitTransition.None else
         slideOutHorizontally(tween(MEDIUM, easing = EmphasizedAccelerate)) { dir * it / SHIFT } +
             fadeOut(tween(90, easing = EmphasizedAccelerate))
 
     /* ---------- DS-MOV-03: trocar de aba ("fade through") ---------- */
 
-    fun tabEnter(): EnterTransition =
+    fun tabEnter(): EnterTransition = if (!enabled) EnterTransition.None else
         fadeIn(tween(210, delayMillis = 90, easing = EmphasizedDecelerate)) +
             scaleIn(tween(210, delayMillis = 90, easing = EmphasizedDecelerate), initialScale = 0.94f)
 
-    fun tabExit(): ExitTransition = fadeOut(tween(90, easing = EmphasizedAccelerate))
+    fun tabExit(): ExitTransition = if (!enabled) ExitTransition.None else fadeOut(tween(90, easing = EmphasizedAccelerate))
 
     /**
      * RF-GES-01: trocar de aba arrastando: a tela nova entra pelo lado de onde o dedo veio e a antiga sai para o lado do
      * dedo ([fingerSign]: -1 = o dedo foi para a esquerda). O lado já é o do dedo, então vale igual em árabe e hebraico.
      */
-    fun swipeEnter(fingerSign: Int): EnterTransition =
+    fun swipeEnter(fingerSign: Int): EnterTransition = if (!enabled) EnterTransition.None else
         slideInHorizontally(tween(MEDIUM, easing = EmphasizedDecelerate)) { -fingerSign * it / 3 } +
             fadeIn(tween(MEDIUM - 90, delayMillis = 60, easing = EmphasizedDecelerate))
 
-    fun swipeExit(fingerSign: Int): ExitTransition =
+    fun swipeExit(fingerSign: Int): ExitTransition = if (!enabled) ExitTransition.None else
         slideOutHorizontally(tween(MEDIUM, easing = EmphasizedAccelerate)) { fingerSign * it / 3 } +
             fadeOut(tween(120, easing = EmphasizedAccelerate))
 
@@ -133,10 +140,25 @@ val LocalAppearAnimations = staticCompositionLocalOf { true }
 fun animationsOn(): Boolean {
     if (!LocalAppearAnimations.current) return false
     val ctx = LocalContext.current
-    return remember(ctx) {
-        runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f
-    }
+    return remember(ctx) { systemAnimationsOn(ctx) }
 }
+
+/** O "Remover animações" do Android está desligado (as animações do sistema andam). */
+fun systemAnimationsOn(ctx: android.content.Context): Boolean =
+    runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f
+
+/** RF-TEM-05 (1.8): a animação [spec], ou a troca na hora quando as animações do app estão desligadas. */
+@Composable
+fun <T> motion(spec: androidx.compose.animation.core.AnimationSpec<T>): androidx.compose.animation.core.AnimationSpec<T> =
+    if (animationsOn()) spec else androidx.compose.animation.core.snap()
+
+/** RF-TEM-05: a entrada [e] de uma peça que aparece, ou nenhuma com as animações do app desligadas. */
+@Composable
+fun motionEnter(e: EnterTransition): EnterTransition = if (animationsOn()) e else EnterTransition.None
+
+/** RF-TEM-05: a saída [e] de uma peça que some, ou nenhuma com as animações do app desligadas. */
+@Composable
+fun motionExit(e: ExitTransition): ExitTransition = if (animationsOn()) e else ExitTransition.None
 
 /**
  * DS-MOV-06: vai de 0 a 1 uma vez, quando a peça aparece (barras crescendo, gráfico se desenhando). Use o valor como fração

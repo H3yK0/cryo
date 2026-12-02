@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo
 
+import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.ui.test.onRoot
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -184,6 +186,49 @@ class InsightsFlowTest {
         rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription("Remover filtro de categoria")).fetchSemanticsNodes().isNotEmpty() }
         waitText(Dates.monthYear(prev, day))
         assertTrue(rule.onAllNodesWithText(target.label).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /**
+     * ERR-071 (RF-GES-04, LA1 da 1.8): o Voltar tem memória. Do Extrato aberto pelo fluxo, ele volta para Análises, e não para
+     * o Início (antes a tela era aberta fechando tudo até o Início).
+     */
+    @Test fun voltarDoExtratoVoltaParaAnalises() {
+        val target = ledger().moneyFlow(YearMonth.from(day)).destinations.first { it.categoryId != null }
+        app()
+        waitText("Saúde financeira")
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(target.label))
+        rule.waitForIdle()
+        rule.onAllNodesWithText(target.label)[0].performClick()
+        rule.waitForIdle()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription("Remover filtro de categoria")).fetchSemanticsNodes().isNotEmpty() }
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        waitText("Fluxo do dinheiro")
+        assertTrue("voltou para Análises", rule.onAllNodesWithText("Saldo em contas").fetchSemanticsNodes().isEmpty())
+        assertTrue(rule.onAllNodes(hasContentDescription("Remover filtro de categoria")).fetchSemanticsNodes().isEmpty())
+    }
+
+    /**
+     * RF-ANA-11 (1.8, LA6): a vista Pizza, dentro da caixa do fluxo, com a rosca dos gastos por categoria; o bloco solto
+     * "Gastos por categoria" saiu; tocar numa categoria abre o Extrato do mês filtrado por ela. Imagem 139.
+     */
+    @Test fun pizzaNaCaixaDoFluxo() {
+        val top = ledger().byCategory(YearMonth.from(day), io.github.h3yk0.cryo.data.db.CategoryKind.EXPENSE).first { it.category != null }
+        app()
+        waitText("Saúde financeira")
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Pizza"))
+        rule.onNodeWithText("Pizza").performClick()
+        rule.waitForIdle()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription("Gastos por categoria", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("a escolha fica guardada", 2, runBlocking { c.settings.current().flowView })
+        // O título "Gastos por categoria" fica só dentro da caixa do fluxo (na vista Pizza): o bloco solto saiu.
+        assertEquals("o bloco solto saiu", 1, rule.onAllNodesWithText("Gastos por categoria").fetchSemanticsNodes().size)
+        flowOnTop()
+        rule.onRoot().captureRoboImage("screenshots/139_analises_pizza.png")
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(top.category!!.name))
+        rule.onAllNodesWithText(top.category!!.name)[0].performClick()
+        rule.waitForIdle()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasContentDescription("Remover filtro de categoria")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** RF-ANA-10 e RF-EXT-12: "Outras categorias" abre o Extrato do mês só nas saídas. */

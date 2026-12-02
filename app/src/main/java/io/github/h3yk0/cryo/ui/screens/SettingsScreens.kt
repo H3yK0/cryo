@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import androidx.compose.material.icons.rounded.Favorite
 import io.github.h3yk0.cryo.voice.VoiceEngineKind
 import io.github.h3yk0.cryo.voice.VoiceSettings
 import io.github.h3yk0.cryo.voice.WhisperModelStore
@@ -21,6 +22,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.Palette as PaletteIcon
+import androidx.compose.material.icons.rounded.Celebration
+import io.github.h3yk0.cryo.ui.theme.themeChoice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.draw.clip
@@ -181,6 +188,7 @@ fun SettingsScreen() {
     var confirmErase by rememberSaveable { mutableStateOf(false) }
     var showMainAccount by rememberSaveable { mutableStateOf(false) }
     var showLockAfter by rememberSaveable { mutableStateOf(false) }
+    var showSupport by rememberSaveable { mutableStateOf(false) }
     val autoBackup by c.autoBackup.flow.collectAsState(initial = null)
     // O bloqueio vale para o app inteiro (no modo de teste, vem dos ajustes de verdade).
     val lock by c.lockSettings.flow.collectAsState(initial = null)
@@ -247,17 +255,15 @@ fun SettingsScreen() {
                         { m -> c.launch { c.settings.setTheme(m) } },
                     )
                     Spacer(Modifier.height(8.dp))
-                    if (Build.VERSION.SDK_INT >= 31) {
-                        SwitchRow(
-                            Res.s(R.string.settings_cores_papel_parede_material), s.dynamicColor,
-                            { v -> c.launch { c.settings.setDynamic(v) } }, Res.s(R.string.settings_app_combina_com_cores),
-                        )
-                    } else {
-                        Text(
-                            Res.s(R.string.settings_cores_papel_parede_precisam),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    // RF-TEM-01 (1.8, LA9): a cor do tema numa tela própria (as prontas, as do papel de parede e uma cor livre).
+                    ThemeLink { nav.go(Routes.THEME) }
+                    // RF-TEM-05 (1.8): o movimento do app, separado das animações das datas festivas.
+                    SwitchRow(
+                        Res.s(R.string.app_animations), s.appAnimations, { v -> c.launch { c.settings.setAppAnimations(v) } },
+                        Res.s(R.string.app_animations_sub),
+                    )
+                    // RF-FES-01 (1.8, LA12): as datas festivas (os enfeites, as animações e os sons delas, e o ícone de época).
+                    SettingLink(Icons.Rounded.Celebration, Res.s(R.string.festive_title), Res.s(R.string.festive_link_sub)) { nav.go(Routes.FESTIVE) }
                 }
             }
 
@@ -287,17 +293,20 @@ fun SettingsScreen() {
                         },
                         Res.s(R.string.settings_pede_desbloqueio_ao_abrir),
                     )
-                    // RF-BLQ-02 e RF-BLQ-07 (1.7, LA2 e LA6): com o bloqueio ligado, quando ele volta a pedir e o modo privacidade.
-                    if (lock?.lockEnabled ?: s.lockEnabled) {
+                    // RF-BLQ-02 (1.7, LA2): com o bloqueio ligado, quando ele volta a pedir.
+                    val lockOnNow = lock?.lockEnabled ?: s.lockEnabled
+                    if (lockOnNow) {
                         val after = lock?.lockAfter ?: s.lockAfter
                         SettingLink(Icons.Rounded.Timer, Res.s(R.string.lock_again_title), lockAfterLabel(after)) { showLockAfter = true }
-                        val old = io.github.h3yk0.cryo.domain.LockRules.privacyLocked(android.os.Build.VERSION.SDK_INT)
-                        SwitchRow(
-                            Res.s(R.string.privacy_title), old || (lock?.privacyMode ?: s.privacyMode),
-                            { v -> if (!old) c.launch { c.lockSettings.setPrivacyMode(v) } },
-                            Res.s(if (old) R.string.privacy_sub_old else R.string.privacy_sub),
-                        )
                     }
+                    // RF-BLQ-09 (1.8, LA8): o modo privacidade fica sempre à vista, com ou sem o bloqueio. No Android 12 ou
+                    // anterior, com o bloqueio ligado, ele vem ligado e travado (RF-BLQ-05).
+                    val forced = io.github.h3yk0.cryo.domain.LockRules.privacyLocked(android.os.Build.VERSION.SDK_INT, lockOnNow)
+                    SwitchRow(
+                        Res.s(R.string.privacy_title), forced || (lock?.privacyMode ?: s.privacyMode),
+                        { v -> if (!forced) c.launch { c.lockSettings.setPrivacyMode(v) } },
+                        Res.s(if (forced) R.string.privacy_sub_old else R.string.privacy_sub),
+                    )
                     SwitchRow(Res.s(R.string.hide_values), s.hideValues, { v -> c.launch { c.settings.setHideValues(v) } }, Res.s(R.string.settings_hide_values_hint, Money.HIDDEN))
                     // RF-SEG-03: a senha dos backups é segurança, então mora aqui (antes ficava no meio de "Seus dados").
                     SwitchRow(
@@ -395,9 +404,8 @@ fun SettingsScreen() {
             item { Header(Res.s(R.string.settings_sobre)) }
             item {
                 SettingsGroup {
-                // RF-AJU-11, RF-TOUR-03: o passeio animado, para ver de novo quando quiser.
-                SettingLink(Icons.Rounded.Explore, Res.s(R.string.tour_how_to_use), Res.s(R.string.tour_how_to_use_sub)) { nav.go(Routes.TOUR) }
-                // RF-GUI-06: a lista de tudo o que o Cryo faz e a chave das dicas.
+                // RF-GUI-06 e RF-GUI-08 (1.8, LA7): a lista de tudo o que o Cryo faz, a chave das dicas e, no topo, o passeio
+                // animado ("Como usar o Cryo" virou parte de "Aprender o Cryo").
                 SettingLink(Icons.Rounded.AutoStories, Res.s(R.string.learn_title), Res.s(R.string.learn_tips_hint)) { nav.go(Routes.LEARN) }
                 SettingLink(Icons.Rounded.Code, Res.s(R.string.settings_codigo_fonte), Res.s(R.string.settings_github_com_h3yk0_cryo)) {
                     openLink(ctx, SOURCE_URL)
@@ -405,10 +413,9 @@ fun SettingsScreen() {
                 SettingLink(Icons.Rounded.Gavel, Res.s(R.string.settings_licenca), Res.s(R.string.settings_gnu_agpl_v3_ou)) {
                     openLink(ctx, "$SOURCE_URL/blob/main/LICENSE")
                 }
-                // Apoio voluntário: abre o navegador (o app continua sem permissão de internet, RNF-PRIV-01).
-                SettingLink(Icons.Rounded.Coffee, Res.s(R.string.settings_support), Res.s(R.string.settings_support_sub)) {
-                    openLink(ctx, DONATE_URL)
-                }
+                // RF-AJU-14 (1.8, LA5): o apoio voluntário, numa folha com o GitHub Sponsors e o Buy Me a Coffee. Quem abre a
+                // página é o navegador (o app continua sem permissão de internet, RNF-PRIV-01).
+                SettingLink(Icons.Rounded.Coffee, Res.s(R.string.settings_support), Res.s(R.string.support_sub)) { showSupport = true }
                 }
                 // 7 toques na versão ligam o modo desenvolvedor (como no Android).
                 CryoCard(
@@ -490,6 +497,7 @@ fun SettingsScreen() {
             }
         }
     }
+    if (showSupport) SupportSheet(onDismiss = { showSupport = false })
     if (showCurrency) CurrencySheet(onDismiss = { showCurrency = false })
     if (editName) {
         var name by remember { mutableStateOf(s.userName) }
@@ -559,6 +567,7 @@ fun SettingsScreen() {
 }
 
 const val SOURCE_URL = "https://github.com/H3yK0/cryo"
+const val SPONSORS_URL = "https://github.com/sponsors/H3yK0"
 const val DONATE_URL = "https://www.buymeacoffee.com/H3YK0"
 
 /** RF-VOZ-16: o resumo da linha da voz em Ajustes (o ouvido em uso e, no Whisper, o modelo). */
@@ -621,6 +630,33 @@ internal fun SettingLink(
         supportingContent = { Text(subtitle, color = if (warning) MaterialTheme.colorScheme.error else Color.Unspecified) },
         leadingContent = { Icon(icon, null, tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
         trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick),
+    )
+}
+
+/** RF-TEM-01: "Cor do tema", com o nome da escolha de agora e a bolinha da cor. */
+@Composable
+private fun ThemeLink(onClick: () -> Unit) {
+    val choice = LocalSettings.current.themeChoice()
+    val name = when (choice) {
+        is io.github.h3yk0.cryo.ui.theme.ThemeChoice.Preset -> Res.s(choice.color.label)
+        io.github.h3yk0.cryo.ui.theme.ThemeChoice.Wallpaper ->
+            if (Build.VERSION.SDK_INT >= 31) Res.s(R.string.theme_wallpaper) else Res.s(io.github.h3yk0.cryo.ui.theme.ThemeColor.GELO.label)
+        is io.github.h3yk0.cryo.ui.theme.ThemeChoice.Custom -> Res.s(R.string.theme_custom)
+    }
+    val dot = if (choice == io.github.h3yk0.cryo.ui.theme.ThemeChoice.Wallpaper) MaterialTheme.colorScheme.primary
+        else io.github.h3yk0.cryo.ui.theme.CryoPalette.swatch(choice)
+    ListItem(
+        headlineContent = { Text(Res.s(R.string.theme_title)) },
+        supportingContent = { Text(name) },
+        leadingContent = { Icon(Icons.Rounded.PaletteIcon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(20.dp).clip(CircleShape).background(dot))
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+            }
+        },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick),
     )
@@ -721,5 +757,23 @@ fun CategoryEditorScreen(id: Long?, kindArg: CategoryKind) {
             },
             onDismiss = { confirmDelete = false },
         )
+    }
+}
+
+/** RF-AJU-14 (1.8, LA5): as duas formas de apoiar o Cryo; cada uma abre a página no navegador. */
+@Composable
+internal fun SupportSheet(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    CryoSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
+            Text(Res.s(R.string.settings_support), style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(4.dp))
+            Text(Res.s(R.string.support_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            SettingsGroup {
+                SettingLink(Icons.Rounded.Favorite, Res.s(R.string.support_github_name), Res.s(R.string.support_github_sub)) { onDismiss(); openLink(ctx, SPONSORS_URL) }
+                SettingLink(Icons.Rounded.Coffee, Res.s(R.string.support_bmc_name), Res.s(R.string.support_bmc_sub)) { onDismiss(); openLink(ctx, DONATE_URL) }
+            }
+        }
     }
 }

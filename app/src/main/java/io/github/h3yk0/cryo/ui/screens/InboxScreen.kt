@@ -119,14 +119,17 @@ internal fun inboxIcon(kind: InboxKind): ImageVector = when (kind) {
     InboxKind.RECURRING -> Icons.Rounded.Autorenew
 }
 
-/** Abre a tela de cada aviso (as abas abrem como aba; o resto empilha). */
+/**
+ * Abre a tela de cada aviso **por cima da central** (RF-GES-04, 1.8, ERR-071): o Voltar volta para a central, mesmo quando o
+ * aviso leva a uma aba (Planejar, Extrato, Análises).
+ */
 internal fun openTarget(nav: Navigator, t: InboxTarget) = when (t) {
-    InboxTarget.Bills -> nav.open(Routes.plan(1))
-    InboxTarget.Budgets -> nav.open(Routes.plan(0))
-    InboxTarget.Insights -> nav.open(Routes.INSIGHTS)
+    InboxTarget.Bills -> nav.go(Routes.plan(1))
+    InboxTarget.Budgets -> nav.go(Routes.plan(0))
+    InboxTarget.Insights -> nav.go(Routes.INSIGHTS)
     InboxTarget.Recurring -> nav.go(Routes.RECURRING)
-    InboxTarget.Goals -> nav.open(Routes.plan(2))
-    is InboxTarget.Category -> nav.open(Routes.txs(t.id))
+    InboxTarget.Goals -> nav.go(Routes.plan(2))
+    is InboxTarget.Category -> nav.go(Routes.txs(t.id))
     is InboxTarget.Debt -> nav.go(Routes.debt(t.id))
     is InboxTarget.Card -> nav.go(Routes.card(t.id))
     is InboxTarget.Tx -> nav.go(Routes.txEdit(t.id))

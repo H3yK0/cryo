@@ -316,7 +316,7 @@ fun GroupTitle(text: String, modifier: Modifier = Modifier, color: Color = Mater
 @Composable
 fun ProgressRing(ratio: Float, color: Color, modifier: Modifier = Modifier, size: Dp = 44.dp) {
     val appear by rememberAppear()
-    val value by animateFloatAsState(ratio.coerceIn(0f, 1f), tween(Motion.LONG, easing = Motion.Emphasized), label = "anel")
+    val value by animateFloatAsState(ratio.coerceIn(0f, 1f), motion(tween(Motion.LONG, easing = Motion.Emphasized)), label = "anel")
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {

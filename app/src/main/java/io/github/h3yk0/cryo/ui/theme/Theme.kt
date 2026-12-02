@@ -16,9 +16,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -126,6 +128,25 @@ object CryoPalette {
     val dark: androidx.compose.material3.ColorScheme get() = DarkColors
     val lightExt: CryoColors get() = LightExt
     val darkExt: CryoColors get() = DarkExt
+
+    /**
+     * RF-TEM-04 (1.8): o esquema de uma escolha de cor, para quem desenha fora das telas (o widget). As cores do papel de
+     * parede ficam com o Gelo aqui: quem desenha fora pede as do sistema por conta própria.
+     */
+    fun scheme(choice: ThemeChoice, dark: Boolean): ColorScheme = when (val p = seedPalettes(choice)) {
+        null -> if (dark) DarkColors else LightColors
+        else -> if (dark) p.dark() else p.light()
+    }
+
+    /** A cor principal (claro) de uma escolha: a bolinha de "Cor do tema" nos Ajustes. */
+    fun swatch(choice: ThemeChoice): Color = seedPalettes(choice)?.primary?.tone(40) ?: LightColors.primary
+}
+
+/** As famílias de cores geradas de uma escolha; nulo quando é a paleta Gelo feita à mão (ou as do papel de parede). */
+private fun seedPalettes(choice: ThemeChoice): SeedPalettes? = when (choice) {
+    is ThemeChoice.Preset -> if (choice.color == ThemeColor.GELO) null else choice.color.palettes
+    is ThemeChoice.Custom -> SeedPalettes(choice.hue, choice.chroma)
+    ThemeChoice.Wallpaper -> null
 }
 
 val LocalCryoColors = staticCompositionLocalOf { LightExt }
@@ -199,7 +220,44 @@ private fun depthFor(scheme: ColorScheme, dark: Boolean, dynamic: Boolean): Cryo
     )
 }
 
+/** RF-TEM-01 (1.8): a profundidade de uma cor gerada: o cabeçalho, o brilho e a sombra puxam para a cor do tema. */
+private fun depthSeed(scheme: ColorScheme, dark: Boolean, pal: SeedPalettes): CryoDepth {
+    val start = if (dark) lerp(pal.headerStart, Color.Black, 0.35f) else pal.headerStart
+    val end = if (dark) lerp(pal.headerEnd, Color.Black, 0.40f) else pal.headerEnd
+    val tint = pal.shadowTint
+    return if (dark) CryoDepth(
+        grouped = scheme.surfaceContainerLowest, card = scheme.surfaceContainer, cardFaded = scheme.surfaceContainerLow,
+        shadow = Color(0x99000000), shadowContact = Color(0x66000000), highlight = Color(0x1FFFFFFF),
+        headerStart = start, headerEnd = end, headerGlow = pal.glowDark.copy(alpha = 0x2E / 255f), headerShadow = Color(0xB3000000),
+    ) else CryoDepth(
+        grouped = scheme.surfaceContainer, card = scheme.surfaceContainerLowest, cardFaded = scheme.surfaceContainerLow,
+        shadow = tint.copy(alpha = 0x1F / 255f), shadowContact = tint.copy(alpha = 0x14 / 255f), highlight = Color(0x00FFFFFF),
+        headerStart = start, headerEnd = end, headerGlow = pal.glowLight.copy(alpha = 0x40 / 255f), headerShadow = tint.copy(alpha = 0x40 / 255f),
+    )
+}
+
 val LocalCryoDepth = staticCompositionLocalOf { depthFor(LightColors, dark = false, dynamic = false) }
+
+/** RF-TEM-01: tudo o que muda com a cor do tema (o esquema do Material, a profundidade e as ilustrações). */
+@Immutable
+class ThemeColors(val scheme: ColorScheme, val depth: CryoDepth, val art: ArtPalette)
+
+/**
+ * RF-TEM-01 e 04: as cores de uma escolha. O Gelo é a paleta feita à mão (DS-COR); as cores do papel de parede são as do
+ * Android 12+ (antes dele, o Gelo); as outras vêm do gerador ([SeedPalettes]).
+ */
+fun themeColors(choice: ThemeChoice, dark: Boolean, ctx: android.content.Context?): ThemeColors {
+    if (choice == ThemeChoice.Wallpaper && Build.VERSION.SDK_INT >= 31 && ctx != null) {
+        val scheme = if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+        // As ilustrações (e a figurinha dos avisos) seguem a cor principal do papel de parede, no claro.
+        val (h, c) = Seed.hueChroma(dynamicLightColorScheme(ctx).primary.toArgb())
+        return ThemeColors(scheme, depthFor(scheme, dark, dynamic = true), SeedPalettes(h, c).art())
+    }
+    val pal = seedPalettes(choice)
+        ?: return (if (dark) DarkColors else LightColors).let { ThemeColors(it, depthFor(it, dark, dynamic = false), ArtColors.GELO) }
+    val scheme = if (dark) pal.dark() else pal.light()
+    return ThemeColors(scheme, depthSeed(scheme, dark, pal), pal.art())
+}
 
 object CryoTheme {
     val colors: CryoColors
@@ -251,24 +309,29 @@ fun isDarkTheme(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.DARK -> true
 }
 
+/**
+ * O tema do Cryo. [choice] é a cor escolhida (RF-TEM-01); sem ela (as telas de teste, quem chama do jeito de antes), vale a
+ * chave antiga: [dynamicColor] ligada = as cores do papel de parede, desligada = o Gelo.
+ */
 @Composable
-fun CryoTheme(mode: ThemeMode = ThemeMode.SYSTEM, dynamicColor: Boolean = true, content: @Composable () -> Unit) {
-    val dark = isDarkTheme(mode)
+fun CryoTheme(mode: ThemeMode = ThemeMode.SYSTEM, dynamicColor: Boolean = true, choice: ThemeChoice? = null, content: @Composable () -> Unit) =
+    CryoThemeFor(choice ?: if (dynamicColor) ThemeChoice.Wallpaper else ThemeChoice.Preset(ThemeColor.GELO), isDarkTheme(mode), content)
+
+/** O tema de uma escolha de cor e de um modo já decididos: o app inteiro e a prévia de "Cor do tema" (TELA-TEMA). */
+@Composable
+fun CryoThemeFor(choice: ThemeChoice, dark: Boolean, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
-    val scheme: ColorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> DarkColors
-        else -> LightColors
-    }
-    val dynamic = dynamicColor && Build.VERSION.SDK_INT >= 31
-    val depth = depthFor(scheme, dark, dynamic)
+    // As cores do papel de parede são lidas de novo a cada vez (mudam com ele); as geradas ficam guardadas.
+    val colors = if (choice == ThemeChoice.Wallpaper) themeColors(choice, dark, ctx) else remember(choice, dark) { themeColors(choice, dark, null) }
+    val depth = colors.depth
     // DS-PROF-02: o fundo das telas (e das barras de cima) é o "agrupado"; os cartões ficam por cima, mais claros.
-    val grouped = scheme.copy(background = depth.grouped, surface = depth.grouped)
+    val grouped = colors.scheme.copy(background = depth.grouped, surface = depth.grouped)
     CompositionLocalProvider(
         LocalCryoColors provides if (dark) DarkExt else LightExt,
         LocalCryoDepth provides depth,
         LocalCryoTones provides if (dark) DarkTones else LightTones,
         LocalCryoHeat provides if (dark) DarkHeat else LightHeat,
+        LocalArtPalette provides colors.art,
     ) {
         MaterialTheme(colorScheme = grouped, typography = CryoTypography, shapes = CryoShapes, content = content)
     }

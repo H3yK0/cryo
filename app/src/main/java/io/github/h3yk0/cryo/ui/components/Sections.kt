@@ -270,6 +270,8 @@ fun HomeHeader(
     avatar: (@Composable () -> Unit)? = null,
     /** RF-INI-19 (reforma visual da 1.6): o sino da central de avisos, ao lado do olho. */
     bell: (@Composable () -> Unit)? = null,
+    /** RF-FES-02/03 (1.8): os enfeites das datas festivas, atrás do conteúdo (na beirada de baixo, longe do saldo). */
+    decor: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dark = CryoTheme.colors.isDark
@@ -292,6 +294,7 @@ fun HomeHeader(
             .background(Brush.linearGradient(listOf(d.headerStart, d.headerEnd), start = Offset.Zero, end = Offset.Infinite))
             .background(Brush.radialGradient(listOf(d.headerGlow, Color.Transparent), center = Offset(260f, 420f), radius = 700f)),
     ) {
+      decor?.invoke(this)
       CompositionLocalProvider(LocalContentColor provides onContainer) {
         Column(Modifier.statusBarsPadding().padding(start = SectionPadding, end = 8.dp, top = 8.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -374,9 +377,9 @@ fun PageDots(current: Int, count: Int, modifier: Modifier = Modifier) {
     ) {
         repeat(count) { i ->
             val on = i == current
-            val w by animateDpAsState(if (on) 24.dp else 8.dp, tween(Motion.MEDIUM, easing = Motion.Emphasized), label = "dot")
+            val w by animateDpAsState(if (on) 24.dp else 8.dp, motion(tween(Motion.MEDIUM, easing = Motion.Emphasized)), label = "dot")
             val color by animateColorAsState(
-                if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, tween(Motion.MEDIUM), label = "dotColor",
+                if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, motion(tween(Motion.MEDIUM)), label = "dotColor",
             )
             Box(Modifier.size(width = w, height = 8.dp).clip(CircleShape).background(color))
         }

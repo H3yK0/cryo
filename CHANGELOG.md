@@ -2,6 +2,33 @@
 
 **English** · [Português](docs/CHANGELOG.pt-BR.md)
 
+## 1.8 — your colours, holidays, a widget in a new style and the Back button with memory
+
+**Your colours**
+- **Theme colour**, in Settings › Appearance: 10 ready colours (Ice, the usual blue, plus Ocean, Mint, Forest, Lavender, Plum, Pink, Coral, Amber and Graphite), your **wallpaper colours** (Android 12+) or **a colour of your own**, picked by hue and intensity, with a light and dark preview right away. The whole app follows it, including the lock screen, the welcome and the illustrations. Text always stays readable, and the green and red of money, the alerts and the heat calendar keep their colours, because they carry meaning
+- **The icon follows the colour**: each ready colour has its own Cryo icon, switched when you leave the app (Android may remove the home-screen shortcut for a moment; Cryo warns you). You can turn this off
+- **App animations** has its own switch now, separate from the holiday animations
+
+**Holidays** (Christmas from December 1 to 26, New Year from December 27 to January 6, in every language)
+- Light **decorations** at the top of Home: pine trees, sweets and presents at Christmas; hearts, hugs and presents at New Year
+- **Santa with his sleigh** crosses the top of Home now and then (at most twice a day, at random times) and **fireworks** go off the first time you open the app each day at New Year, with very soft bells and pops
+- Each part has its own switch in Settings › Appearance › Holidays, and "See how it looks" shows them any day. A **seasonal icon** is optional (it starts off)
+
+**Widget in a new style**
+- Inspired by the Samsung weather widget: a gradient in your theme colour, the big number at the top, the Cryo mark beside it and a second number below (how much you can spend per day, or the next bill). New designs for 2×1, 2×2, 4×1, 4×2 and 4×4
+
+**Smaller things**
+- **The money flow has a third view, Pie**, with the spending by category (the separate block is gone); tapping a slice opens its transactions
+- **Add a credit card from inside an account**: it already comes set to pay its bill from that account
+- **"How will I end the year?"** no longer grabs your finger while you scroll: tap "Move the chart" (the little moving finger) to drag and pinch, and "Done" to lock it again
+- **Support Cryo** now offers GitHub Sponsors and Buy Me a Coffee
+- **Learn Cryo** and "How to use Cryo" became one item: the tour is inside it
+- **Privacy mode works without the app lock** too
+
+**Fixes**
+- Back had no memory: after tapping a part of the money flow (which opens the Activity), Back went straight to Home instead of returning to Insights. It now follows the way you came
+- Scrolling over the year chart moved the chart and stopped the scrolling
+
 ## 1.7 — a home-screen widget, a lock you can tune, swipe between tabs and screens you arrange
 
 **Lock and privacy** (requested by users, issues #6 and #7)

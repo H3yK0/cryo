@@ -151,16 +151,16 @@ fun InsightsScreen() {
                 Block("fluxo", Res.s(R.string.insights_fluxo_dinheiro)) {
                     item(key = "fluxo_titulo") { SectionTitle(Res.s(R.string.insights_fluxo_dinheiro)) }
                     item(key = "fluxo") {
-                        // RF-ANA-09 (1.7): a vista guardada (Barras ou Funil); a local responde na hora, a guardada vale da próxima vez.
+                        // RF-ANA-09 e RF-ANA-11: a vista guardada (Barras, Funil ou Pizza); a local responde na hora, a guardada vale
+                        // da próxima vez. A Pizza é a rosca dos gastos por categoria, que antes era um bloco à parte (LA6 da 1.8).
                         val c = LocalContainer.current
                         val saved = LocalSettings.current.flowView
                         var view by rememberSaveable(saved) { mutableIntStateOf(saved) }
-                        FlowBox(flow, view, onView = { v -> view = v; c.launch { c.settings.setFlowView(v) } }) { node -> openFlowNode(nav, node, ym) }
+                        FlowBox(
+                            flow, cats, view, onView = { v -> view = v; c.launch { c.settings.setFlowView(v) } },
+                            onCategory = { id -> nav.go(Routes.txs(id, ym.key())) },
+                        ) { node -> openFlowNode(nav, node, ym) }
                     }
-                },
-                Block("categorias", Res.s(R.string.insights_gastos_por_categoria_2)) {
-                    item(key = "categorias_titulo") { SectionTitle(Res.s(R.string.insights_gastos_por_categoria_2)) }
-                    item(key = "categorias") { CategoriesBlock(cats) { id -> nav.open(Routes.txs(id, ym.key())) } }
                 },
                 Block("calendario", Res.s(R.string.insights_calendario_calor)) {
                     item(key = "calendario_titulo") { SectionTitle(Res.s(R.string.insights_calendario_calor)) }
@@ -194,7 +194,7 @@ private val INSIGHTS_BLOCKS = listOf(
     "seis" to R.string.insights_ultimos_6_meses,
     "ano" to R.string.yr_title,
     "fluxo" to R.string.insights_fluxo_dinheiro,
-    "categorias" to R.string.insights_gastos_por_categoria_2,
+    // RF-ANA-11 (1.8): "categorias" saiu (virou a vista Pizza do fluxo); uma arrumação guardada que ainda o cite é ignorada.
     "calendario" to R.string.insights_calendario_calor,
 )
 
@@ -345,33 +345,41 @@ private fun HealthPlaceholder() {
 /**
  * RF-ANA-10 (1.7): para onde cada parte do fluxo leva. Uma categoria abre o Extrato do mês filtrado por ela (RF-EXT-12);
  * investimentos, metas e o dinheiro emprestado abrem as telas deles; "Outras categorias" abre o Extrato do mês só nas saídas.
- * "Sobrou" e "Do saldo que você já tinha" não são movimentações: não levam a lugar nenhum.
+ * "Sobrou" e "Do saldo que você já tinha" não são movimentações: não levam a lugar nenhum. Tudo abre **por cima** de Análises
+ * (RF-GES-04, 1.8, ERR-071): o Voltar volta para cá, e não para o Início.
  */
 private fun flowTarget(node: FlowNode): Boolean = node.categoryId != null || node.kind in setOf(FlowKind.INVEST, FlowKind.GOALS, FlowKind.BORROWED, FlowKind.OTHERS)
 
 private fun openFlowNode(nav: io.github.h3yk0.cryo.ui.Navigator, node: FlowNode, ym: java.time.YearMonth) {
     when {
-        node.categoryId != null -> nav.open(Routes.txs(node.categoryId, ym.key()))
+        node.categoryId != null -> nav.go(Routes.txs(node.categoryId, ym.key()))
         node.kind == FlowKind.INVEST -> nav.go(Routes.WALLET)
-        node.kind == FlowKind.GOALS -> nav.open(Routes.plan(2))
+        node.kind == FlowKind.GOALS -> nav.go(Routes.plan(2))
         node.kind == FlowKind.BORROWED -> nav.go(Routes.DEBTS)
-        node.kind == FlowKind.OTHERS -> nav.open(Routes.txs(0, ym.key(), out = true))
+        node.kind == FlowKind.OTHERS -> nav.go(Routes.txs(0, ym.key(), out = true))
     }
 }
 
 /**
- * RF-ANA-09 e RF-ANA-03 (1.7, LA3 e LA5 da 1.7): o fluxo do dinheiro numa caixa só (região comum, DS-PSI-04): o seletor
- * Barras | Funil, os três números em caixinhas de dentro e o gráfico escolhido. Tocar numa parte chama [onNode] (RF-ANA-10).
+ * RF-ANA-09, RF-ANA-11 e RF-ANA-03: o fluxo do dinheiro numa caixa só (região comum, DS-PSI-04): o seletor
+ * Barras | Funil | Pizza, os três números em caixinhas de dentro e o gráfico escolhido. Tocar numa parte chama [onNode]
+ * (RF-ANA-10); na Pizza, tocar numa categoria chama [onCategory].
  */
 @Composable
-private fun FlowBox(flow: MoneyFlow, view: Int, onView: (Int) -> Unit, onNode: (FlowNode) -> Unit) {
+private fun FlowBox(
+    flow: MoneyFlow, cats: List<io.github.h3yk0.cryo.domain.CategoryTotal>, view: Int, onView: (Int) -> Unit,
+    onCategory: (Long) -> Unit, onNode: (FlowNode) -> Unit,
+) {
     val hide = LocalSettings.current.hideValues
     FlatItem {
         if (flow.isEmpty) {
             Text(Res.s(R.string.insights_registre_entradas_saidas_para), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@FlatItem
         }
-        Segmented(listOf(0 to Res.s(R.string.insights_flow_view_bars), 1 to Res.s(R.string.insights_flow_view_funnel)), view, onView)
+        Segmented(
+            listOf(0 to Res.s(R.string.insights_flow_view_bars), 1 to Res.s(R.string.insights_flow_view_funnel), 2 to Res.s(R.string.insights_flow_view_pie)),
+            view, onView,
+        )
         Spacer(Modifier.height(12.dp))
         val totalIn = flow.sources.filter { it.kind != FlowKind.FROM_BALANCE }.sumOf { it.value }
         val totalOut = flow.destinations.filter { it.kind != FlowKind.SURPLUS }.sumOf { it.value }
@@ -384,7 +392,9 @@ private fun FlowBox(flow: MoneyFlow, view: Int, onView: (Int) -> Unit, onNode: (
         Spacer(Modifier.height(10.dp))
         Text(Res.s(R.string.insights_flow_tap_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
-        if (view == 1) {
+        if (view == 2) {
+            PieView(cats, hide, onCategory)
+        } else if (view == 1) {
             io.github.h3yk0.cryo.ui.components.FlowFunnel(flow, hide, onNode = { if (flowTarget(it)) onNode(it) }, modifier = Modifier.padding(top = 4.dp), canOpen = ::flowTarget)
         } else {
             FlowBars(Res.s(R.string.insights_onde_veio), flow.sources, totalIn.coerceAtLeast(1), onNode)
@@ -444,31 +454,38 @@ private fun FlowBars(title: String, nodes: List<FlowNode>, total: Long, onNode: 
 }
 
 /** RF-ANA-07: o gráfico das categorias, as 4 maiores e o resto fechado com setinha (DS-EXP). */
+/**
+ * RF-ANA-11 (1.8, LA6): a vista Pizza do fluxo, a rosca dos gastos do mês por categoria (o antigo bloco "Gastos por
+ * categoria"), com as maiores à vista e o resto fechado. Tocar numa linha abre o Extrato do mês filtrado por ela. Com
+ * "Esconder valores", a descrição para o leitor de tela fica sem os valores (ERR-068).
+ */
 @Composable
-private fun CategoriesBlock(cats: List<io.github.h3yk0.cryo.domain.CategoryTotal>, onOpen: (Long) -> Unit) {
-    FlatItem {
-        if (cats.isEmpty()) {
-            Text(Res.s(R.string.insights_sem_gastos_neste_mes), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            return@FlatItem
+private fun androidx.compose.foundation.layout.ColumnScope.PieView(cats: List<io.github.h3yk0.cryo.domain.CategoryTotal>, hide: Boolean, onOpen: (Long) -> Unit) {
+    if (cats.isEmpty()) {
+        Text(Res.s(R.string.insights_sem_gastos_neste_mes), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val total = cats.sumOf { it.total }
+    // A pizza é só dos gastos por categoria: o título deixa claro por que o total dela fica abaixo do "Saiu" (que também
+    // leva o que foi para investimentos e metas).
+    Text(Res.s(R.string.insights_gastos_por_categoria_2), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp).semantics { heading() })
+    DonutChart(
+        values = cats.map { it.total },
+        colors = cats.map { Color(it.category?.color ?: 0xFF9E9E9E.toInt()) },
+        modifier = Modifier.fillMaxWidth(0.62f).align(Alignment.CenterHorizontally).padding(top = 4.dp),
+        description = Res.s(R.string.insights_gastos_por_categoria) +
+            cats.joinToString { ct -> if (hide) ct.category?.name.orEmpty() else "${ct.category?.name}: ${Money.format(ct.total)}" },
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(Res.s(R.string.insights_total), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            MoneyText(total, style = MaterialTheme.typography.titleMedium)
         }
-        val total = cats.sumOf { it.total }
-        DonutChart(
-            values = cats.map { it.total },
-            colors = cats.map { Color(it.category?.color ?: 0xFF9E9E9E.toInt()) },
-            modifier = Modifier.fillMaxWidth(0.62f).align(Alignment.CenterHorizontally),
-            description = Res.s(R.string.insights_gastos_por_categoria) + cats.joinToString { "${it.category?.name}: ${Money.format(it.total)}" },
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(Res.s(R.string.insights_total), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                MoneyText(total, style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        cats.take(TOP_CATEGORIES).forEach { CategoryLine(it, total, onOpen) }
-        if (cats.size > TOP_CATEGORIES) {
-            Expandable(Res.s(R.string.insights_cats_all), Modifier.padding(top = 4.dp)) {
-                cats.drop(TOP_CATEGORIES).forEach { CategoryLine(it, total, onOpen) }
-            }
+    }
+    Spacer(Modifier.height(12.dp))
+    cats.take(TOP_CATEGORIES).forEach { CategoryLine(it, total, onOpen) }
+    if (cats.size > TOP_CATEGORIES) {
+        Expandable(Res.s(R.string.insights_cats_all), Modifier.padding(top = 4.dp)) {
+            cats.drop(TOP_CATEGORIES).forEach { CategoryLine(it, total, onOpen) }
         }
     }
 }

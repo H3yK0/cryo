@@ -1,7 +1,7 @@
 # Como atualizar o Cryo no F-Droid (guia para fazer sozinho)
 
-Escrito em 23/11/2026, depois do merge request !58632 (a 1.6), que passou nos 9 jobs do CI. A cópia da receita aceita está
-em `docs/fdroid/io.github.h3yk0.cryo.yml`.
+Escrito em 23/11/2026, depois do merge request !58632 (a 1.6), que passou nos 9 jobs do CI; atualizado em 02/12/2026 com o
+!58818 (a 1.7). A cópia da receita aceita está em `docs/fdroid/io.github.h3yk0.cryo.yml`.
 
 ## 1. A ideia em uma frase
 
@@ -28,6 +28,8 @@ um programa novo para instalar (`sudo:`), outra pasta do app (`subdir:`), ou um 
 1. **Atualize o fork antes de tudo.** No seu fork do fdroiddata, use o botão **Update fork** (ou "Sincronizar"). Assim você
    parte da receita **oficial de agora**: o F-Droid pode ter mudado coisas (foi assim com a 1.5, que eles acrescentaram).
 2. **Edite o arquivo; não apague e recrie.** Abra `metadata/io.github.h3yk0.cryo.yml` e toque em **Edit**.
+   **Não mexa no campo do nome do arquivo** (o campo de cima, no editor do GitLab): ele tem de continuar
+   `io.github.h3yk0.cryo.yml`. A mensagem do commit vai na caixa **de baixo** ("Commit message").
 3. **Acrescente o bloco novo no fim de `Builds:`**, copiando o último bloco e trocando o que mudou (modelo na seção 4).
 4. **Troque o fim do arquivo** para a versão nova (`CurrentVersion` e `CurrentVersionCode`).
 5. **Deixe uma linha em branco no fim do arquivo.**
@@ -117,5 +119,17 @@ nenhuma delas de qualquer jeito (sem internet). Também vale comparar as permiss
 - **!58632** (22–23/11/2026): a 1.6 (NDK r27c e CMake 3.22.1 para a voz). Reprovou primeiro por falta de `AutoUpdateMode` e por
   formato (`disable:` depois de `commit:`, `sudo:` como lista, sem linha no fim) e depois por colar a receita antiga (só até
   a 1.4, `checkupdates`); passou com a receita desta pasta. A 1.5 ficou como os mantenedores a puseram (`scanignore` do modelo).
+- **!58632 fechado** (23/11/2026, pelo Licaon_Kter: "filename is wrong, resync your fdroiddata fork and retry"): o texto
+  `Update Cryo to 1.6` foi parar no campo do nome do arquivo, e o arquivo virou `metadata/Update Cryo to 1.6`. Refeito num
+  merge request novo com a 1.6 e a 1.7 juntas (a etiqueta `v1.7` já existia).
 - **1.7** (23/11/2026): os mesmos passos de compilação da 1.6 (NDK e CMake iguais), então **não precisa de merge request**: o
   robô copia o bloco da 1.6. A biblioteca nova (Glance, do widget) foi conferida com os dois verificadores, sem problema.
+- **!58818 "Update Cryo to 1.7"** (23–24/11/2026): o merge request novo, com a 1.6 e a 1.7 juntas. O `fdroid build` da 1.6
+  **reprovou**: o APK que o servidor compilou saiu com o `classes.dex` diferente do da Release (a 1.6 não ficou
+  reproduzível; no !58632 o build "passou" sem compilar nada de verdade). O mantenedor sugeriu tirar o bloco da 1.6, o
+  Hanry aceitou (e liberou o fork para os mantenedores mexerem), e o **build da 1.7 passou**: a 1.7 é reproduzível. Lição: o
+  job `fdroid build` só prova alguma coisa quando ele compila de verdade a versão nova; e uma versão que não reproduz
+  some da loja, mas não atrapalha as seguintes.
+- **1.8** (24/11 a 02/12/2026): só recursos novos (cores, ícones, sons, telas), os mesmos passos de compilação da 1.7, nenhuma
+  biblioteca nova e as mesmas permissões: **não precisa de merge request**. Os 12 ícones novos são `activity-alias` no
+  manifesto e vetores; os dois sons novos (`som_fes_*.ogg`) são arquivos do app, como os outros sons.

@@ -168,10 +168,12 @@ fun CryoButton(
  */
 @Composable
 fun CryoBadge(modifier: Modifier = Modifier) {
+    // RF-TEM-04 e RF-ICO-02 (1.8): o selo na cor do tema (o mesmo desenho do ícone daquela cor).
+    val badge = rememberBadge()
     BoxWithConstraints(modifier) {
         val shape = RoundedCornerShape(maxWidth * 0.22f)
         Image(
-            painterResource(R.drawable.ic_cryo_badge), contentDescription = null,
+            painterResource(badge), contentDescription = null,
             modifier = Modifier.fillMaxSize()
                 .dropShadow(shape, Shadow(radius = maxWidth * 0.14f, color = CryoTheme.depth.headerShadow, offset = DpOffset(0.dp, maxWidth * 0.06f))),
         )
@@ -190,4 +192,26 @@ fun BottomBarSurface(content: @Composable () -> Unit) {
         modifier = Modifier.dropShadow(androidx.compose.ui.graphics.RectangleShape, Shadow(radius = 16.dp, color = d.shadow, offset = DpOffset(0.dp, (-2).dp))),
         content = content,
     )
+}
+
+/**
+ * O selo do Cryo que combina com a tela: o da cor do tema (a cor livre usa o da cor pronta mais parecida), o de época
+ * durante a data quando o ícone de época está ligado, e, com as cores do papel de parede, o do ícone ligado agora.
+ */
+@Composable
+private fun rememberBadge(): Int {
+    val s = LocalSettings.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val today = LocalFixedToday.current ?: java.time.LocalDate.now()
+    return remember(s.themeColor, s.themeCustom, s.dynamicColor, s.festiveIcon, today) {
+        val festivity = io.github.h3yk0.cryo.domain.Festivity.on(today)
+        val choice = io.github.h3yk0.cryo.ui.theme.ThemeChoice.read(s.themeColor, s.themeCustom, s.dynamicColor)
+        val icon = when {
+            s.festiveIcon && festivity != null -> io.github.h3yk0.cryo.data.AppIcons.Icon.of(festivity)
+            choice == io.github.h3yk0.cryo.ui.theme.ThemeChoice.Wallpaper ->
+                runCatching { io.github.h3yk0.cryo.data.AppIcons.current(ctx) }.getOrDefault(io.github.h3yk0.cryo.data.AppIcons.Icon.GELO)
+            else -> io.github.h3yk0.cryo.data.AppIcons.forTheme(choice, true, io.github.h3yk0.cryo.data.AppIcons.Icon.GELO)
+        }
+        icon.badge
+    }
 }

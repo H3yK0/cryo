@@ -41,6 +41,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import io.github.h3yk0.cryo.ui.theme.Seed
+import io.github.h3yk0.cryo.ui.theme.ThemeChoice
+import io.github.h3yk0.cryo.ui.theme.ThemeColor
+import io.github.h3yk0.cryo.ui.widget.WidgetLook
+import io.github.h3yk0.cryo.ui.widget.WidgetShape
+import io.github.h3yk0.cryo.ui.widget.widgetShape
 import java.time.LocalDate
 
 /** RF-WID-01..06 (1.7, LA9): o conteúdo do widget, as escolhas, os tamanhos (imagens 135–138) e a tela de editar. */
@@ -96,8 +102,11 @@ class WidgetTest {
 
     /** Desenha o widget de verdade (o RemoteViews que o Glance entrega ao Android) e salva a imagem. */
     @OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)
-    private fun render(content: WidgetContent, size: DpSize, name: String, dark: Boolean = false) {
-        val rv = runBlocking { GlanceRemoteViews().compose(ctx, size) { WidgetTheme { WidgetUi(content) } } }.remoteViews
+    private fun render(
+        content: WidgetContent, size: DpSize, name: String, dark: Boolean = false,
+        look: io.github.h3yk0.cryo.ui.widget.WidgetLook = io.github.h3yk0.cryo.ui.widget.WidgetLook.GELO,
+    ) {
+        val rv = runBlocking { GlanceRemoteViews().compose(ctx, size) { WidgetTheme { WidgetUi(content, look) } } }.remoteViews
         val dm = ctx.resources.displayMetrics
         val w = (size.width.value * dm.density).toInt()
         val h = (size.height.value * dm.density).toInt()
@@ -160,15 +169,63 @@ class WidgetTest {
         return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 
-    /** RF-WID-01 e RF-WID-06: o widget nos três tamanhos (imagens 135–137). */
-    @Test fun tresTamanhos() {
+    /**
+     * RF-WID-01, RF-WID-06 e RF-WID-08 (1.8, LA11): o widget no estilo do widget de clima da Samsung, nos cinco desenhos: o
+     * 2×1, o 2×2, o 4×1, o 4×2 e o 4×4 (imagens 135–137b).
+     */
+    @Test fun osTamanhos() {
         val l = ledger()
         val all = WidgetContents.of(l, WidgetConfig(WidgetMain.MONTH_END, setOf(WidgetLine.BILLS, WidgetLine.BUDGETS, WidgetLine.ENTRY)))
-        render(all, DpSize(120.dp, 60.dp), "135_widget_pequeno")
-        render(all, DpSize(200.dp, 120.dp), "136_widget_medio")
-        render(all, DpSize(260.dp, 300.dp), "137_widget_grande")
+        render(all, DpSize(120.dp, 60.dp), "135_widget_2x1")
+        render(all, DpSize(150.dp, 150.dp), "136_widget_2x2")
+        render(all, DpSize(260.dp, 64.dp), "136b_widget_4x1")
+        render(all, DpSize(260.dp, 140.dp), "136c_widget_4x2")
+        render(all, DpSize(260.dp, 300.dp), "137_widget_4x4")
         val goals = WidgetContents.of(l, WidgetConfig(WidgetMain.NET_WORTH, setOf(WidgetLine.GOALS, WidgetLine.ENTRY)))
-        render(goals, DpSize(260.dp, 200.dp), "137b_widget_patrimonio_metas")
+        render(goals, DpSize(260.dp, 240.dp), "137b_widget_patrimonio_metas")
+    }
+
+    /** RF-WID-08: cada tamanho tem o seu desenho. */
+    @Test fun oDesenhoDeCadaTamanho() {
+        assertEquals(WidgetShape.TINY, widgetShape(120f, 60f))
+        assertEquals(WidgetShape.SQUARE, widgetShape(150f, 150f))
+        assertEquals(WidgetShape.BAND, widgetShape(260f, 64f))
+        assertEquals(WidgetShape.WIDE, widgetShape(260f, 140f))
+        assertEquals(WidgetShape.LARGE, widgetShape(260f, 300f))
+    }
+
+    /** RF-WID-08: o segundo número é quanto dá por dia até o fim do mês; sem sobra, a próxima conta a pagar. */
+    @Test fun oSegundoNumero() {
+        val l = ledger()
+        val end = MonthEnds.of(l)
+        val c = WidgetContents.of(l, WidgetConfig())
+        if (end.perDay > 0) {
+            assertEquals(end.perDay, c.second?.value)
+            assertEquals("por dia", c.second?.label)
+        } else {
+            val ym = java.time.YearMonth.from(day)
+            val next = (l.billStatuses(ym) + l.billStatuses(ym.plusMonths(1)))
+                .filter { it.payment == null && it.bill.kind == io.github.h3yk0.cryo.data.db.CategoryKind.EXPENSE }.minByOrNull { it.due }
+            assertEquals(next?.bill?.amount, c.second?.value)
+        }
+    }
+
+    /**
+     * RF-WID-09 (1.8): o degradê é o da cor do tema (imagem 137d, no Rosa), e o texto branco fica legível (4,5:1) nos dois
+     * cantos em todas as cores prontas e em cores livres.
+     */
+    @Test fun naCorDoTema() {
+        val l = ledger()
+        val rosa = WidgetLook.of(ThemeChoice.Preset(ThemeColor.ROSA), ctx)
+        assertTrue("o Rosa não é o Gelo", rosa != WidgetLook.GELO)
+        val all = WidgetContents.of(l, WidgetConfig(WidgetMain.MONTH_END, setOf(WidgetLine.BILLS, WidgetLine.ENTRY)))
+        render(all, DpSize(150.dp, 150.dp), "137d_widget_rosa", look = rosa)
+        val looks = ThemeColor.entries.map { WidgetLook.of(ThemeChoice.Preset(it), ctx) } +
+            (0 until 360 step 15).map { h -> WidgetLook.of(ThemeChoice.Custom(h.toDouble(), ThemeChoice.MAX_CHROMA), ctx) }
+        for (look in looks) {
+            assertTrue("início ${Integer.toHexString(look.start)}", Seed.contrast(0xFFFFFFFF.toInt(), look.start) >= 4.5)
+            assertTrue("fim ${Integer.toHexString(look.end)}", Seed.contrast(0xFFFFFFFF.toInt(), look.end) >= 4.5)
+        }
     }
 
     /** RF-WID-06: no Android 8 a 11 o fundo arredondado vem de uma forma pronta (o Glance não arredonda ali). */

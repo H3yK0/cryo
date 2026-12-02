@@ -2,6 +2,33 @@
 
 [English](../CHANGELOG.md) · **Português**
 
+## 1.8 — as suas cores, datas festivas, um widget com cara nova e o Voltar com memória
+
+**As suas cores**
+- **Cor do tema**, em Ajustes › Aparência: 10 cores prontas (Gelo, o azul de sempre, e também Oceano, Menta, Floresta, Lavanda, Ameixa, Rosa, Coral, Âmbar e Grafite), as **cores do papel de parede** (Android 12+) ou **uma cor sua**, escolhida pelo tom e pela intensidade, com a prévia no claro e no escuro na hora. O app inteiro acompanha, inclusive o bloqueio, a apresentação e as ilustrações. O texto continua sempre legível, e o verde e o vermelho do dinheiro, os avisos e o calendário de calor não mudam, porque têm significado
+- **O ícone acompanha a cor**: cada cor pronta tem o seu ícone do Cryo, trocado quando você sai do app (o Android pode tirar o atalho da tela inicial por um instante; o Cryo avisa). Dá para desligar
+- **Animações do app** ganhou chave própria, separada das animações das datas festivas
+
+**Datas festivas** (Natal de 1 a 26 de dezembro e Réveillon de 27 de dezembro a 6 de janeiro, em todas as línguas)
+- **Enfeites** leves no alto do Início: pinheiros, doces e presentes no Natal; corações, abraços e presentes no Réveillon
+- **O Papai Noel com o trenó** atravessa o alto do Início de vez em quando (no máximo 2 vezes por dia, em hora sorteada) e **fogos** saem na primeira abertura de cada dia do Réveillon, com sininhos e estalinhos bem baixinhos
+- Cada parte tem a sua chave em Ajustes › Aparência › Datas festivas, e "Ver como fica" mostra em qualquer dia. O **ícone de época** é opcional (começa desligado)
+
+**Widget com cara nova**
+- Inspirado no widget de clima da Samsung: degradê na cor do tema, o número grande no alto, o símbolo do Cryo ao lado e um segundo número embaixo (quanto dá por dia, ou a próxima conta). Desenhos novos para 2×1, 2×2, 4×1, 4×2 e 4×4
+
+**Coisas menores**
+- **O fluxo do dinheiro ganhou a terceira vista, Pizza**, com os gastos por categoria (o bloco separado saiu); tocar numa fatia abre as movimentações dela
+- **Adicionar cartão de crédito de dentro da conta**: ele já vem com aquela conta para pagar a fatura
+- **"Como vou fechar o ano?"** não prende mais o dedo quando você rola a tela: toque em "Mexer no gráfico" (o dedinho que se mexe) para arrastar e pinçar, e em "Pronto" para travar de novo
+- **Apoiar o Cryo** agora tem o GitHub Sponsors e o Buy Me a Coffee
+- **Aprender o Cryo** e "Como usar o Cryo" viraram um item só: o passeio fica lá dentro
+- **O modo privacidade funciona também sem o bloqueio do app**
+
+**Correções**
+- O Voltar não tinha memória: depois de tocar numa parte do fluxo do dinheiro (que abre o Extrato), o Voltar ia direto ao Início em vez de voltar para Análises. Agora ele segue o caminho que você fez
+- Passar o dedo por cima do gráfico do ano mexia o gráfico e travava a rolagem
+
 ## 1.7 — widget na tela inicial, bloqueio do seu jeito, arrastar entre as abas e telas que você organiza
 
 **Bloqueio e privacidade** (pedido de quem usa, issues #6 e #7)

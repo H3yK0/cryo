@@ -74,6 +74,22 @@ data class AppSettings(
     val privacyMode: Boolean = false,
     /** RF-ORG-04 (1.7, LA8): a arrumação de cada tela (o texto de `ScreenLayout`), pela tela (`Layouts`). */
     val layouts: Map<String, String> = emptyMap(),
+    /**
+     * RF-TEM-01 (1.8, LA9): a cor do tema: a chave de uma cor pronta ("gelo", "oceano"...), "wallpaper" ou "custom". Vazio =
+     * nunca escolheu: vale a chave antiga [dynamicColor] (veja `ThemeChoice.read`).
+     */
+    val themeColor: String = "",
+    /** RF-TEM-01: a cor livre (o tom e a intensidade num número só, `ThemeChoice.packCustom`). */
+    val themeCustom: Int = io.github.h3yk0.cryo.ui.theme.ThemeChoice.DEFAULT_CUSTOM,
+    /** RF-TEM-05 (1.8, LA12): o movimento do app (DS-MOV), separado das animações das datas festivas. */
+    val appAnimations: Boolean = true,
+    /** RF-ICO-02 (1.8, LA10): o ícone acompanha a cor do tema. */
+    val iconFollowsTheme: Boolean = true,
+    /** RF-FES-05 (1.8, LA12): cada parte das datas festivas tem a sua chave. O ícone de época começa desligado. */
+    val festiveDecor: Boolean = true,
+    val festiveAnimations: Boolean = true,
+    val festiveSounds: Boolean = true,
+    val festiveIcon: Boolean = false,
 ) {
     /** A arrumação de uma tela (a padrão, se a pessoa nunca mexeu). */
     fun layout(screen: String): io.github.h3yk0.cryo.domain.ScreenLayout = io.github.h3yk0.cryo.domain.ScreenLayout.decode(layouts[screen])
@@ -105,6 +121,14 @@ class SettingsRepository(context: Context, sandbox: Boolean = false) {
         val flowView = intPreferencesKey("flow_view")
         val lockAfter = intPreferencesKey("lock_after")
         val privacy = booleanPreferencesKey("privacy")
+        val themeColor = stringPreferencesKey("theme_color")
+        val themeCustom = intPreferencesKey("theme_custom")
+        val appAnimations = booleanPreferencesKey("app_animations")
+        val iconFollows = booleanPreferencesKey("icon_follows_theme")
+        val festiveDecor = booleanPreferencesKey("festive_decor")
+        val festiveAnimations = booleanPreferencesKey("festive_animations")
+        val festiveSounds = booleanPreferencesKey("festive_sounds")
+        val festiveIcon = booleanPreferencesKey("festive_icon")
     }
 
     val flow: Flow<AppSettings> = store.data.map { p ->
@@ -120,9 +144,17 @@ class SettingsRepository(context: Context, sandbox: Boolean = false) {
             avatar = p[K.avatar] ?: "",
             avatarColor = p[K.avatarColor] ?: 0,
             lastTxDate = p[K.lastTxDate]?.let { runCatching { LocalDate.ofEpochDay(it) }.getOrNull() },
-            flowView = (p[K.flowView] ?: 0).coerceIn(0, 1),
+            flowView = (p[K.flowView] ?: 0).coerceIn(0, 2),
             lockAfter = io.github.h3yk0.cryo.domain.LockRules.normalize(p[K.lockAfter] ?: io.github.h3yk0.cryo.domain.LockRules.DEFAULT),
             privacyMode = p[K.privacy] ?: false,
+            themeColor = p[K.themeColor] ?: "",
+            themeCustom = p[K.themeCustom] ?: io.github.h3yk0.cryo.ui.theme.ThemeChoice.DEFAULT_CUSTOM,
+            appAnimations = p[K.appAnimations] ?: true,
+            iconFollowsTheme = p[K.iconFollows] ?: true,
+            festiveDecor = p[K.festiveDecor] ?: true,
+            festiveAnimations = p[K.festiveAnimations] ?: true,
+            festiveSounds = p[K.festiveSounds] ?: true,
+            festiveIcon = p[K.festiveIcon] ?: false,
             layouts = p.asMap().entries
                 .mapNotNull { (k, v) -> if (k.name.startsWith(LAYOUT) && v is String) k.name.removePrefix(LAYOUT) to v else null }
                 .toMap().let { io.github.h3yk0.cryo.domain.Layouts.clean(it) },
@@ -131,7 +163,6 @@ class SettingsRepository(context: Context, sandbox: Boolean = false) {
 
     suspend fun current(): AppSettings = flow.first()
     suspend fun setTheme(m: ThemeMode) = store.edit { it[K.theme] = m.name }
-    suspend fun setDynamic(v: Boolean) = store.edit { it[K.dynamic] = v }
     suspend fun setLock(v: Boolean) = store.edit { it[K.lock] = v }
     suspend fun setHideValues(v: Boolean) = store.edit { it[K.hide] = v }
     suspend fun setOnboardingDone(v: Boolean) = store.edit { it[K.onboarding] = v }
@@ -139,9 +170,27 @@ class SettingsRepository(context: Context, sandbox: Boolean = false) {
     suspend fun setAvatar(value: String, color: Int) = store.edit { it[K.avatar] = value.take(64); it[K.avatarColor] = color }
     suspend fun setReminders(v: Boolean) = store.edit { it[K.reminders] = v }
     suspend fun setLastTxDate(d: LocalDate) = store.edit { it[K.lastTxDate] = d.toEpochDay() }
-    suspend fun setFlowView(v: Int) = store.edit { it[K.flowView] = v.coerceIn(0, 1) }
+    suspend fun setFlowView(v: Int) = store.edit { it[K.flowView] = v.coerceIn(0, 2) }
     suspend fun setLockAfter(seconds: Int) = store.edit { it[K.lockAfter] = io.github.h3yk0.cryo.domain.LockRules.normalize(seconds) }
     suspend fun setPrivacyMode(v: Boolean) = store.edit { it[K.privacy] = v }
+
+    /**
+     * RF-TEM-01: guarda a cor do tema. A chave antiga das cores do papel de parede acompanha (as versões antigas, num backup
+     * de ajustes ou numa volta de versão, continuam vendo algo que faz sentido).
+     */
+    suspend fun setThemeChoice(choice: io.github.h3yk0.cryo.ui.theme.ThemeChoice) = store.edit {
+        it[K.themeColor] = io.github.h3yk0.cryo.ui.theme.ThemeChoice.key(choice)
+        it[K.dynamic] = choice == io.github.h3yk0.cryo.ui.theme.ThemeChoice.Wallpaper
+        if (choice is io.github.h3yk0.cryo.ui.theme.ThemeChoice.Custom) {
+            it[K.themeCustom] = io.github.h3yk0.cryo.ui.theme.ThemeChoice.packCustom(choice.hue, choice.chroma)
+        }
+    }
+    suspend fun setAppAnimations(v: Boolean) = store.edit { it[K.appAnimations] = v }
+    suspend fun setIconFollowsTheme(v: Boolean) = store.edit { it[K.iconFollows] = v }
+    suspend fun setFestiveDecor(v: Boolean) = store.edit { it[K.festiveDecor] = v }
+    suspend fun setFestiveAnimations(v: Boolean) = store.edit { it[K.festiveAnimations] = v }
+    suspend fun setFestiveSounds(v: Boolean) = store.edit { it[K.festiveSounds] = v }
+    suspend fun setFestiveIcon(v: Boolean) = store.edit { it[K.festiveIcon] = v }
 
     /** RF-ORG-02: guarda a arrumação de uma tela (a padrão apaga o que estava guardado). */
     suspend fun setLayout(screen: String, layout: io.github.h3yk0.cryo.domain.ScreenLayout) = store.edit {

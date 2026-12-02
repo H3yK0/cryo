@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Swipe
+import androidx.compose.ui.graphics.graphicsLayer
 import io.github.h3yk0.cryo.domain.engine.ChartWindow
 import io.github.h3yk0.cryo.domain.engine.YearOutlooks
 import io.github.h3yk0.cryo.domain.engine.SignalKind
@@ -622,9 +625,29 @@ fun YearOutlookCard(l: Ledger, p: Projection) {
         )
         Spacer(Modifier.height(8.dp))
         val desc = Res.s(R.string.yr_chart_cd, Dates.dayMonthYear(end), money(p.mid[days], hide), money(tightValue, hide), Dates.dayMonth(tightDate))
-        YearChart(p, days, signals, window, onWindow = { window = it }, pulse = if (anim) pulse else 0f, description = desc)
-        if (window != YearOutlooks.full(days)) {
-            TextButton(onClick = { window = YearOutlooks.full(days) }, contentPadding = PaddingValues(horizontal = 0.dp)) { Text(Res.s(R.string.yr_see_all)) }
+        // RF-MOT-18 (1.8, LA2, ERR-072): o gráfico começa travado (passar o dedo por cima rola a tela); o botão do dedinho
+        // destrava. Não é guardado: sair da tela (ou rolar o cartão para fora) trava de novo.
+        var unlocked by remember { mutableStateOf(false) }
+        YearChart(p, days, signals, window, onWindow = { window = it }, pulse = if (anim) pulse else 0f, description = desc, locked = !unlocked)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (unlocked) {
+                Text(Res.s(R.string.yr_unlock_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                TextButton(onClick = { unlocked = false }) {
+                    Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(Res.s(R.string.yr_lock))
+                }
+            } else {
+                TextButton(onClick = { unlocked = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    WigglingFinger(anim)
+                    Spacer(Modifier.width(8.dp))
+                    Text(Res.s(R.string.yr_unlock))
+                }
+                Spacer(Modifier.weight(1f))
+            }
+            if (window != YearOutlooks.full(days)) {
+                TextButton(onClick = { window = YearOutlooks.full(days) }) { Text(Res.s(R.string.yr_see_all)) }
+            }
         }
         Spacer(Modifier.height(8.dp))
         // RF-MOT-04 (issue #3): a conta fica negativa? a partir de quando? qual o menor saldo e em que dia.
@@ -690,4 +713,24 @@ fun goalForecastText(g: GoalForecastItem): String = when (g.fit) {
     GoalFit.NO_ROOM -> Res.s(R.string.gf_no_room)
 }
 
-
+/**
+ * RF-MOT-18: o dedinho que mostra que o gráfico se mexe. Ele balança três vezes quando aparece e para (nada infinito,
+ * DS-MOV-10); sem animações, fica parado.
+ */
+@Composable
+private fun WigglingFinger(anim: Boolean) {
+    val swing = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(anim) {
+        if (!anim) return@LaunchedEffect
+        repeat(3) {
+            swing.animateTo(1f, androidx.compose.animation.core.tween(220))
+            swing.animateTo(-1f, androidx.compose.animation.core.tween(220))
+        }
+        swing.animateTo(0f, androidx.compose.animation.core.tween(160))
+    }
+    Icon(
+        Icons.Rounded.Swipe, null,
+        Modifier.size(20.dp).graphicsLayer { translationX = swing.value * 4.dp.toPx(); rotationZ = swing.value * 12f },
+        tint = MaterialTheme.colorScheme.primary,
+    )
+}

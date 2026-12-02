@@ -32,8 +32,8 @@ Escreva ou diga "almoço 32,50 no débito" ou "tv 1200 em 10x no cartão". O Cry
 <li>Backup em arquivo e exportação para planilha (CSV)</li>
 </ul>
 
-<b>Visual Material You</b>
-As cores acompanham o seu papel de parede (Android 12 ou mais novo), com tema claro e escuro.
+<b>As suas cores</b>
+10 cores prontas, as do papel de parede (Android 12+) ou uma cor sua, e o ícone e o widget acompanham. Tema claro e escuro, e enfeites de Natal e Réveillon.
 
 A voz é entendida no próprio celular pelo Whisper: baixe o modelo de voz uma vez pelo navegador e o Cryo confere o arquivo. Digitar a frase funciona sempre.
 

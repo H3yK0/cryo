@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import io.github.h3yk0.cryo.ui.components.TileButton
 import io.github.h3yk0.cryo.domain.AccountStatement
 import io.github.h3yk0.cryo.domain.TxSearch
 import io.github.h3yk0.cryo.domain.ymOf
@@ -588,6 +589,29 @@ fun AccountDetailScreen(id: Long) {
                     Modifier.padding(vertical = 12.dp),
                 )
             }
+            // RF-CON-09 (1.8, LA4): os cartões pagos por esta conta e "Adicionar cartão de crédito", já com ela para pagar a fatura.
+            item(key = "cartoes_da_conta") {
+                val cards = l.activeCards.filter { it.payAccountId == id }
+                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (cards.isNotEmpty()) {
+                        SectionTitle(Res.s(R.string.acc_cards_title))
+                        cards.forEach { card ->
+                            val inv = l.focusInvoice(card)
+                            val st = inv.status(l.today)
+                            CryoListRow(
+                                card.name,
+                                subtitle = invoiceStatusText(st, inv.due, l),
+                                leading = { IconBadge(Icons.Rounded.CreditCard, Color(card.color)) },
+                                trailing = { MoneyText(if (st == InvoiceStatus.OPEN) inv.total else inv.remaining, style = MaterialTheme.typography.titleSmall) },
+                                onClick = { nav.go(Routes.card(card.id)) },
+                            )
+                        }
+                    }
+                    TileButton(Res.s(R.string.acc_add_card), Icons.Rounded.CreditCard, subtitle = Res.s(R.string.acc_add_card_sub)) {
+                        nav.go(Routes.cardEdit(account = id))
+                    }
+                }
+            }
             item { SectionTitle(Res.s(R.string.acc_extrato), Modifier.padding(horizontal = 16.dp)) }
             if (searching) {
                 item {
@@ -907,7 +931,7 @@ fun CardDetailScreen(id: Long) {
 }
 
 @Composable
-fun CardEditorScreen(id: Long?) {
+fun CardEditorScreen(id: Long?, presetAccount: Long? = null) {
     val l = rememberLedger() ?: return LoadingBox()
     val c = LocalContainer.current
     val nav = LocalNav.current
@@ -917,7 +941,8 @@ fun CardEditorScreen(id: Long?) {
     var closing by rememberSaveable { mutableIntStateOf(existing?.closingDay ?: 3) }
     var due by rememberSaveable { mutableIntStateOf(existing?.dueDay ?: 10) }
     var color by rememberSaveable { mutableIntStateOf(existing?.color ?: Palette.pick(l.s.cards.size + 2)) }
-    var payAcc by rememberSaveable { mutableStateOf(existing?.payAccountId ?: l.activeAccounts.firstOrNull()?.id) }
+    // RF-CON-09 (1.8): aberto de dentro de uma conta, o cartão novo já vem com ela para pagar a fatura (dá para trocar).
+    var payAcc by rememberSaveable { mutableStateOf(existing?.payAccountId ?: presetAccount?.takeIf { p -> l.activeAccounts.any { it.id == p } } ?: l.activeAccounts.firstOrNull()?.id) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     EditorScaffold(

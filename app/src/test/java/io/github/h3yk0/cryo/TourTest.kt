@@ -119,19 +119,24 @@ class TourTest {
         rule.onRoot().captureRoboImage("screenshots/52_passeio_escuro.png")
     }
 
-    /** RF-TOUR-03, RF-AJU-11: Ajustes › Como usar o Cryo abre o passeio; "Entendi" volta aos Ajustes. */
+    /**
+     * RF-TOUR-03, RF-GUI-08 (1.8, LA7): Ajustes › Aprender o Cryo › "Ver o passeio" abre o passeio; "Entendi" volta para
+     * Aprender o Cryo ("Como usar o Cryo" virou parte de "Aprender o Cryo").
+     */
     @Test fun passeioPelosAjustes() {
         rule.setContent { Wrap { CryoRoot(null) } }
         waitText("Saldo em contas")
         openSettings()
-        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Como usar o Cryo"))
-        rule.onNodeWithText("Como usar o Cryo").performClick()
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Aprender o Cryo"))
+        rule.onNodeWithText("Aprender o Cryo").performClick()
+        waitText("Ver o passeio")
+        rule.onNodeWithText("Ver o passeio").performClick()
         waitText(titles[0])
         repeat(4) { rule.onNodeWithText("Próximo").performClick() }
         waitText(titles[4])
         rule.onNodeWithText("Entendi").performClick()
         rule.waitUntil(8000) { rule.onAllNodesWithText("Entendi").fetchSemanticsNodes().isEmpty() }
-        waitText("Como usar o Cryo")
+        waitText("Ver o passeio")
     }
 
     /** Quadros das animações para GIFs (só com -PtourGif=true). */

@@ -164,8 +164,9 @@ object Alerts {
         uri
     }.getOrNull()
 
+    // RF-ICO-02 (1.8): o selo do ícone ligado agora (o da cor do tema, ou o de época).
     private fun badge(ctx: Context): Bitmap? = runCatching {
-        ContextCompat.getDrawable(ctx, R.drawable.ic_cryo_badge)?.toBitmap(192, 192)
+        ContextCompat.getDrawable(ctx, io.github.h3yk0.cryo.data.AppIcons.badge(ctx))?.toBitmap(192, 192)
     }.getOrNull()
 
     /** O gráfico da semana (RF-AVI-07), desenhado no aparelho com os dados da pessoa. */

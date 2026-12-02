@@ -656,9 +656,7 @@
     <string name="settings_escuro">Escuro</string>
     <string name="settings_claro">Claro</string>
     <string name="settings_automatico">Automático</string>
-    <string name="settings_cores_papel_parede_material">Cores do papel de parede (Material You)</string>
     <string name="settings_app_combina_com_cores">O app combina com as cores do seu celular</string>
-    <string name="settings_cores_papel_parede_precisam">As cores do papel de parede precisam do Android 12 ou mais novo. Usando a paleta Cryo.</string>
     <string name="settings_privacidade_seguranca">Privacidade e segurança</string>
     <string name="settings_bloquear_com_digital_ou">Bloquear com digital ou senha</string>
     <string name="settings_cadastre_digital_rosto_ou">Cadastre uma digital, rosto ou senha de tela no Android primeiro</string>
@@ -1965,7 +1963,6 @@
     <string name="prf_lock">Bloqueio do app</string>
     <string name="prf_on">Ligado</string>
     <string name="prf_alerts_hint">O tom, o lembrete do dia e os sons</string>
-    <string name="prf_tour_hint">O passeio de 5 passos, quando quiser rever</string>
     <string name="prf_name">Como quer ser chamado</string>
     <string name="prf_avatar">Sua bolinha</string>
     <string name="prf_kind_letter">Letra</string>
@@ -2055,7 +2052,6 @@
     <string name="proj_min_hint">Dá para se programar: resgatar um investimento, adiar um gasto grande ou antecipar uma entrada.</string>
     <!-- 1.5: apoiar o projeto (Buy Me a Coffee) -->
     <string name="settings_support">Apoiar o Cryo</string>
-    <string name="settings_support_sub">Pagar um café para quem faz o app (abre o navegador)</string>
     <!-- 1.5: contas fixas com ritmo, parcelas, juros e prazo (RF-CFX-09..12) -->
     <string name="bill_every">Com que frequência</string>
     <string name="bill_every_1">Todo mês</string>
@@ -2394,4 +2390,65 @@
     <string name="widget_line_entry">Botão Lançar</string>
     <string name="widget_privacy_note">O widget mostra os valores mesmo com o bloqueio ligado: ele fica à vista na tela inicial.</string>
     <string name="widget_save">Salvar</string>
+    <string name="yr_unlock">Mexer no gráfico</string>
+    <string name="yr_unlock_hint">Arraste ou pince para explorar o gráfico.</string>
+    <string name="yr_lock">Pronto</string>
+    <string name="support_sub">GitHub Sponsors ou um café (abre o navegador)</string>
+    <string name="support_intro">O Cryo é grátis, sem anúncios e sem internet. Se ele te ajuda e você quiser apoiar, escolha como:</string>
+    <string name="support_github_sub">Apoio de uma vez ou todo mês, pelo GitHub</string>
+    <string name="support_bmc_sub">Um cafezinho, de uma vez</string>
+    <string name="learn_see_tour">Ver o passeio</string>
+    <string name="acc_cards_title">Cartões desta conta</string>
+    <string name="acc_add_card">Adicionar cartão de crédito</string>
+    <string name="acc_add_card_sub">Já vem com esta conta para pagar a fatura</string>
+    <string name="support_github_name" translatable="false">GitHub Sponsors</string>
+    <string name="support_bmc_name" translatable="false">Buy Me a Coffee</string>
+    <string name="insights_flow_view_pie">Pizza</string>
+    <string name="theme_title">Cor do tema</string>
+    <string name="theme_presets">Cores prontas</string>
+    <string name="theme_gelo">Gelo</string>
+    <string name="theme_oceano">Oceano</string>
+    <string name="theme_menta">Menta</string>
+    <string name="theme_floresta">Floresta</string>
+    <string name="theme_lavanda">Lavanda</string>
+    <string name="theme_ameixa">Ameixa</string>
+    <string name="theme_rosa">Rosa</string>
+    <string name="theme_coral">Coral</string>
+    <string name="theme_ambar">Âmbar</string>
+    <string name="theme_grafite">Grafite</string>
+    <string name="theme_wallpaper">Cores do papel de parede</string>
+    <string name="theme_wallpaper_old">Precisa do Android 12 ou mais novo</string>
+    <string name="theme_custom">Uma cor sua</string>
+    <string name="theme_custom_sub">Escolha o tom e a intensidade</string>
+    <string name="theme_hue">Tom</string>
+    <string name="theme_intensity">Intensidade</string>
+    <string name="theme_preview">Como fica</string>
+    <string name="theme_meaning">O verde e o vermelho do dinheiro, os avisos e o calendário de calor não mudam de cor: eles têm significado.</string>
+    <string name="theme_selected">Escolhida</string>
+    <string name="app_animations">Animações do app</string>
+    <string name="app_animations_sub">Telas que deslizam, números que contam e gráficos que crescem. As datas festivas têm a chave delas.</string>
+    <string name="icon_follow">O ícone acompanha a cor do tema</string>
+    <string name="icon_follow_sub">O ícone do Cryo na tela inicial fica na cor escolhida. Ao trocar, o Android pode tirar o atalho da tela inicial por um instante.</string>
+    <string name="icon_will_change">O ícone muda para %1$s quando você sair do app. Se o atalho sumir da tela inicial, é só pôr de novo pela lista de apps.</string>
+    <string name="icon_stays">Com as cores do papel de parede, o ícone fica como está.</string>
+    <string name="widget_second_per_day">por dia</string>
+    <string name="festive_title">Datas festivas</string>
+    <string name="festive_link_sub">Natal e Réveillon: enfeites, animações e sons</string>
+    <string name="festive_dates">As datas</string>
+    <string name="festive_natal">Natal</string>
+    <string name="festive_reveillon">Réveillon</string>
+    <string name="festive_when">%1$s a %2$s</string>
+    <string name="festive_now">Agora</string>
+    <string name="festive_decor">Enfeites</string>
+    <string name="festive_decor_sub">No Natal, pinheiros, doces e presentes; no Réveillon, corações, abraços e presentes. No alto do Início.</string>
+    <string name="festive_anim">Animações das datas festivas</string>
+    <string name="festive_anim_sub">O Papai Noel passa com o trenó de vez em quando (no máximo 2 vezes por dia) e os fogos saem na primeira abertura do dia.</string>
+    <string name="festive_anim_system">Com o “Remover animações” do Android ligado, ficam só os enfeites parados.</string>
+    <string name="festive_sound">Sons das datas festivas</string>
+    <string name="festive_sound_sub">Sininhos e estalinhos bem baixinhos, só com o celular no modo normal.</string>
+    <string name="festive_icon">Ícone de época</string>
+    <string name="festive_icon_sub">Durante a data, o ícone do Cryo vira o da festa e depois volta. Ao trocar, o Android pode tirar o atalho da tela inicial por um instante.</string>
+    <string name="festive_preview">Ver como fica</string>
+    <string name="festive_preview_natal">Ver o Natal</string>
+    <string name="festive_preview_reveillon">Ver o Réveillon</string>
 </resources>

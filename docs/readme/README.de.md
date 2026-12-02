@@ -46,7 +46,7 @@ Android-App für persönliche Finanzen: einfach, vollständig, offline und quell
 - **Eine kurze animierte Tour** zeigt beim ersten Öffnen, wie die App funktioniert (und wieder, wann du willst, in den Einstellungen).
 - **Ein Widget für den Startbildschirm**, in jeder Größe und mit dem, was dir wichtig ist: das Monatsende, der Kontostand, was vom Gesamtbudget übrig ist oder dein Vermögen, mit den nächsten Fixkosten, Budgets oder Sparzielen und einer Schaltfläche „Erfassen“.
 - **Deine Bildschirme, wie du willst.** Wische seitlich, um den Tab zu wechseln, und ordne jeden Bildschirm: die Blöcke in deiner Reihenfolge, ausgeblendet, was du nicht nutzt.
-- **Material You**, helles und dunkles Design und flüssige Animationen, die der Handy-Option „Animationen entfernen“ folgen.
+- **Deine Farben.** Eine von 10 fertigen Farben, die deines Hintergrunds (Material You) oder eine eigene Farbe – Symbol und Widget folgen –, hell oder dunkel, mit flüssigen Animationen, die du abschalten kannst. An Weihnachten und Silvester: leichte Deko, der Schlitten des Weihnachtsmanns und Feuerwerk, jeweils mit eigenem Schalter.
 
 ## Datenschutz
 

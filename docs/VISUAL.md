@@ -33,10 +33,24 @@ As imagens ficam em [`docs/visual/`](visual/) e são as telas reais do app (gera
 
 ### 2.1 De onde vêm
 
-1. **Cores do papel de parede** (Material You, padrão no Android 12+): `dynamicLightColorScheme` / `dynamicDarkColorScheme`.
-2. **Paleta "gelo"** (`ui/theme/Theme.kt`): usada com o Material You desligado ou em Android 8 a 11.
-3. **Cores de significado** (`CryoColors`): entrada, saída e atenção. **Não mudam** com o papel de parede, para o verde e o
-   vermelho sempre quererem dizer a mesma coisa.
+1. **A cor do tema** (1.8, RF-TEM-01, Ajustes › Aparência › Cor do tema), uma de três:
+   - **Cores do papel de parede** (Material You, Android 12+): `dynamicLightColorScheme` / `dynamicDarkColorScheme`. É o que
+     fica para quem nunca escolheu nada e tinha a chave antiga ligada (o padrão no Android 12+).
+   - **Uma das 10 cores prontas**: Gelo (a paleta feita à mão da seção 2.2, o padrão em Android 8 a 11), Oceano, Menta,
+     Floresta, Lavanda, Ameixa, Rosa, Coral, Âmbar e Grafite.
+   - **Uma cor livre**, escolhida pelo tom (0–360°) e pela intensidade.
+   Fora o Gelo e o papel de parede, o esquema inteiro (claro e escuro) sai de uma cor só (`ui/theme/Seed.kt`): o **tom** e a
+   **intensidade** no OKLCH (o tom não puxa para o roxo no claro, como no CIELAB) e a **claridade** de cada peça na L* da CIE,
+   como o Material 3: o botão na 40 (claro) ou na 80 (escuro), o texto dele na 100 ou na 20, os fundos na 94–100 ou na 4–22.
+   Como o contraste só depende da claridade, qualquer cor dá texto legível (4,5:1 ou mais; `ThemeSeedTest` confere as 10
+   prontas e mil cores sorteadas). Os fundos claros da cor ("destaque") ficam com a intensidade contida, para uma cor livre
+   bem viva não virar neon. Com a cor do Gelo, a conta refaz a paleta feita à mão quase igual.
+2. **Cores de significado** (`CryoColors`, `CryoTones`, `CryoHeat`): entrada, saída, atenção, os tons de prioridade e o
+   calendário de calor. **Não mudam** com a cor do tema nem com o papel de parede, para o verde e o vermelho sempre quererem
+   dizer a mesma coisa (RF-TEM-02).
+3. **O que acompanha a cor do tema** (RF-TEM-04): o cabeçalho do Início e a profundidade (o degradê nas claridades 30 → 55, o
+   brilho e a sombra puxando para a cor), as ilustrações (`ArtColors`: o azulejo, o fundo, a tinta e o gelo; o dourado, o
+   verde e o vermelho não mudam), o selo do app, o bloqueio, a apresentação, a tela de editar o widget e o widget.
 
 Nunca usar cor fixa (`Color(0xFF…)`) direto numa tela: sempre `MaterialTheme.colorScheme.*` ou `CryoTheme.colors.*`.
 A exceção são as cores que a própria pessoa escolhe para categorias, contas e metas (paleta da seção 2.4).
@@ -307,13 +321,25 @@ A folha de voz (`ui/tx/VoiceSheet.kt`, RF-VOZ-08) segue o protótipo aprovado pe
 - **Ajustes › Privacidade e segurança** com o bloqueio ligado: "Bloquear de novo" (uma linha com o valor escolhido, que abre
   uma folha com as quatro escolhas em botões de rádio e a explicação) e a chave **Modo privacidade** com a linha de baixo
   "Impede prints e gravação de tela…". No Android 12 ou anterior a chave aparece ligada e apagada, com a explicação.
-- **Widget** (`ui/widget/CryoWidget.kt`, Glance): fundo do tema (no Android 12+, as cores do papel de parede; antes, as do
-  Cryo, pela forma pronta `widget_bg`), cantos de 22 dp, 14 dp de margem. Em cima, a marca pequena (`ic_cryo_badge`, 14–16 dp)
-  e o nome do número; depois **o número grande** em negrito (28, 22 ou 18 sp, conforme o espaço; verde quando é bom,
-  vermelho quando é ruim) e uma linha curta (quanto dá por dia, de quanto é o Geral). Embaixo, as linhas escolhidas: contas
-  (nome, quando vence e o valor; numa linha só quando o widget é baixo), orçamentos e metas (nome, porcentagem e uma barra
-  fina na cor da categoria ou da meta). O botão **Lançar** (40 dp, cantos de 20 dp, na cor `primary`) só nos grandes. Uma conta
-  de espaço (`widgetFit`) decide o que cabe em cada tamanho: nada sai cortado. Imagens 135–138 (`WidgetTest`).
+- **Widget** (`ui/widget/CryoWidget.kt`, Glance), desde a 1.8 no estilo do widget de clima da Samsung (RF-WID-08): o fundo
+  é um **degradê na cor do tema** (`WidgetLook`: do canto de cima à esquerda, na claridade 26, ao de baixo à direita, na 46,
+  com um brilho suave no alto; desenhado como imagem pequena e esticada), o mesmo no claro e no escuro, cantos de 24 dp, e
+  todo o texto **branco** (o nome e o segundo nome em branco 82%). Os desenhos, pelo tamanho (`widgetShape`):
+  **2×1** o nome e o número; **2×2** o número grande no alto à esquerda (24 sp, resumido quando não cabe: "R$ 4,5 mil"), o
+  nome embaixo, o **C dourado** (`ic_cryo_mark`) no alto à direita e o segundo número embaixo à direita (quanto dá por dia
+  ou a próxima conta, com o nome pequeno embaixo); **4×1** uma faixa com o C, o número e o nome, e o segundo número à
+  direita; **4×2** como o 2×2, com duas linhas curtas embaixo à esquerda; **4×4** o mesmo topo, as linhas escolhidas
+  (contas, orçamentos e metas, com barras brancas) e o botão **Lançar** branco com o texto na cor do tema. Uma conta de
+  espaço (`widgetFit`) decide quantas linhas cabem no 4×4: nada sai cortado. Imagens 135–137d (`WidgetTest`).
+- **Cor do tema** (TELA-TEMA, 1.8): em cima, "Como fica": um pedacinho do Início no claro e no escuro, lado a lado (o
+  cabeçalho com o saldo e a ilustração, um cartão com as bolinhas de Entradas e Saídas, o destaque e o botão), na cor
+  escolhida ou na que o dedo está arrastando. Depois, as **10 cores prontas** em bolinhas de 44 dp com o degradê de cada uma e
+  o nome embaixo (a escolhida com o anel e o visto), as **cores do papel de parede** e **uma cor sua** (botões de rádio); com
+  a cor livre, dois controles com a trilha pintada: o **Tom** (o arco-íris) e a **Intensidade** (do cinza à cor viva). A chave
+  "O ícone acompanha a cor do tema" e a frase de que as cores de significado não mudam fecham a tela. Imagens 140–141.
+- **Datas festivas** (TELA-FESTAS, 1.8): "Ver como fica" com um cabeçalho de mentira (o degradê do tema, os enfeites e, a
+  cada toque em "Ver o Natal" ou "Ver o Réveillon", a animação), as datas (com "Agora" na festa do dia) e as quatro chaves.
+  Imagem 144.
 
 ### 6.2 Barra com voz, ilustrações e momentos (1.5)
 
@@ -349,6 +375,25 @@ A folha de voz (`ui/tx/VoiceSheet.kt`, RF-VOZ-08) segue o protótipo aprovado pe
   com volume (banner da loja).
 - Armadilha: o leitor de vetores do Compose desloca os desenhos que vêm depois de um `<clip-path>`. Por isso o `ic_cryo_badge`
   desenha o fundo arredondado como um caminho, sem `clip-path`.
+- **Ícones por cor (1.8, DS-ICO-06)**: o mesmo C dourado sobre o degradê de cada cor pronta (claridades 31 → 68, como o Gelo;
+  no Âmbar e no Coral, perto do dourado, mais fundo: 24 → 50 e 27 → 56). O de **Natal**: verde-pinheiro com flocos de neve e
+  um **gorro vermelho** no C. O de **Réveillon**: azul-noite com fogos nos cantos. Gerados por `tools/icones/make_icons.py`
+  (o fundo `ic_launcher_background_<cor>`, o ícone adaptativo `mipmap-anydpi-v26/ic_launcher_<cor>` e o selo
+  `ic_cryo_badge_<cor>`, com a camada monocromática de sempre). Cada um é um `activity-alias` no manifesto (`LauncherRosa`...);
+  só um fica ligado (`data/AppIcons.kt`). O selo de dentro do app e o dos avisos seguem o ícone ligado. Imagem 143.
+
+<p>
+  <img src="../app/screenshots/143_icones.png" width="420" alt="Os 12 ícones do Cryo: as 10 cores, o de Natal e o de Réveillon">
+</p>
+
+- **Datas festivas (1.8, RF-FES)**: tudo desenhado em Canvas (`ui/components/Festive.kt`), com as cores da festa
+  (`FestiveColors`, iguais em qualquer tema). **Enfeites** numa faixa de 22 dp na margem de baixo do cabeçalho do Início (longe
+  do saldo e dos cantos arredondados): no Natal, pinheiros com a estrela dourada, balas, um bastão de doce e presentes, e
+  flocos de neve pelo fundo; no Réveillon, corações, presentes, duas pessoinhas abraçadas e estrelinhas. O **Papai Noel**
+  (o trenó vermelho com friso e patim dourados, o saco de presentes, o gorro e o braço acenando, duas renas com chifres, a da
+  frente com o nariz vermelho, e um rastro dourado) atravessa a faixa entre o "Olá" e o saldo em 4 s, com um leve sobe e
+  desce, ao contrário em árabe e hebraico. Os **fogos**: quatro estouros de 14 raios em 3 s, cada um subindo num fio antes.
+  Nada pega o toque. Imagens 145–148.
 
 <p>
   <img src="../fastlane/metadata/android/en-US/images/icon.png" width="96" alt="Ícone do Cryo">

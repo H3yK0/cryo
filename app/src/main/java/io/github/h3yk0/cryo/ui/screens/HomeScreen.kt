@@ -77,6 +77,8 @@ import io.github.h3yk0.cryo.ui.components.CryoSection
 import io.github.h3yk0.cryo.ui.components.CryoTile
 import io.github.h3yk0.cryo.ui.components.Depth
 import io.github.h3yk0.cryo.ui.components.HomeHeader
+import io.github.h3yk0.cryo.ui.components.FestiveDecor
+import io.github.h3yk0.cryo.ui.components.FestiveMoments
 import io.github.h3yk0.cryo.ui.components.InfoCard
 import io.github.h3yk0.cryo.ui.components.LocalContainer
 import io.github.h3yk0.cryo.ui.components.LocalSettings
@@ -144,15 +146,22 @@ fun HomeScreen() {
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
-                HomeHeader(
-                    name = settings.userName, subtitle = Dates.longDate(l.today), hideValues = hide,
-                    onToggleHide = { c.launch { c.settings.setHideValues(!hide) } },
-                    onProfile = { nav.go(Routes.PROFILE) },
-                    avatar = { io.github.h3yk0.cryo.ui.components.ProfileAvatar(settings, 40.dp, onHeader = true) },
-                    bell = { InboxBell(unseen, newInsight) { nav.go(Routes.INBOX) } },
-                ) {
-                    // RF-INI-18 (1.6): a saúde financeira ao lado do saldo; só quando a nota existe.
-                    BalanceBlock(l, health = engine?.health?.takeIf { it.ready }, onClick = { nav.go(Routes.WALLET) }, onHealth = { nav.go(Routes.HEALTH) })
+                // RF-FES-01 a 07 (1.8, LA12): nas datas festivas, os enfeites no cabeçalho e, de vez em quando, o Papai Noel
+                // ou os fogos passando por cima (sem pegar o toque).
+                val festivity = io.github.h3yk0.cryo.ui.components.rememberFestivity()
+                androidx.compose.foundation.layout.Box {
+                    HomeHeader(
+                        name = settings.userName, subtitle = Dates.longDate(l.today), hideValues = hide,
+                        onToggleHide = { c.launch { c.settings.setHideValues(!hide) } },
+                        onProfile = { nav.go(Routes.PROFILE) },
+                        avatar = { io.github.h3yk0.cryo.ui.components.ProfileAvatar(settings, 40.dp, onHeader = true) },
+                        bell = { InboxBell(unseen, newInsight) { nav.go(Routes.INBOX) } },
+                        decor = festivity?.takeIf { settings.festiveDecor }?.let { f -> { FestiveDecor(f) } },
+                    ) {
+                        // RF-INI-18 (1.6): a saúde financeira ao lado do saldo; só quando a nota existe.
+                        BalanceBlock(l, health = engine?.health?.takeIf { it.ready }, onClick = { nav.go(Routes.WALLET) }, onHealth = { nav.go(Routes.HEALTH) })
+                    }
+                    if (festivity != null) FestiveMoments(festivity)
                 }
             }
 

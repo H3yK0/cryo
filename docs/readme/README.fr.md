@@ -46,7 +46,7 @@ Application Android de finances personnelles : simple, complète, hors ligne et 
 - **Une visite animée** montre comment utiliser l'app à la première ouverture (et à nouveau quand vous voulez, dans les Réglages).
 - **Un widget sur l'écran d'accueil**, à la taille voulue et avec ce qui compte pour vous : la fin du mois, le solde, ce qui reste du budget global ou le patrimoine, avec les prochaines charges, les budgets ou les objectifs et un bouton « Ajouter ».
 - **Vos écrans, à votre façon.** Glissez sur le côté pour changer d'onglet et organisez chaque écran : les blocs dans l'ordre que vous préférez, en masquant ceux que vous n'utilisez pas.
-- **Material You**, thème clair et sombre et animations fluides qui respectent l'option « Supprimer les animations » du téléphone.
+- **Vos couleurs.** Une des 10 couleurs prêtes, celles de votre fond d’écran (Material You) ou une couleur à vous — l’icône et le widget suivent —, en clair ou en sombre, avec des animations fluides que vous pouvez couper. À Noël et au Nouvel An : des décorations légères, le traîneau du père Noël et des feux d’artifice, chacun avec son interrupteur.
 
 ## Confidentialité
 

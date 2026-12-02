@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import io.github.h3yk0.cryo.ui.components.TileButton
+import androidx.compose.material.icons.rounded.Explore
+import io.github.h3yk0.cryo.ui.Routes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,6 +110,10 @@ fun LearnScreen() {
                         Text(Res.s(R.string.learn_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
+            }
+            // RF-GUI-08 (1.8, LA7): o passeio animado mora aqui ("Como usar o Cryo" e "Aprender o Cryo" viraram um só).
+            item(key = "tour") {
+                TileButton(Res.s(R.string.learn_see_tour), Icons.Rounded.Explore, subtitle = Res.s(R.string.tour_how_to_use_sub)) { nav.go(Routes.TOUR) }
             }
             item(key = "tips") {
                 SettingsGroup {

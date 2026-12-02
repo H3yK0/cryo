@@ -53,6 +53,7 @@ import io.github.h3yk0.cryo.ui.components.CryoButton
 import io.github.h3yk0.cryo.ui.components.GroupTitle
 import io.github.h3yk0.cryo.ui.components.SwitchRow
 import io.github.h3yk0.cryo.ui.theme.CryoTheme
+import io.github.h3yk0.cryo.ui.theme.themeChoice
 import kotlinx.coroutines.launch
 
 /**
@@ -77,8 +78,10 @@ class WidgetConfigActivity : ComponentActivity() {
         }
         val prefs = WidgetPrefs(this)
         val initial = prefs.config(widgetId)
+        // RF-TEM-04 (1.8): a tela de editar o widget na cor do tema (o widget é sempre dos dados de verdade).
+        val look = runCatching { kotlinx.coroutines.runBlocking { (application as io.github.h3yk0.cryo.CryoApp).real.settings.current() } }.getOrNull()
         setContent {
-            CryoTheme(mode = ThemeMode.SYSTEM, dynamicColor = true) {
+            CryoTheme(mode = look?.themeMode ?: ThemeMode.SYSTEM, choice = look?.themeChoice()) {
                 Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
                     WidgetConfigScreen(initial) { config ->
                         prefs.save(widgetId, config)

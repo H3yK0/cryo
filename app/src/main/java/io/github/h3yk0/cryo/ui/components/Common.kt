@@ -559,7 +559,7 @@ fun UsageBar(
     }
     // DS-MOV-06: cresce ao aparecer e vai até o novo valor quando muda.
     val appear by rememberAppear()
-    val value by animateFloatAsState(ratio.coerceIn(0f, 1f), tween(Motion.LONG, easing = Motion.Emphasized), label = "uso")
+    val value by animateFloatAsState(ratio.coerceIn(0f, 1f), motion(tween(Motion.LONG, easing = Motion.Emphasized)), label = "uso")
     LinearProgressIndicator(
         progress = { value * appear },
         modifier = modifier.fillMaxWidth().height(height),

@@ -44,6 +44,11 @@ object AlertRun {
 class BillReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         runCatching { AlertRun.run(applicationContext, AlertSlot.MORNING) }
+        // RF-ICO-04 (1.8): o ícone de época entra e sai com a data, mesmo sem o app aberto (só com a chave dele ligada).
+        runCatching {
+            val app = applicationContext as io.github.h3yk0.cryo.CryoApp
+            io.github.h3yk0.cryo.data.AppIcons.sync(app, app.real.settings.current())
+        }
         return Result.success()
     }
 }

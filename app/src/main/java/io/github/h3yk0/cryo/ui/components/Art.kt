@@ -55,16 +55,19 @@ enum class Art {
 /** Uma ilustração de situação, no azulejo. [description] vai para o leitor de tela (ACS-01). */
 @Composable
 fun ArtImage(art: Art, size: Dp, modifier: Modifier = Modifier, t: Float = 0f, description: String? = null) {
+    // RF-TEM-04 (1.8): o azulejo na cor do tema desta parte da tela (a prévia da cor do tema mostra outra).
+    val palette = io.github.h3yk0.cryo.ui.theme.LocalArtPalette.current
     Canvas(modifier.size(size).let { m -> if (description != null) m.semantics { contentDescription = description } else m }) {
-        drawArtTile(art, t)
+        ArtColors.with(palette) { drawArtTile(art, t) }
     }
 }
 
 /** A ilustração de uma meta, no azulejo da cor da meta. */
 @Composable
 fun GoalImage(art: GoalArt, color: Color, size: Dp, modifier: Modifier = Modifier, description: String? = null) {
+    val palette = io.github.h3yk0.cryo.ui.theme.LocalArtPalette.current
     Canvas(modifier.size(size).let { m -> if (description != null) m.semantics { contentDescription = description } else m }) {
-        drawGoalTile(art, color)
+        ArtColors.with(palette) { drawGoalTile(art, color) }
     }
 }
 

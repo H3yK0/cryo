@@ -158,17 +158,19 @@ private class Crystal(val angle: Float, val speed: Float, val spin: Float, val s
 @Composable
 private fun GoalMoment(m: Moment.GoalDone, onClose: () -> Unit) {
     val nav = LocalNav.current
+    // RF-TEM-04 (1.8): o gelo e o fundo na cor do tema; o dourado é da marca e não muda.
+    val art = io.github.h3yk0.cryo.ui.theme.LocalArtPalette.current
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val t = progress(2600)
         val ms = (t * 2600).toInt()
         val crystals = remember {
             Random(3).let { r ->
-                val colors = listOf(Color.White, ArtColors.ice, ArtColors.iceMid, ArtColors.goldLight, ArtColors.gold)
+                val colors = listOf(Color.White, art.ice, art.iceMid, ArtColors.goldLight, ArtColors.gold)
                 List(54) { Crystal((r.nextFloat() * 2 * PI).toFloat(), 0.45f + r.nextFloat() * 0.75f, (r.nextFloat() - 0.5f) * 720f, 6f + r.nextFloat() * 10f, colors[r.nextInt(colors.size)], r.nextFloat() < 0.65f) }
             }
         }
         Box(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ArtColors.deep, ArtColors.tileTop.copy(alpha = 0.85f), ArtColors.deep)))
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(art.deep, art.tileTop.copy(alpha = 0.85f), art.deep)))
                 .clickable(onClick = onClose),
             contentAlignment = Alignment.Center,
         ) {
@@ -194,7 +196,7 @@ private fun GoalMoment(m: Moment.GoalDone, onClose: () -> Unit) {
                         val sw = 12.dp.toPx()
                         val ring = 0.92f + 0.08f * easeOut((ms / 600f).coerceIn(0f, 1f))
                         drawArc(Color.White.copy(alpha = 0.18f), 0f, 360f, false, Offset(sw / 2, sw / 2), Size(size.width - sw, size.height - sw), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
-                        drawArc(lerp(ArtColors.iceMid, ArtColors.gold, ((ms - 500) / 300f).coerceIn(0f, 1f)), -90f, 360f * ring, false, Offset(sw / 2, sw / 2), Size(size.width - sw, size.height - sw), style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                        drawArc(lerp(art.iceMid, ArtColors.gold, ((ms - 500) / 300f).coerceIn(0f, 1f)), -90f, 360f * ring, false, Offset(sw / 2, sw / 2), Size(size.width - sw, size.height - sw), style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                     }
                     GoalImage(m.art, Color(m.color), 112.dp, Modifier.scale(pop))
                 }

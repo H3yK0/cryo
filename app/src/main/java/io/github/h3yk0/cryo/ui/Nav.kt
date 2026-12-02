@@ -134,7 +134,7 @@ object Routes {
     const val ACCOUNT = "account/{id}"
     const val ACCOUNT_EDIT = "account/edit/{id}"
     const val CARD = "card/{id}"
-    const val CARD_EDIT = "card/edit/{id}"
+    const val CARD_EDIT = "card/edit/{id}?account={account}"
     const val INVESTMENT = "investment/{id}"
     const val INVESTMENT_EDIT = "investment/edit/{id}"
     const val GOAL_EDIT = "goal/edit/{id}"
@@ -163,6 +163,10 @@ object Routes {
     const val INBOX = "inbox"
     /** RF-VOZ-16: Ajustes › Voz (o ouvido e o modelo de voz). */
     const val VOICE_SETTINGS = "settings/voice"
+    /** RF-TEM-01 (1.8): Ajustes › Aparência › Cor do tema. */
+    const val THEME = "settings/theme"
+    /** RF-FES-01 (1.8): Ajustes › Aparência › Datas festivas. */
+    const val FESTIVE = "settings/festive"
     const val PROFILE = "profile"
     const val LEARN = "learn"
     const val IMPORTS = "imports"
@@ -177,7 +181,7 @@ object Routes {
     fun account(id: Long) = "account/$id"
     fun accountEdit(id: Long = 0) = "account/edit/$id"
     fun card(id: Long) = "card/$id"
-    fun cardEdit(id: Long = 0) = "card/edit/$id"
+    fun cardEdit(id: Long = 0, account: Long = 0) = "card/edit/$id?account=$account"
     fun investment(id: Long) = "investment/$id"
     fun investmentEdit(id: Long = 0) = "investment/edit/$id"
     fun goalEdit(id: Long = 0) = "goal/edit/$id"
@@ -333,7 +337,7 @@ fun CryoRoot(openOnStart: String?) {
     // ERR-046: a altura de verdade da barra de mensagem, para o botão "+" das telas subir só o necessário.
     val density = androidx.compose.ui.platform.LocalDensity.current
     var snackHeight by remember { mutableStateOf(0.dp) }
-    val fabLift by androidx.compose.animation.core.animateDpAsState(snackHeight, tween(Motion.SHORT), label = "fabLift")
+    val fabLift by androidx.compose.animation.core.animateDpAsState(snackHeight, io.github.h3yk0.cryo.ui.components.motion(tween(Motion.SHORT)), label = "fabLift")
 
     androidx.compose.runtime.CompositionLocalProvider(
         LocalNav provides navigator,
@@ -352,10 +356,12 @@ fun CryoRoot(openOnStart: String?) {
                 // DS-MOV-04: a barra some e volta deslizando, junto com a troca de tela.
                 AnimatedVisibility(
                     showBar,
-                    enter = expandVertically(tween(Motion.MEDIUM, easing = Motion.EmphasizedDecelerate), expandFrom = Alignment.Top) +
-                        fadeIn(tween(Motion.MEDIUM)),
-                    exit = shrinkVertically(tween(Motion.MEDIUM, easing = Motion.EmphasizedAccelerate), shrinkTowards = Alignment.Top) +
-                        fadeOut(tween(Motion.SHORT)),
+                    enter = io.github.h3yk0.cryo.ui.components.motionEnter(
+                        expandVertically(tween(Motion.MEDIUM, easing = Motion.EmphasizedDecelerate), expandFrom = Alignment.Top) + fadeIn(tween(Motion.MEDIUM)),
+                    ),
+                    exit = io.github.h3yk0.cryo.ui.components.motionExit(
+                        shrinkVertically(tween(Motion.MEDIUM, easing = Motion.EmphasizedAccelerate), shrinkTowards = Alignment.Top) + fadeOut(tween(Motion.SHORT)),
+                    ),
                 ) {
                     Column {
                         // Modo de teste (modo desenvolvedor): sempre à vista nas abas, para ninguém confundir com os dados de verdade.
@@ -459,8 +465,11 @@ fun CryoRoot(openOnStart: String?) {
                 composable(Routes.CARD, arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
                     CardDetailScreen(e.arguments!!.getLong("id"))
                 }
-                composable(Routes.CARD_EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
-                    CardEditorScreen(e.arguments!!.getLong("id").takeIf { it > 0 })
+                composable(
+                    Routes.CARD_EDIT,
+                    arguments = listOf(navArgument("id") { type = NavType.LongType }, navArgument("account") { type = NavType.LongType; defaultValue = 0L }),
+                ) { e ->
+                    CardEditorScreen(e.arguments!!.getLong("id").takeIf { it > 0 }, e.arguments!!.getLong("account").takeIf { it > 0 })
                 }
                 composable(Routes.INVESTMENT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
                     InvestmentDetailScreen(e.arguments!!.getLong("id"))
@@ -521,6 +530,8 @@ fun CryoRoot(openOnStart: String?) {
                 composable(Routes.ALERT_SETTINGS) { AlertSettingsScreen() }
                 composable(Routes.INBOX) { io.github.h3yk0.cryo.ui.screens.InboxScreen() }
                 composable(Routes.VOICE_SETTINGS) { io.github.h3yk0.cryo.ui.screens.VoiceSettingsScreen() }
+                composable(Routes.THEME) { io.github.h3yk0.cryo.ui.screens.ThemeScreen() }
+                composable(Routes.FESTIVE) { io.github.h3yk0.cryo.ui.screens.FestiveScreen() }
                 composable(
                     Routes.CATEGORY_EDIT,
                     arguments = listOf(

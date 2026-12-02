@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -146,9 +145,8 @@ fun ProfileScreen() {
             }
             item {
                 SettingsGroup {
-                    // RF-GUI-06: "Aprender o Cryo", com quanto a pessoa já conhece.
+                    // RF-GUI-06 e RF-GUI-08 (1.8, LA7): "Aprender o Cryo", com quanto a pessoa já conhece; o passeio mora lá dentro.
                     SettingLink(Icons.Rounded.AutoStories, Res.s(R.string.learn_title), Res.s(R.string.learn_count, GuidePlanner.progress(guide.first, guide.second), GuidePlanner.total)) { nav.go(Routes.LEARN) }
-                    SettingLink(Icons.Rounded.School, Res.s(R.string.tour_how_to_use), Res.s(R.string.prf_tour_hint)) { nav.go(Routes.TOUR) }
                 }
             }
         }

@@ -46,7 +46,7 @@ App de finanzas personales para Android: fácil de usar, completa, sin conexión
 - **Un recorrido animado** muestra cómo usar la app la primera vez que la abres (y de nuevo cuando quieras, en Ajustes).
 - **Un widget en la pantalla de inicio**, del tamaño que quieras y con lo que te importa: el fin de mes, el saldo, lo que queda del presupuesto general o el patrimonio, con los próximos pagos fijos, los presupuestos o las metas y un botón "Registrar".
 - **Tus pantallas, a tu manera.** Desliza a los lados para cambiar de pestaña y organiza cada pantalla: los bloques en el orden que prefieras, ocultando los que no usas.
-- **Material You**, tema claro y oscuro y animaciones suaves que siguen la opción "Quitar animaciones" del móvil.
+- **Tus colores.** Uno de 10 colores listos, los de tu fondo de pantalla (Material You) o un color tuyo —el ícono y el widget lo siguen—, en claro u oscuro, con animaciones suaves que puedes desactivar. En Navidad y Año Nuevo: adornos ligeros, el trineo de Papá Noel y fuegos artificiales, cada uno con su interruptor.
 
 ## Privacidad
 

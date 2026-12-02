@@ -9,6 +9,7 @@
 # Uso (precisa de numpy; o ffmpeg só para gerar os .ogg do app):
 #   python3 tools/sons/make_sounds.py <pasta-dos-wav>                # escreve os .wav e o demo.wav
 #   python3 tools/sons/make_sounds.py <pasta-dos-wav> --ogg app/src/main/res/raw   # e também os som_*.ogg do app
+#   python3 tools/sons/make_sounds.py <pasta-dos-wav> --ogg app/src/main/res/raw --so fes_sinos,fes_fogos   # só alguns
 #   python3 tools/sons/make_sounds.py <pasta-dos-wav> --medir <pasta-com-wav-antigos>   # compara o brilho com outro kit
 import subprocess, sys, wave, numpy as np
 
@@ -100,7 +101,29 @@ S["notificacao"] = save("notificacao", mix([(0, thock(amp=0.85)), (0.015, soft(n
 S["sequencia"] = save("sequencia", mix([(0, thock(amp=0.6)), (0.01, soft(note("D5"), 0.3, 0.13, amp=0.55)), (0.085, soft(note("E5"), 0.3, 0.13, amp=0.55)),
                                         (0.16, soft(note("A5"), 0.5, 0.22, amp=0.6))], 0.75), -8)
 
-order = ["salvar", "entrada", "atencao", "limite", "conquista", "sequencia", "notificacao", "voz_inicio", "voz_fim"]
+# 10 e 11 (1.8, RF-FES-04): as datas festivas, leves e baixinhos (bem abaixo dos outros). Sininhos do trenó: batidas
+# miúdas e macias, em notas próximas, que vão sumindo. Estalinhos dos fogos: três "puf" graves e um chiado escuro curto.
+def jingle(seed=3):
+    rng = np.random.default_rng(seed)
+    parts = []
+    t = 0.0
+    for i in range(9):
+        f = note(["E6", "G6", "B5", "E6", "A5"][i % 5]) * (1 + rng.uniform(-0.01, 0.01))
+        parts.append((t, soft(f, 0.22, 0.06, amp=0.55 * (1 - i / 12), air=0.30)))
+        t += rng.uniform(0.07, 0.12)
+    return mix(parts, t + 0.3)
+
+def pop(seed):
+    n = int(SR * 0.30)
+    tt = np.arange(n) / SR
+    crackle = shape(np.random.default_rng(seed).standard_normal(n), lo=700, hi=2200) * np.exp(-tt / 0.07)
+    crackle = crackle / (np.max(np.abs(crackle)) + 1e-9)
+    return mix([(0, thock(170, 0.16, amp=0.9, seed=seed)), (0.04, 0.22 * crackle)], 0.32)
+
+S["fes_sinos"] = save("fes_sinos", jingle(), -21)
+S["fes_fogos"] = save("fes_fogos", mix([(0, pop(1)), (0.34, pop(2)), (0.62, pop(4))], 1.0), -20)
+
+order = ["salvar", "entrada", "atencao", "limite", "conquista", "sequencia", "notificacao", "voz_inicio", "voz_fim", "fes_sinos", "fes_fogos"]
 gap = np.zeros(int(SR * 0.9))
 demo = np.concatenate(sum([[S[k], gap] for k in order], []))
 with wave.open(f"{out}/demo.wav", "wb") as w:
@@ -124,7 +147,9 @@ if "--medir" in sys.argv:
         print(f"{k:<12} {c0:>10.0f}Hz {c1:>5.0f}Hz {h0 * 100:>12.1f}% {h1 * 100:>6.1f}%")
 if "--ogg" in sys.argv:
     raw = sys.argv[sys.argv.index("--ogg") + 1]
-    for k in order:
+    # --so fes_sinos,fes_fogos: só esses (os outros .ogg do app ficam como estão, byte a byte).
+    only = sys.argv[sys.argv.index("--so") + 1].split(",") if "--so" in sys.argv else order
+    for k in [k for k in order if k in only]:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{out}/{k}.wav", "-c:a", "libvorbis", "-q:a", "4", "-ac", "1", "-ar", str(SR),
                         "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", f"{raw}/som_{k}.ogg"], check=True)
 print("ok", order)

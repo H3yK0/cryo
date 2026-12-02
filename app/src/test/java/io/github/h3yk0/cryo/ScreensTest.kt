@@ -95,6 +95,8 @@ class TestApp : Application() {
         io.github.h3yk0.cryo.notify.AlertState(this).reminderAsked = true
         // RF-GUI-07: e o guia nasce desligado, para as imagens e os fluxos não ganharem uma dica por cima.
         io.github.h3yk0.cryo.data.GuideStore(this).enabled = false
+        // RF-FES-07: e as datas festivas também (as imagens da loja nunca ganham enfeites; FestiveFlowTest liga).
+        io.github.h3yk0.cryo.ui.components.Festive.enabled = false
     }
 }
 

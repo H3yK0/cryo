@@ -55,6 +55,7 @@ import io.github.h3yk0.cryo.ui.screens.LockScreen
 import io.github.h3yk0.cryo.ui.screens.OnboardingScreen
 import io.github.h3yk0.cryo.ui.screens.TestModeStrip
 import io.github.h3yk0.cryo.ui.theme.CryoTheme
+import io.github.h3yk0.cryo.ui.theme.themeChoice
 import io.github.h3yk0.cryo.ui.theme.isDarkTheme
 import kotlinx.coroutines.runBlocking
 
@@ -83,6 +84,8 @@ class MainActivity : FragmentActivity() {
     private var privacy = false
     /** Para os testes: o tempo de "Bloquear de novo" que esta tela já leu dos ajustes. */
     @VisibleForTesting internal val lockAfterNow: Int get() = lockAfter
+    /** Para os testes: a cor do tema que esta tela está usando (RF-TEM-04). */
+    @VisibleForTesting internal var themeNow: io.github.h3yk0.cryo.ui.theme.ThemeChoice? = null
     private var authenticating = false
     private val app get() = application as CryoApp
     /** Os dados que esta tela mostra (de verdade ou de teste). */
@@ -113,6 +116,8 @@ class MainActivity : FragmentActivity() {
         // a tela volta sozinha (aí a tela antiga vem "restaurada"). Girar a tela ou trocar para o modo de teste não pede
         // de novo. Leitura rápida, para não mostrar nada antes do bloqueio.
         val lockStart = runBlocking { container.lockSettings.current() }
+        // RF-TEM-01 (1.8): a cor do tema e as animações já no primeiro quadro (sem piscar a cor de antes).
+        val startSettings = runBlocking { container.settings.current() }
         lockOn = lockStart.lockEnabled
         lockAfter = lockStart.lockAfter
         privacy = lockStart.privacyMode
@@ -139,8 +144,11 @@ class MainActivity : FragmentActivity() {
                 if (!lockNow) app.unlocked = true
             }
             val s = settings
-            val mode = s?.themeMode ?: ThemeMode.SYSTEM
-            CryoTheme(mode = mode, dynamicColor = s?.dynamicColor ?: true) {
+            val look = s ?: startSettings
+            val mode = look.themeMode
+            // RF-TEM-05: as animações do app (as telas que deslizam leem daqui; as peças, de LocalAppearAnimations).
+            SideEffect { Motion.enabled = look.appAnimations; themeNow = look.themeChoice() }
+            CryoTheme(mode = mode, choice = look.themeChoice()) {
                 val dark = isDarkTheme(mode)
                 DisposableEffect(dark) {
                     enableEdgeToEdge(
@@ -151,7 +159,10 @@ class MainActivity : FragmentActivity() {
                 }
                 Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
                     if (s != null) {
-                        CompositionLocalProvider(LocalContainer provides container, LocalSettings provides s) {
+                        CompositionLocalProvider(
+                            LocalContainer provides container, LocalSettings provides s,
+                            io.github.h3yk0.cryo.ui.components.LocalAppearAnimations provides s.appAnimations,
+                        ) {
                             val showLock = locked && lockNow
                             val focus = LocalFocusManager.current
                             val keyboard = LocalSoftwareKeyboardController.current
@@ -173,7 +184,9 @@ class MainActivity : FragmentActivity() {
                                     AnimatedContent(
                                         s.onboardingDone,
                                         transitionSpec = {
-                                            fadeIn(tween(Motion.MEDIUM, delayMillis = Motion.SHORT / 2)) togetherWith fadeOut(tween(Motion.SHORT))
+                                            // RF-TEM-05: com as animações do app desligadas, troca na hora.
+                                            if (!Motion.enabled) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                                            else fadeIn(tween(Motion.MEDIUM, delayMillis = Motion.SHORT / 2)) togetherWith fadeOut(tween(Motion.SHORT))
                                         },
                                         label = "inicio",
                                     ) { done ->
@@ -202,6 +215,9 @@ class MainActivity : FragmentActivity() {
             val now = SystemClock.elapsedRealtime()
             app.lastStop = now
             app.stopByOwnLaunch = LockRules.stopByOwnLaunch(app.ownLaunchAt, now)
+            // RF-ICO-02 a 04 (1.8): o ícone troca quando a pessoa sai do app (no meio do uso, alguns celulares fecham a
+            // tela de um atalho desligado). Não na ida ao que o próprio Cryo abriu (escolher um arquivo): ela já volta.
+            if (!app.stopByOwnLaunch) app.syncIcon()
         }
     }
 

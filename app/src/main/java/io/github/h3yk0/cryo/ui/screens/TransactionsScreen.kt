@@ -169,6 +169,8 @@ fun TransactionsScreen(categoryFilter: Long?, initialMonth: Int? = null, onlyOut
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { pad ->
+        // RF-TEM-05: os itens só deslizam com as animações do app ligadas.
+        val anim = io.github.h3yk0.cryo.ui.components.animationsOn()
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 96.dp)) {
             if (searching) {
                 item {
@@ -275,7 +277,7 @@ fun TransactionsScreen(categoryFilter: Long?, initialMonth: Int? = null, onlyOut
                             )
                         }
                     }
-                    itemsIndexed(list, key = { _, t -> t.id }) { i, t -> TxRow(t, l, onClick = { nav.go(Routes.txEdit(t.id)) }, modifier = Modifier.animateItem().groupedRow(i, list.size)) }
+                    itemsIndexed(list, key = { _, t -> t.id }) { i, t -> TxRow(t, l, onClick = { nav.go(Routes.txEdit(t.id)) }, modifier = (if (anim) Modifier.animateItem() else Modifier).groupedRow(i, list.size)) }
                 }
             } else {
                 item {
@@ -317,8 +319,8 @@ fun TransactionsScreen(categoryFilter: Long?, initialMonth: Int? = null, onlyOut
                     val groups = txs.groupBy { it.date }.toSortedMap(compareByDescending { it })
                     groups.forEach { (date, list) ->
                         // DS-MOV-07: o que entra, sai ou muda de dia desliza e aparece com fade.
-                        item(key = "h$date") { Box(Modifier.animateItem()) { DayHeader(date, list, l) } }
-                        itemsIndexed(list, key = { _, t -> t.id }) { i, t -> TxRow(t, l, onClick = { nav.go(Routes.txEdit(t.id)) }, modifier = Modifier.animateItem().groupedRow(i, list.size)) }
+                        item(key = "h$date") { Box((if (anim) Modifier.animateItem() else Modifier)) { DayHeader(date, list, l) } }
+                        itemsIndexed(list, key = { _, t -> t.id }) { i, t -> TxRow(t, l, onClick = { nav.go(Routes.txEdit(t.id)) }, modifier = (if (anim) Modifier.animateItem() else Modifier).groupedRow(i, list.size)) }
                     }
                 }
             }

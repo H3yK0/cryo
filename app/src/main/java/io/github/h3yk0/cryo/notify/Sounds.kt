@@ -18,6 +18,9 @@ enum class Sound(val res: Int) {
     STREAK(R.raw.som_sequencia),
     VOICE_START(R.raw.som_voz_inicio),
     VOICE_END(R.raw.som_voz_fim),
+    /** RF-FES-04 (1.8): os sininhos do trenó e os estalinhos dos fogos, bem baixinhos. */
+    FES_BELLS(R.raw.som_fes_sinos),
+    FES_POP(R.raw.som_fes_fogos),
 }
 
 /**
@@ -54,6 +57,26 @@ object Sounds {
             val id = ids[s] ?: return
             if (id in ready) p.play(id, 0.6f, 0.6f, 1, 0, 1f)
         }
+    }
+
+    /**
+     * RF-FES-04 (1.8): os sons das datas festivas. Seguem a chave deles ("Sons das datas festivas", quem chama confere) e
+     * não a dos sons do Cryo; só com o celular no modo normal; mais baixos que os outros; uma vez, nunca em repetição.
+     */
+    fun playFestive(ctx: Context, s: Sound) {
+        runCatching {
+            val am = ctx.getSystemService(AudioManager::class.java)
+            if (am != null && am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+            testLog?.let { it += s; return }
+            val p = load(ctx)
+            val id = ids[s] ?: return
+            if (id in ready) p.play(id, 0.35f, 0.35f, 1, 0, 1f)
+        }
+    }
+
+    /** Carrega os sons antes de uma animação de festa (o som sai junto, e não só na próxima vez). */
+    fun warmUpFestive(ctx: Context) {
+        runCatching { if (testLog == null) load(ctx) }
     }
 
     /** Carrega os sons antes (a primeira vez que um som é pedido ele ainda não estaria pronto). */

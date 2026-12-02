@@ -46,7 +46,7 @@ App Android de finanças pessoais: simples de usar, completo, offline e de códi
 - **Um passeio animado** mostra como usar o app na primeira vez (e de novo quando quiser, em Ajustes).
 - **Widget na tela inicial**, do tamanho que você quiser e com o que importa para você: o fim do mês, o saldo, quanto resta do orçamento Geral ou o patrimônio, com as próximas contas, os orçamentos ou as metas e um botão "Lançar".
 - **As telas do seu jeito.** Arraste para os lados para trocar de aba e organize cada tela: os blocos na ordem que você preferir, escondendo os que não usa.
-- **Material You**, tema claro e escuro e animações suaves, que seguem a opção "Remover animações" do celular.
+- **As suas cores.** Uma das 10 cores prontas, as do papel de parede (Material You) ou uma cor sua — o ícone e o widget acompanham —, no claro ou no escuro, com animações suaves que você pode desligar. No Natal e no Réveillon: enfeites leves, o trenó do Papai Noel e fogos, cada um com a sua chave.
 
 ## Privacidade
 

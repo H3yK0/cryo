@@ -47,7 +47,7 @@ A personal finance app for Android: simple to use, complete, offline and open so
 - **A quick animated tour** shows how to use the app the first time you open it (and again whenever you want, in Settings).
 - **A home-screen widget** you can resize and fill with what matters to you: the end of the month, your balance, what's left of your overall budget or your net worth, with your next bills, budgets or goals and an "Add" button.
 - **Your screens, your way.** Swipe sideways to move between tabs, and arrange each screen: put the blocks in the order you like and hide the ones you don't use.
-- **Material You**, light and dark themes and smooth animations that follow your phone's "Remove animations" setting.
+- **Your colours.** One of 10 ready colours, your wallpaper's (Material You) or a colour of your own — the icon and the widget follow along — in light or dark, with smooth animations you can turn off. At Christmas and New Year: light decorations, Santa's sleigh and fireworks, each with its own switch.
 
 ## Privacy
 

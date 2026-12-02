@@ -49,7 +49,10 @@ class LockRulesTest {
         // Android 13+: só com o modo privacidade.
         assertTrue(LockRules.secure(lockOn = true, privacy = true, sdk = 35))
         assertFalse(LockRules.secure(lockOn = true, privacy = false, sdk = 35))
-        assertFalse(LockRules.secure(lockOn = false, privacy = true, sdk = 35))
+        // RF-BLQ-09 (1.8, LA8, decisão do Hanry): o modo privacidade protege também sem o bloqueio.
+        assertTrue(LockRules.secure(lockOn = false, privacy = true, sdk = 35))
+        assertFalse(LockRules.secure(lockOn = false, privacy = false, sdk = 35))
+        assertFalse("sem o bloqueio, a chave fica livre no Android antigo", LockRules.privacyLocked(32, lockOn = false))
         // Android 8 a 12: com o bloqueio, sempre (é o único jeito de esconder a miniatura em Recentes).
         assertTrue(LockRules.secure(lockOn = true, privacy = false, sdk = 32))
         assertFalse(LockRules.secure(lockOn = false, privacy = false, sdk = 26))

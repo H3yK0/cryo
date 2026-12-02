@@ -32,8 +32,8 @@ Cryo est une appli de gestion de budget simple et complète. Elle suit revenus, 
 <li>Sauvegarde dans un fichier et export en tableur (CSV)</li>
 </ul>
 
-<b>Design Material You</b>
-Les couleurs suivent votre fond d'écran (Android 12 ou plus récent), en thème clair ou sombre.
+<b>Vos couleurs</b>
+10 couleurs prêtes, celles du fond d’écran (Android 12+) ou une couleur à vous, et l’icône et le widget suivent. Thème clair et sombre, et décorations de Noël et du Nouvel An.
 
 La voix est comprise sur le téléphone par Whisper : téléchargez une fois le modèle vocal avec le navigateur et Cryo vérifie le fichier. Taper la phrase fonctionne toujours.
 

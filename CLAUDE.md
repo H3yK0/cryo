@@ -11,7 +11,7 @@ Para mexer em telas, leia também **[docs/VISUAL.md](docs/VISUAL.md)**. Para a i
 
 Este arquivo é **público** (vai para o GitHub junto com o código): nunca escrever aqui senhas, chaves ou dados pessoais.
 
-Situação descrita aqui: **23/11/2026**.
+Situação descrita aqui: **02/12/2026**.
 
 ---
 
@@ -51,7 +51,8 @@ importação de extratos do banco (OFX, CSV, XLSX, PDF) com conferência antes d
 | 1.4 | 5 | **Publicada no GitHub em 06/11/2026** (Release `v1.4` com `Cryo-1.4.apk`, SHA-256 `4208d49e…82b5`; etiqueta no commit `f8a402b`, branches `main` e `versao-1.4`). F-Droid: merge request **!56186** (licença AGPL + build da 1.4) **aceito em 07/11/2026** (por @linsui); a 1.4 entra na loja quando o servidor do F-Droid compilar e conferir com o APK da Release (alguns dias). |
 | 1.5 | 10 | **Publicada no GitHub em 16/11/2026** (Release `v1.5`, etiqueta no commit `18444d8`, branches `main` e `versao-1.5`). **Não vai para o F-Droid** (decisão do Hanry, 16/11/2026): o modelo de voz ia dentro do APK (ERR-057). Junta as cinco etapas feitas depois da 1.4 (descritas abaixo). |
 | 1.6 | 11 | **Publicada no GitHub em 22/11/2026** (o Hanry testou o APK e deu o "pode publicar" em 21/11; push de `main` e `versao-1.6` no commit `ddeb228`). As **Releases** foram criadas pelo Hanry na página do GitHub em 22/11/2026 (conferidas com `get_release_by_tag`): `v1.6` (etiqueta em `ddeb228`, `Cryo-1.6.apk` com SHA-256 `daebb287…3e86ee`, o mesmo testado) e `voice-model-1` (etiqueta no commit da 1.4, `f8a402b`; `ggml-base-q5_1.bin` com SHA-256 `422f1ae4…8898` e a licença MIT). Daqui não dá para criar etiqueta nem Release (o push de etiqueta é recusado pela rede, HTTP 403): elas nascem com a Release. Falta o **merge request do F-Droid**, que é do Hanry (`docs/fdroid/1.6-receita.md`). Modelo de voz fora do APK, o fim do mês real, orçamento pela renda e o Geral, 4 línguas novas, os lotes LA1–LA8 e o visual em blocos com a central de avisos (descrição abaixo). **Reconstruída em 20/11/2026**: o contêiner foi apagado com a 1.6 sem commit (veja "Salvar o trabalho" na seção 4). |
-| 1.7 | 12 | **Aprovada pelo Hanry em 23/11/2026** ("pode salvar e publicar"): commit e push de `versao-1.7` e `main`; a Release `v1.7` (com `Cryo-1.7.apk`) é dele, como na 1.6. A DLA foi aprovada por ele em 23/11/2026 (PRD 11.1c: "tudo na 1.7", menos a LA5, que foi para a 1.8), depois da falha de processo de 22/11/2026 (seção 4). Branch `versao-1.7`, saído do `main` da 1.6. APK de teste `Cryo-1.7.apk` (SHA-256 `7b8fe0de…157af0`, compilado num clone limpo do `ddeb228` com o backup 11 por cima) entregue em 23/11/2026; compilado de novo em outra pasta, sem a chave, e com a assinatura copiada (`apksigcopier`), sai idêntico byte a byte (o mesmo teste do F-Droid); permissões iguais às da 1.6. Sem commit até o "pode salvar" do Hanry: o trabalho fica nos backups zip (`Cryo-1.7-backup-N.zip`, por cima do `ddeb228`). Não precisa de merge request no F-Droid (os mesmos passos de compilação). |
+| 1.7 | 12 | **Publicada no GitHub em 23/11/2026** (o Hanry deu o "pode salvar e publicar": commit `e654824`, push de `versao-1.7` e `main`; a Release `v1.7` com `Cryo-1.7.apk`, SHA-256 `7b8fe0de…157af0`, foi criada por ele). Depois, o GitHub Sponsors (`.github/FUNDING.yml` e o botão nos 14 READMEs, commit `6705f7b`, em `main` e `versao-1.7`). F-Droid: o merge request **!58818** ("Update Cryo to 1.7") reprovou primeiro no build da **1.6, que não saiu reproduzível** (o `classes.dex` diferente); o mantenedor tirou o bloco da 1.6 e o **build da 1.7 passou** (a 1.7 é reproduzível). Falta o aceite. |
+| 1.8 | 13 | **Salva em 02/12/2026**: o Hanry deu o "pode salvar e commitar" ("a 1.8 é muito grande, vamos lançar ela logo"; as próximas alterações vão para a 1.9). Commit no branch `versao-1.8`, saído do `6705f7b`; **push só no "pode publicar"**, depois de ele testar o APK. A DLA foi aprovada por ele em 24/11/2026 (PRD 11.1d: as LAs 1, 2 e 4 a 12; a LA3, importar do XPENC, foi para a 1.9). O APK `Cryo-1.8.apk` sai de um clone limpo desse commit e é conferido byte a byte com uma segunda compilação sem a chave (`apksigcopier`), como na 1.7. Não precisa de merge request no F-Droid (os mesmos passos de compilação). |
 
 > **Numeração (decisão do Hanry, 12/11/2026).** A próxima versão pública é a **1.5** e ela junta tudo o que veio depois da 1.4.
 > O trabalho foi feito em cinco etapas, que na época tinham nome de versão mas nunca saíram: **etapa 1** (ícone, profundidade,
@@ -391,7 +392,68 @@ e quatro ideias novas. Lotes LA1–LA12 e a DLA aprovada no PRD 11.1c (a LA5, im
   `insights_onde_dinheiro_veio_cima` e `widget_label`: o widget usa o `app_name`). Nenhuma permissão nova (conferido com o
   `aapt2`); banco de dados continua na versão 6; uma biblioteca nova, o Jetpack Glance 1.2.0 (seção 13).
 
+### O que a 1.8 traz (versionCode 13; salva em `versao-1.8` em 02/12/2026, sem push)
+
+Pedidos do Hanry de 23 e 24/11/2026 (LA1 a LA12), DLA aprovada em 24/11/2026 (PRD 11.1d). Processo novo: **AD, Alteração
+Direta** (PRC-12): uma ordem do Hanry em forma de lista ("AD1: ..."), que vai direto para o código, sem LA nem DLA.
+
+- **O Voltar com memória** (LA1, RF-GES-04, **ERR-071**): de dentro de uma tela (o fluxo de Análises, a central de avisos)
+  as telas abrem com `nav.go` (empilham), nunca com `nav.open` (que fecha tudo até o Início). `InsightsFlowTest.voltarDoExtratoVoltaParaAnalises`.
+- **O gráfico do ano travado** (LA2, RF-MOT-18, **ERR-072**): `YearChart(locked = ...)`; travado, ele não tem `pointerInput`
+  e a tela rola por cima. "Mexer no gráfico" (o ícone do dedo que se mexe, `WigglingFinger` em `EngineScreens.kt`) destrava e
+  "Pronto" trava de novo. `YearChartLockTest`.
+- **Cartão de crédito dentro da conta** (LA4, RF-CON-09): na tela da conta, "Cartões desta conta" e "Adicionar cartão de
+  crédito", que abre `Routes.cardEdit(account = id)` (a rota ganhou `?account=`) com a conta já escolhida. `AccountCardTest`.
+- **Apoiar o Cryo** (LA5, RF-AJU-14): uma folha com o GitHub Sponsors (`SPONSORS_URL`) e o Buy Me a Coffee. `Settings18Test`.
+- **Pizza** (LA6, RF-ANA-11): a terceira vista do fluxo (`FlowBox`: Barras | Funil | Pizza; `flowView` 0..2), com os gastos
+  por categoria (`PieView`, o título "Gastos por categoria" explica por que o total é menor que o "Saiu"); o bloco solto
+  saiu de Análises (`INSIGHTS_BLOCKS`). Imagem 139.
+- **Aprender o Cryo** (LA7, RF-GUI-08): "Ver o passeio" é o primeiro item de `LearnScreen`; "Como usar o Cryo" saiu de
+  Ajustes e do perfil. `TourTest.passeioPelosAjustes`.
+- **Modo privacidade sem o bloqueio** (LA8, RF-BLQ-09): `LockRules.secure = privacy || (lockOn && sdk < 33)`; a chave fica
+  sempre à vista (`privacyLocked` só a trava ligada no Android ≤ 12 com o bloqueio). O teste-guarda do ERR-070
+  (`LockFlowTest.modoPrivacidadeProtegeAJanela`) teve uma afirmação trocada **porque o requisito mudou** (o modo
+  privacidade agora protege sem o bloqueio); as outras conferências continuam, e o guarda novo é
+  `LockFlowTest.modoPrivacidadeSemBloqueio` (registrado no `docs/ERROS.md`).
+- **Cor do tema** (LA9, RF-TEM-01 a 05, TELA-TEMA `settings/theme`, `ui/screens/ThemeScreens.kt`): as 10 cores prontas
+  (`ThemeColor`), as cores do papel de parede e uma cor livre (tom e intensidade, guardada num número só:
+  `ThemeChoice.packCustom`). `ui/theme/Seed.kt` gera o esquema inteiro de uma cor (OKLCH para o tom, L* da CIE para a
+  claridade: o contraste fica garantido; `ThemeSeedTest` confere mil cores). `CryoTheme(choice = ...)` /
+  `CryoThemeFor(choice, dark)`; o Gelo é a paleta feita à mão de sempre. Ajustes `theme_color` (vazio = nunca escolheu: vale
+  a chave antiga `dynamic`) e `theme_custom`; `AppSettings.themeChoice()`. Acompanham a cor: a profundidade
+  (`depthSeed`), as ilustrações (`ArtColors` com `LocalArtPalette` e `ArtColors.with`; nos avisos, `ArtColors.app`, que o
+  `CryoApp` troca), o selo (`CryoBadge`), o bloqueio, a apresentação e a tela de editar o widget. "Animações do app"
+  (`app_animations`, `Motion.enabled` + `LocalAppearAnimations`; as peças passam por `motion()`, `motionEnter()` e
+  `motionExit()` em `Motion.kt`). Imagens 140–142.
+- **Ícones** (LA10, RF-ICO-01 a 04, DS-ICO-06): 12 ícones (`tools/icones/make_icons.py` gera os fundos, os adaptativos e os
+  selos `ic_cryo_badge_<cor>`), um `activity-alias` por ícone no manifesto (a `MainActivity` não tem mais o filtro
+  LAUNCHER) e `data/AppIcons.kt` (`forTheme`, `wanted`, `apply`, `sync`; `cryo_icons` guarda o último ícone comum). A troca
+  acontece quando a pessoa sai do app (`MainActivity.onStop` → `CryoApp.syncIcon`, menos na ida ao que o Cryo abriu) e no
+  aviso da manhã; a tela da cor avisa na hora. `AppIconsTest`, `ThemeScreensTest`. Imagem 143.
+- **Widget no estilo Samsung** (LA11, RF-WID-08 e 09): `WidgetLook` (o degradê da cor do tema, claridades 26 → 46, como
+  imagem), `widgetShape` (2×1, 2×2, 4×1, 4×2, 4×4), o C dourado (`ic_cryo_mark`) e o segundo número (`WidgetSecond`: quanto dá
+  por dia, ou a próxima conta). `widget_bg` e as cores `cryo_widget_*` saíram; o "Lançar" é branco. Imagens 135–137d.
+- **Datas festivas** (LA12, RF-FES-01 a 07, TELA-FESTAS `settings/festive`): `domain/Festivities.kt` (`Festivity`: Natal de
+  1 a 26/12, Réveillon de 27/12 a 6/1; `FestivePlanner`: duas horas sorteadas por dia para o Papai Noel e os fogos na
+  primeira abertura do dia), `data/FestiveStore.kt` (`cryo_festive`), `ui/components/Festive.kt` (os enfeites, `SantaSleigh`,
+  `Fireworks`; `Festive.enabled` e `Festive.clock` para os testes) e `ui/screens/FestiveScreens.kt`. Sons `som_fes_sinos` e
+  `som_fes_fogos` (`Sounds.playFestive`, só a chave das festas e o modo normal). Ajustes `festive_decor`,
+  `festive_animations`, `festive_sounds` e `festive_icon` (este começa desligado). Imagens 144–148.
+- 59 textos novos nas 14 línguas (`tr_18a.py`, `tr_18b.py` e `tr_18.py` no rascunho da sessão); 4 saíram
+  (`settings_support_sub`, `prf_tour_hint`, `settings_cores_papel_parede_material` e `settings_cores_papel_parede_precisam`).
+  Nenhuma permissão nova, nenhuma biblioteca nova; banco de dados continua na versão 6.
+
 ### Para a próxima sessão
+
+1. **1.8**: o Hanry testa o APK (o que conferir está no relatório de 02/12/2026: a cor do tema e o ícone, as datas festivas
+   (em dezembro o Natal já aparece), o widget novo, a Pizza, o cartão dentro da conta, o gráfico do ano, o Voltar); o commit
+   já foi feito ("pode salvar e commitar"); push de `versao-1.8` e `main` no "pode publicar"; as Releases são dele. Não precisa
+   de merge request no F-Droid.
+2. **F-Droid**: acompanhar o !58818 (a 1.7) ser aceito.
+3. **1.9**: o XPENC (LA3 da 1.8, issue #5: o Hanry confere com quem pediu um arquivo de exemplo) e o roteiro (contas a
+   receber, corrigir o saldo de uma conta, escolher vários lançamentos, calculadora no campo de valor).
+
+### Para a próxima sessão (anterior, 23/11/2026)
 
 1. **1.7**: o Hanry testa o APK (o que conferir está no relatório de 23/11/2026: o bloqueio "Na hora", o modo privacidade, o
    widget nos três tamanhos e o "Editar o widget", arrastar entre as abas, "Organizar esta tela", o funil novo); commit no
@@ -419,6 +481,9 @@ e quatro ideias novas. Lotes LA1–LA12 e a DLA aprovada no PRD 11.1c (a LA5, im
 
 ### Próximos passos imediatos
 
+00. **1.8** (`versionCode` 13): as LAs 1, 2 e 4 a 12 (DLA de 24/11/2026). Commit em `versao-1.8` em 02/12/2026 ("pode salvar
+    e commitar"); o APK vai para ele testar; **push de `versao-1.8` e `main` só no "pode publicar"**, e as Releases são dele.
+    Depois da 1.8, as alterações novas que ele tem vão para a **1.9** (LA → DLA → código, ou AD).
 0. **1.7** (`versionCode` 12, branch `versao-1.7`): os lotes LA1–LA12 da 1.7, menos a LA5 (DLA aprovada em 23/11/2026). APK
    `Cryo-1.7.apk` (SHA-256 `7b8fe0de4d0bd956ad47b29f8e638c3f226f2dcd352a7f649b251d374d157af0`) entregue para ele testar em 23/11/2026; nada de commit nem push antes do
    "pode salvar"/"pode publicar". Suíte inteira: 1.177 testes, nenhuma falha (32 só rodam sob pedido).
@@ -458,6 +523,8 @@ e quatro ideias novas. Lotes LA1–LA12 e a DLA aprovada no PRD 11.1c (a LA5, im
   guardada (só a chave derivada, trancada pelo cofre do Android). Nada de `Log`, `println` ou `printStackTrace` (RF-SEG-07).
 
 **Processo**
+- **AD (Alteração Direta, PRC-12)**: uma ordem do Hanry em lista ("AD1: ..."), que vai direto para o código, sem LA nem DLA.
+  O exemplo do PRD ("mudar o app para Flutter") é só um modelo do formato, não um pedido.
 - **LA → DLA → código: cada passo só com o ok explícito do Hanry** (PRC-11; **falha crítica de 22/11/2026**). Uma lista de
   LAs serve para **anotar**, nunca para desenvolver: anotar no PRD, perguntar se a lista está fechada e se pode ir para a
   DLA (ele pode ter mais itens), apresentar a DLA com as dúvidas e só escrever código depois que ele aprovar. Em 22/11/2026
@@ -542,12 +609,14 @@ app/src/main/java/io/github/h3yk0/cryo/
 │                       AutoBackup.kt (backup automático), DefaultData.kt (categorias, paleta, ícones),
 │                       SampleData.kt (dados de exemplo), Dev.kt (modo desenvolvedor), LocaleSettings.kt (língua e moeda),
 │                       Vault.kt (cofre: Keystore, HMAC, AES), BackupCrypto.kt (backup com senha), EngineStore.kt,
-│                       WidgetPrefs.kt (1.7, a escolha de cada widget)
+│                       WidgetPrefs.kt (1.7, a escolha de cada widget), AppIcons.kt (1.8, o ícone por cor e de época),
+│                       FestiveStore.kt (1.8, o sorteio e o dia das animações das festas)
 ├── domain/             Regras sem Android: Ledger.kt (saldos, faturas, contas fixas, orçamentos), Analytics.kt (previsão,
 │                       calendário, fluxo), Debts.kt (dívidas), PhraseParser.kt + PhraseLang.kt (registro por frase e as
 │                       palavras de cada língua), Format.kt (valores e datas), I18n.kt (língua, moeda, Res),
 │                       (1.7) LockRules.kt (quando o bloqueio volta), Layouts.kt (a arrumação das telas),
-│                       WidgetContent.kt (o que o widget mostra),
+│                       WidgetContent.kt (o que o widget mostra), (1.8) Festivities.kt (as datas festivas e quando
+│                       o Papai Noel e os fogos aparecem),
 │                       engine/ (o motor financeiro: Engine.kt junta tudo; Stats, Recurrences, Outlook, Projection,
 │                       Signals, Health, Wealth, CategoryModel, TxKey),
 │                       predict/ (1.5, o previsor: Series, Models, Season, Ensemble, Forecaster, CategoryForecast,
@@ -560,7 +629,9 @@ app/src/main/java/io/github/h3yk0/cryo/
 └── ui/                 Nav.kt (rotas, barra de abas, transições), components/ (peças reutilizáveis; Motion.kt = movimento,
                         Depth.kt = profundidade e vibração; 1.7: TabSwipe.kt = arrastar entre as abas, Arrange.kt =
                         organizar a tela), screens/ (telas; Tour.kt = passeio), tx/ (lançamento),
-                        theme/ (Theme.kt: cores, CryoTheme.colors, CryoTheme.depth), widget/ (1.7: o widget, com o Glance)
+                        theme/ (Theme.kt: cores, CryoTheme.colors, CryoTheme.depth; 1.8: Seed.kt = o esquema a partir de uma
+                        cor, ArtColors.kt = as ilustrações e as cores das festas), widget/ (1.7: o widget, com o Glance);
+                        1.8: components/Festive.kt (os enfeites e as animações das festas)
 ```
 
 Código nativo (1.5): `app/src/main/cpp/` = `CMakeLists.txt` (opções da compilação reproduzível), `cryo_whisper.cpp` (a ponte
@@ -622,7 +693,8 @@ Exportação para planilha: CSV com `;`.
 Proteções: só substitui ou apaga arquivos que este celular gravou; se outro aparelho mexeu no arquivo ou se muitas movimentações
 sumirem de repente, pausa e avisa; se nada mudou, não grava cópia igual.
 
-**Ajustes**: DataStore `settings` (tema, cores do papel de parede, bloqueio, esconder valores, nome, lembretes, conta principal,
+**Ajustes** (1.8: a cor do tema `theme_color`/`theme_custom`, `app_animations`, `icon_follows_theme` e as quatro chaves
+`festive_*`; SharedPreferences `cryo_icons` e `cryo_festive`): DataStore `settings` (tema, cores do papel de parede, bloqueio, esconder valores, nome, lembretes, conta principal,
 apresentação vista; desde a 1.7, a vista do fluxo do dinheiro `flowView`, o tempo do bloqueio `lock_after`, o modo privacidade
 `privacy` e a arrumação de cada tela `layout_<tela>`); `settings_test` no modo de teste; `auto_backup`; SharedPreferences
 `cryo_dev` (modo desenvolvedor) e (1.7) `cryo_widgets` (a escolha de cada widget, `w<id>`; sai quando o widget é tirado).
@@ -676,7 +748,11 @@ apresentação vista; desde a 1.7, a vista do fluxo do dinheiro `flowView`, o te
 | Bloqueio por tempo e modo privacidade (1.7) | `domain/LockRules.kt`, `MainActivity.kt` (`onStop`/`onStart`, `applyPrivacy`, `markOwnLaunch`), "Bloquear de novo" em `SettingsScreens.kt` |
 | Arrastar entre as abas (1.7) | `ui/components/TabSwipe.kt`, `Box` do `NavHost` em `ui/Nav.kt`, `TabSwipeInner` em `PlanScreens.kt` |
 | Organizar esta tela (1.7) | `domain/Layouts.kt`, `ui/components/Arrange.kt`, os `Block` de `HomeScreen.kt`, `InsightsScreen.kt`, `PlanScreens.kt` e `WalletScreens.kt` |
-| Widget (1.7) | `domain/WidgetContent.kt`, `data/WidgetPrefs.kt`, `ui/widget/CryoWidget.kt`, `ui/widget/WidgetConfigActivity.kt`, `res/xml/cryo_widget_info.xml` |
+| Widget (1.7; estilo Samsung na 1.8) | `domain/WidgetContent.kt`, `data/WidgetPrefs.kt`, `ui/widget/CryoWidget.kt` (`WidgetLook`, `widgetShape`), `ui/widget/WidgetConfigActivity.kt`, `res/xml/cryo_widget_info.xml` |
+| Cor do tema e "Animações do app" (1.8) | `ui/theme/Seed.kt`, `ui/theme/Theme.kt` (`CryoThemeFor`, `themeColors`), `ui/screens/ThemeScreens.kt`, `Motion.enabled`/`motion()` em `ui/components/Motion.kt` |
+| Ícones por cor e de época (1.8) | `data/AppIcons.kt`, os `activity-alias` no manifesto, `tools/icones/make_icons.py`, `CryoBadge` em `ui/components/Depth.kt` |
+| Datas festivas (1.8) | `domain/Festivities.kt`, `data/FestiveStore.kt`, `ui/components/Festive.kt`, `ui/screens/FestiveScreens.kt`, `som_fes_*` em `notify/Sounds.kt` |
+| Pizza no fluxo, cartão dentro da conta, gráfico do ano travado (1.8) | `FlowBox`/`PieView` em `InsightsScreen.kt`; `AccountDetailScreen`/`CardEditorScreen(presetAccount)` em `WalletScreens.kt`; `YearChart(locked)` e `WigglingFinger` |
 
 ## 10. Testes
 
@@ -710,6 +786,9 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
 | `CrashSmokeTest`, `HeatLevelsTest`, `InsightsFlowTest` | 1.7: todas as telas em seis situações difíceis (RNF-EST-01); os seis níveis do calendário e as iniciais da semana (JVM puro); a saúde no topo, Barras e Funil com a escolha guardada, o toque que abre o Extrato (categoria no mês, "Outras categorias" nas saídas), o funil sem valores escondidos e as imagens 126–132 |
 | `LockRulesTest`, `LockFlowTest` | 1.7 (ERR-070): o tempo escolhido manda na volta, a folga do que o Cryo abriu, a janela protegida (JVM puro); no app de verdade: "Na hora" a cada volta, 1 minuto, girar a tela, voltar do seletor de arquivos, o modo privacidade, o Android antigo e a imagem 133 |
 | `TabSwipeTest`, `ArrangeTest` | 1.7: arrastar troca de aba, a borda livre, rolar não troca, as partes de Planejar, o gráfico do ano, árabe; a arrumação (blocos novos no lugar de sempre, nunca tudo escondido, o texto guardado, a folha, o Início, o backup) e a imagem 134 |
+| `ThemeSeedTest`, `ThemeScreensTest` (com `ThemeAppFlowTest`) | 1.8: o contraste em mil cores, o Gelo de sempre, quem nunca escolheu; a tela da cor (140–141), o app inteiro e o bloqueio na cor (142), o ícone ao sair, "Animações do app" |
+| `AppIconsTest`, `FestivitiesTest`, `FestiveFlowTest` | 1.8: os 12 atalhos e só um ligado, o ícone que acompanha a cor e o de época, os 12 selos (143); as datas e o sorteio (JVM puro); o Natal e o Réveillon no Início, as chaves, nada pega o toque, a tela das festas (144–148) |
+| `YearChartLockTest`, `AccountCardTest`, `Settings18Test` | 1.8: o gráfico do ano travado (ERR-072); o cartão novo já com a conta; o Apoiar o Cryo e o modo privacidade sem bloqueio |
 | `WidgetTest`, `WidgetFlowTest` | 1.7: a escolha guardada, os mesmos números do app, só o que foi escolhido, os tamanhos e o Android 11 desenhados de verdade (imagens 135–137c, pelo `GlanceRemoteViews`), a tela de editar (138); "Lançar" abre o campo de escrever, passa pelo bloqueio e sai do modo de teste |
 | `RecurrenceScheduledTest`, `DebtProjectionTest`, `BackupEnvelopeTest`, `WhisperEngineGuardTest` | Auditoria da 1.6 (ERR-060 a ERR-066): agendado × recorrência, parcelas de dívida na projeção, backup aberto com "cipher", fechar o Whisper com contas em andamento (mais os testes novos em `StatementImportTest`, `MonthEndTest`, `WhisperModelStoreTest` e `WhisperHostTest`) |
 | `EngineStabilityTest`, `EngineScalabilityTest`, `EnginePerformanceTest`, `EngineResourcesTest`, `EngineSecurityTest` | Os **500 testes de garantia** (RF-MOT-15), 100 casos cada; o de segurança roda no Robolectric (`ParameterizedRobolectricTestRunner`) |
@@ -723,7 +802,9 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
 - Itens de `LazyColumn` fora da tela não existem na árvore: rolar antes (`performScrollToNode`) ou esperar por textos do topo.
 - Animações infinitas (spinner) impedem o "idle": não deixar `CircularProgressIndicator` na tela enquanto o teste espera.
 - Numeração das imagens: 01–36 telas e fluxos (inclui backup), 37–43 importação, 44–46 modo desenvolvedor, 47–52 passeio, 53–57 motor, 58–62 voz, 63–68 protótipos dos avisos, 69–70 ilustrações, 71–81 avisos, momentos e painel do mês, 82–85 previsor, 86–88 perfil, 89–91 guia, 92–94 cartão, 100 importações feitas, 101–103 saldo depois de importar, 104 conta fixa paga por fora, 105 busca com período, 95–99 (pedidos do issue #3: lista de faturas, desfazer sem cobrir o botão, saldo mínimo, conta fixa anual), 106–114 lotes LA1–LA8, 115–125 reforma visual (`ScreensVisualTest`), 126–132 fluxo e calendário da 1.7 (`InsightsFlowTest`), 133 Ajustes do bloqueio (`LockFlowTest`), 134 organizar Análises
-  (`ArrangeTest`), 135–137c o widget (pequeno, médio, grande, patrimônio e metas, Android 11) e 138 editar o widget (`WidgetTest`).
+  (`ArrangeTest`), 135–137d o widget no estilo Samsung (2×1, 2×2, 4×1, 4×2, 4×4, patrimônio e metas, Android 11, no Rosa) e 138 editar o
+  widget (`WidgetTest`), 139 a Pizza (`InsightsFlowTest`), 140–142 a cor do tema e o bloqueio na cor (`ThemeScreensTest`), 143 os 12 ícones
+  (`AppIconsTest`), 144–148 as datas festivas (`FestiveFlowTest`).
 - **`CryoRoot("insights")` num teste com `createAndroidComposeRule`** dá "You must call setGraph() before calling getGraph()":
   ali o `LaunchedEffect` da abertura roda antes do `NavHost` (que fica dentro do `Scaffold`, num subcompose) pôr o grafo. No
   celular a ordem é outra (o NavHost compõe no mesmo quadro). Nos testes, abra `CryoRoot(null)` e toque na aba (veja
@@ -816,6 +897,15 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
   uma imagem estável, comece o teste já com os ajustes lidos (`remember { runBlocking { c.settings.current() } }`).
 - **Arrumação parcial não move nada**: `ScreenLayout` só reordena o que está na ordem guardada; o app sempre guarda a ordem
   inteira (`moved`). Teste com a ordem inteira.
+- **Imagem de tela sem `@GraphicsMode(GraphicsMode.Mode.NATIVE)`**: o Roborazzi grava um "dump" (caixas coloridas com
+  textos) em vez da tela. Toda classe que tira imagem precisa da anotação.
+- **Duas rodadas do Gradle ao mesmo tempo** corrompem o cache incremental do Kotlin ("Storage ... is already registered",
+  erros falsos de "Unresolved reference"). Nunca rode duas; se acontecer, a rodada seguinte se recupera sozinha.
+- **Datas festivas nos testes**: o `TestApp` desliga (`Festive.enabled = false`); quem testa liga e escolhe a hora
+  (`Festive.clock`). Depois de um toque que liga uma animação, chame `rule.waitForIdle()` antes do `waitUntil` (senão o
+  `delay` do efeito pode não andar).
+- **A cor do tema nos testes**: `CryoTheme(dynamicColor = false)` continua sendo o Gelo; para outra cor, `CryoTheme(choice = ...)`
+  ou `CryoThemeFor(choice, dark)`. `Motion.enabled` é global: quem desliga liga de volta no `@After`.
 - **Imagens do widget**: `GlanceRemoteViews().compose(ctx, DpSize)` (`@OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)`)
   devolve o `RemoteViews` de verdade; `apply` numa `FrameLayout`, medir, desenhar num `Bitmap` (veja `WidgetTest.render`).
   O `cornerRadius` do Glance só funciona no Android 12+: antes, o fundo é a forma pronta (`widget_bg`).
@@ -869,7 +959,12 @@ desligadas (o perfil de inicialização saía diferente em cada máquina). JDK 2
   LA1–LA8 (saúde no Início, extrato da conta, filtro por conta, previstas e pular o mês, último dia e fatura da tela, o ano e as
   metas, a lista que tremia) e a reforma visual LA9–LA13 (Início em blocos, central de avisos com o sino, tons pastel por
   prioridade, Análises e Planejar resumidos, Ajustes por tipo e a voz numa tela própria).
-- **1.7** (pronta para o teste em 23/11/2026): o bloqueio por tempo e o modo privacidade (issues #6 e #7), o widget na tela
+- **1.8** (pronta para o teste em 02/12/2026): a cor do tema (10 prontas, as do papel de parede ou uma livre) com o ícone e o
+  widget acompanhando, as datas festivas (Natal e Réveillon: enfeites, o Papai Noel com o trenó, fogos e sons baixinhos), o
+  widget no estilo do Clima da Samsung, a Pizza no fluxo, o cartão de crédito dentro da conta, o gráfico do ano travado, o
+  Voltar com memória, o Apoiar o Cryo com o GitHub Sponsors, o passeio dentro de "Aprender o Cryo" e o modo privacidade sem
+  o bloqueio.
+- **1.7** (publicada em 23/11/2026): o bloqueio por tempo e o modo privacidade (issues #6 e #7), o widget na tela
   inicial (Jetpack Glance), arrastar entre as abas, organizar os blocos de cada tela, o funil de verdade, a saúde no topo de
   Análises, o fluxo numa caixa só com Barras e Funil e o toque que abre as movimentações, o calendário de calor nas cores da
   temperatura e a caça a travamentos (teste de fumaça em todas as telas; a voz que fechava o app com um separador de linha
@@ -1016,6 +1111,21 @@ Detalhes de cada uma em `CHANGELOG.md` (inglês) e `docs/CHANGELOG.pt-BR.md`.
 - **A arrumação de cada tela é um texto curto** ("a,-b,c": a ordem e os escondidos) numa chave do DataStore por tela e no
   backup (`"layout"`), sem migração do banco. Um bloco novo de uma versão futura entra logo depois do vizinho de sempre, e
   pelo menos um bloco fica à vista.
+- **A cor do tema gerada de uma cor só** (1.8, LA9): o tom e a intensidade no OKLCH (no CIELAB um azul claro puxa para o roxo)
+  e a claridade na L* da CIE (o contraste depende só dela, então qualquer cor dá texto legível, como no Material 3). O Gelo
+  continua a paleta feita à mão; quem nunca escolheu fica com o que tinha (nada muda sozinho na atualização). A cor fica nos
+  ajustes, fora do backup, como o claro e o escuro.
+- **O ícone pelo `activity-alias`** (1.8, LA10): o Android não deixa um app pintar o próprio ícone. Um atalho por ícone, só um
+  ligado; a troca acontece quando a pessoa sai do app (no meio do uso, alguns celulares fecham a tela de um atalho
+  desligado), nunca sem uma escolha dela, e o app avisa. Com as cores do papel de parede, o ícone fica como está.
+- **O widget com o fundo como imagem** (1.8, LA11): o Glance não tem degradê; uma imagem pequena esticada dá o degradê em
+  qualquer Android (no 8 a 11, já com os cantos). O mesmo no claro e no escuro, como o widget do clima.
+- **"Animações do app" só no movimento do Cryo** (1.8, RF-TEM-05): as telas, os números, as barras, os anéis e os blocos
+  seguem a chave; o que é do próprio Android (o toque, as folhas, as chaves) segue o "Remover animações" do sistema (trocar
+  a escala de animação do app inteiro exigiria um "recomposer" próprio, que os testes não controlam).
+- **As festas desenhadas pelo app** (1.8, LA12): sem biblioteca nem arquivo de animação (como o passeio); os sons
+  sintetizados pelo `make_sounds.py`, só os dois novos (os outros ficam byte a byte); o Papai Noel em horas sorteadas por
+  pessoa e por dia (um número guardado no aparelho), no máximo duas vezes; o ícone de época começa desligado.
 - **O funil escorre** (1.7, LA4: "mais com cara de funil, saltado e clicável"): a boca é o dinheiro do mês e cada faixa
   estreita pelo que saiu para um destino, até o que sobrou; de onde o dinheiro veio fica em pílulas acima. Faixas com
   sombra, lado mais escuro e brilho (o "saltado"), e cada uma afunda um pouco ao toque.
@@ -1038,9 +1148,9 @@ confirmação; caixa de marcar da conferência sem descrição para leitores de 
 ## 14. Roadmap (prioridades do Hanry)
 
 1. **1.3** e **1.4**: publicadas no GitHub (06/11/2026); receita do F-Droid atualizada (!56186, 07/11/2026): acompanhar a 1.4 na loja.
-2. **1.5**: publicada no GitHub (16/11/2026); não vai para o F-Droid. **1.6**: publicada no GitHub (Releases de 22/11/2026); entra no F-Droid quando o merge request da receita for aceito. **1.7**: pronta para o teste do Hanry (23/11/2026); não precisa de merge request no F-Droid.
+2. **1.5**: publicada no GitHub (16/11/2026); não vai para o F-Droid. **1.6**: publicada no GitHub (Releases de 22/11/2026); entra no F-Droid quando o merge request da receita for aceito. **1.7**: publicada no GitHub (23/11/2026); no F-Droid pelo !58818 (a 1.6 ficou de fora: não reproduziu). **1.8**: pronta para o teste do Hanry (02/12/2026); não precisa de merge request no F-Droid.
 3. Revisão das traduções por quem fala cada língua (RF-LNG-08).
-4. Depois da 1.7 (a 1.8, proposta no PRD): importar o banco do xpenc (LA5, issue #5); contas a receber e as outras ideias da olhada no Tally; dívida quitada e última parcela como momentos (RF-MOM-04);
+4. Depois da 1.8 (a 1.9, proposta no PRD): importar o banco do xpenc (LA3 da 1.8, issue #5); contas a receber e as outras ideias da olhada no Tally; dívida quitada e última parcela como momentos (RF-MOM-04);
    as lições que ficaram fora do guia (esconder valores, transferir, calendário, backup com senha).
 5. Importação: aprender os formatos dos bancos que o Hanry usa (com relatório anônimo, nunca o arquivo real).
 

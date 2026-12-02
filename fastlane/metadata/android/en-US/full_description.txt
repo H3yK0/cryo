@@ -32,8 +32,8 @@ Type or say a phrase like "lunch 32.50 on debit" or "tv 1200 in 10 installments 
 <li>File backup and spreadsheet (CSV) export</li>
 </ul>
 
-<b>Material You design</b>
-Colors follow your wallpaper (Android 12+), with light and dark themes.
+<b>Your colors</b>
+10 ready colors, your wallpaper colors (Android 12+) or a color of your own, and the icon and the widget follow. Light and dark themes, and Christmas and New Year decorations.
 
 Voice is understood on your phone by Whisper: download the voice model once with your browser and Cryo checks the file. Typing the phrase always works.
 

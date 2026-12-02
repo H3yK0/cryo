@@ -35,6 +35,9 @@ import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import io.github.h3yk0.cryo.ui.theme.themeChoice
 
 /** Mensagem rápida (barra na parte de baixo), com ação opcional, como "Desfazer". */
 data class UiMessage(val text: String, val actionLabel: String? = null, val action: (suspend () -> Unit)? = null)
@@ -194,12 +197,33 @@ class CryoApp : Application() {
         }
         runCatching { AutoBackupWork.createChannel(this) }
         startBackup()
+        // RF-TEM-04 (1.8): a cor do tema também no que se desenha fora das telas (a figurinha e a cor dos avisos).
+        runCatching {
+            real.appScope.launch {
+                var first = true
+                real.settings.flow.map { it.themeChoice() }.distinctUntilChanged().collect { choice ->
+                    io.github.h3yk0.cryo.ui.theme.ArtColors.app = runCatching {
+                        io.github.h3yk0.cryo.ui.theme.themeColors(choice, dark = false, ctx = this@CryoApp).art
+                    }.getOrDefault(io.github.h3yk0.cryo.ui.theme.ArtColors.GELO)
+                    // RF-WID-09: o widget muda de cor assim que a pessoa troca a cor do tema.
+                    if (!first) io.github.h3yk0.cryo.ui.widget.WidgetUpdates.refresh(this@CryoApp)
+                    first = false
+                }
+            }
+        }
         // RF-WID-03 (1.7): o widget acompanha os dados de verdade (uma atualização depois que as mudanças param por 2 s).
         runCatching {
             @OptIn(kotlinx.coroutines.FlowPreview::class)
             real.appScope.launch {
                 real.repo.snapshot.drop(1).debounce(2_000).collect { io.github.h3yk0.cryo.ui.widget.WidgetUpdates.refresh(this@CryoApp) }
             }
+        }
+    }
+
+    /** RF-ICO-02 a 04 (1.8): acerta o ícone com os ajustes de verdade (fora da linha principal; nunca impede nada). */
+    fun syncIcon() {
+        real.appScope.launch(Dispatchers.IO) {
+            runCatching { io.github.h3yk0.cryo.data.AppIcons.sync(this@CryoApp, real.settings.current()) }
         }
     }
 

@@ -476,7 +476,7 @@ fun FlowFunnel(
     val total = flow.total.coerceAtLeast(1)
     val appear by rememberAppear(durationMillis = Motion.LONG * 2)
     var pressed by remember { mutableIntStateOf(-1) }
-    val press by androidx.compose.animation.core.animateFloatAsState(if (pressed >= 0) 1f else 0f, label = "funnelPress")
+    val press by androidx.compose.animation.core.animateFloatAsState(if (pressed >= 0) 1f else 0f, motion(androidx.compose.animation.core.spring()), label = "funnelPress")
     var lastPressed by remember { mutableIntStateOf(-1) }
     if (pressed >= 0) lastPressed = pressed
     fun valueOf(v: Long) = (if (hide) Money.HIDDEN else Money.compact(v)) + " · " + Num.percent((v * 100 / total).toInt())
@@ -618,6 +618,8 @@ fun YearChart(
     pulse: Float,
     description: String,
     modifier: Modifier = Modifier, height: Dp = 200.dp,
+    /** RF-MOT-18 (1.8, LA2, ERR-072): travado, o gráfico não pega o dedo e a tela rola por cima dele. */
+    locked: Boolean = false,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
@@ -632,7 +634,7 @@ fun YearChart(
         modifier.fillMaxWidth().height(height)
             .noTabSwipe()
             .semantics { contentDescription = description }
-            .pointerInput(n) {
+            .then(if (locked) Modifier else Modifier.pointerInput(n) {
                 detectTransformGestures { centroid, pan, zoom, _ ->
                     val w = current.value
                     val perDay = widthPx.floatValue / w.span.coerceAtLeast(1f)
@@ -642,7 +644,7 @@ fun YearChart(
                     if (zoom != 1f) next = io.github.h3yk0.cryo.domain.engine.YearOutlooks.zoom(next, zoom, focus, n)
                     onWindow(next)
                 }
-            },
+            }),
     ) {
         widthPx.floatValue = size.width
         val from = window.from.coerceIn(0f, n.toFloat())
