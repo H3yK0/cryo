@@ -11,7 +11,7 @@ Para mexer em telas, leia também **[docs/VISUAL.md](docs/VISUAL.md)**. Para a i
 
 Este arquivo é **público** (vai para o GitHub junto com o código): nunca escrever aqui senhas, chaves ou dados pessoais.
 
-Situação descrita aqui: **02/12/2026**.
+Situação descrita aqui: **03/12/2026**.
 
 ---
 
@@ -52,7 +52,7 @@ importação de extratos do banco (OFX, CSV, XLSX, PDF) com conferência antes d
 | 1.5 | 10 | **Publicada no GitHub em 16/11/2026** (Release `v1.5`, etiqueta no commit `18444d8`, branches `main` e `versao-1.5`). **Não vai para o F-Droid** (decisão do Hanry, 16/11/2026): o modelo de voz ia dentro do APK (ERR-057). Junta as cinco etapas feitas depois da 1.4 (descritas abaixo). |
 | 1.6 | 11 | **Publicada no GitHub em 22/11/2026** (o Hanry testou o APK e deu o "pode publicar" em 21/11; push de `main` e `versao-1.6` no commit `ddeb228`). As **Releases** foram criadas pelo Hanry na página do GitHub em 22/11/2026 (conferidas com `get_release_by_tag`): `v1.6` (etiqueta em `ddeb228`, `Cryo-1.6.apk` com SHA-256 `daebb287…3e86ee`, o mesmo testado) e `voice-model-1` (etiqueta no commit da 1.4, `f8a402b`; `ggml-base-q5_1.bin` com SHA-256 `422f1ae4…8898` e a licença MIT). Daqui não dá para criar etiqueta nem Release (o push de etiqueta é recusado pela rede, HTTP 403): elas nascem com a Release. Falta o **merge request do F-Droid**, que é do Hanry (`docs/fdroid/1.6-receita.md`). Modelo de voz fora do APK, o fim do mês real, orçamento pela renda e o Geral, 4 línguas novas, os lotes LA1–LA8 e o visual em blocos com a central de avisos (descrição abaixo). **Reconstruída em 20/11/2026**: o contêiner foi apagado com a 1.6 sem commit (veja "Salvar o trabalho" na seção 4). |
 | 1.7 | 12 | **Publicada no GitHub em 23/11/2026** (o Hanry deu o "pode salvar e publicar": commit `e654824`, push de `versao-1.7` e `main`; a Release `v1.7` com `Cryo-1.7.apk`, SHA-256 `7b8fe0de…157af0`, foi criada por ele). Depois, o GitHub Sponsors (`.github/FUNDING.yml` e o botão nos 14 READMEs, commit `6705f7b`, em `main` e `versao-1.7`). F-Droid: o merge request **!58818** ("Update Cryo to 1.7") reprovou primeiro no build da **1.6, que não saiu reproduzível** (o `classes.dex` diferente); o mantenedor tirou o bloco da 1.6 e o **build da 1.7 passou** (a 1.7 é reproduzível). Falta o aceite. |
-| 1.8 | 13 | **Salva em 02/12/2026**: o Hanry deu o "pode salvar e commitar" ("a 1.8 é muito grande, vamos lançar ela logo"; as próximas alterações vão para a 1.9). Commit no branch `versao-1.8`, saído do `6705f7b`; **push só no "pode publicar"**, depois de ele testar o APK. A DLA foi aprovada por ele em 24/11/2026 (PRD 11.1d: as LAs 1, 2 e 4 a 12; a LA3, importar do XPENC, foi para a 1.9). APK de teste `Cryo-1.8.apk` (SHA-256 `5bedaf906c4f3ff7cb2224a931a51b24331ec6ba5984e61bdb373abd107302ac`, 9,7 MB), compilado num clone limpo do commit `90152e3` e entregue em 02/12/2026; compilado de novo em outra pasta, sem a chave e com a assinatura copiada (`apksigcopier`), sai idêntico byte a byte; permissões iguais às da 1.7 (nenhuma de internet). Não precisa de merge request no F-Droid (os mesmos passos de compilação). |
+| 1.8 | 13 | **Publicada no GitHub em 03/12/2026** ("publique esta versão": push de `versao-1.8` e `main`; a Release `v1.8`, com `Cryo-1.8.apk`, é do Hanry). Salva em 02/12/2026: o Hanry deu o "pode salvar e commitar" ("a 1.8 é muito grande, vamos lançar ela logo"; as próximas alterações vão para a 1.9). Commit no branch `versao-1.8`, saído do `6705f7b`; push no "publique esta versão" de 03/12/2026. A DLA foi aprovada por ele em 24/11/2026 (PRD 11.1d: as LAs 1, 2 e 4 a 12; a LA3, importar do XPENC, foi para a 1.9). APK de teste `Cryo-1.8.apk` (SHA-256 `5bedaf906c4f3ff7cb2224a931a51b24331ec6ba5984e61bdb373abd107302ac`, 9,7 MB), compilado num clone limpo do commit `90152e3` e entregue em 02/12/2026; compilado de novo em outra pasta, sem a chave e com a assinatura copiada (`apksigcopier`), sai idêntico byte a byte; permissões iguais às da 1.7 (nenhuma de internet). Não precisa de merge request no F-Droid (os mesmos passos de compilação). |
 
 > **Numeração (decisão do Hanry, 12/11/2026).** A próxima versão pública é a **1.5** e ela junta tudo o que veio depois da 1.4.
 > O trabalho foi feito em cinco etapas, que na época tinham nome de versão mas nunca saíram: **etapa 1** (ícone, profundidade,
@@ -445,6 +445,18 @@ Direta** (PRC-12): uma ordem do Hanry em forma de lista ("AD1: ..."), que vai di
 
 ### Para a próxima sessão
 
+1. **1.9 = só correções de defeitos** (decisão do Hanry, 03/12/2026): no teste da 1.8 ele achou vários defeitos, muitos vindos
+   das versões anteriores. Cada defeito vira uma linha no `docs/ERROS.md` com o teste-guarda que falha no código anterior
+   (PRC-08); nada de função nova na 1.9. Ele vai mandar a lista (LA ou AD).
+2. **2.0**: tudo o que estava previsto para a 1.9 (o XPENC, LA3 da 1.8, issue #5, e o roteiro do Tally: contas a receber,
+   corrigir o saldo de uma conta, escolher vários lançamentos, calculadora no campo de valor).
+3. **Release `v1.8`** (do Hanry): "Target" = `versao-1.8` (ou `main`, que tem o mesmo commit), o arquivo exatamente
+   `Cryo-1.8.apk` e as notas em inglês e em português. No F-Droid: se o !58818 (a 1.7) ainda estiver aberto quando a etiqueta
+   `v1.8` aparecer, o robô ou o `checkupdates` do merge request pedem a 1.8 junto (o bloco da 1.7 copiado, com `1.8`, `13` e o
+   commit da etiqueta; `CurrentVersion` 1.8/13).
+
+### Para a próxima sessão (anterior, 02/12/2026)
+
 1. **1.8**: o Hanry testa o APK (o que conferir está no relatório de 02/12/2026: a cor do tema e o ícone, as datas festivas
    (em dezembro o Natal já aparece), o widget novo, a Pizza, o cartão dentro da conta, o gráfico do ano, o Voltar); o commit
    já foi feito ("pode salvar e commitar"); push de `versao-1.8` e `main` no "pode publicar"; as Releases são dele. Não precisa
@@ -481,8 +493,10 @@ Direta** (PRC-12): uma ordem do Hanry em forma de lista ("AD1: ..."), que vai di
 
 ### Próximos passos imediatos
 
+000. **1.9** (`versionCode` 14): **só correções** dos defeitos que o Hanry achou no teste da 1.8 (decisão de 03/12/2026); o que era
+    da 1.9 foi para a 2.0.
 00. **1.8** (`versionCode` 13): as LAs 1, 2 e 4 a 12 (DLA de 24/11/2026). Commit em `versao-1.8` em 02/12/2026 ("pode salvar
-    e commitar"); o APK vai para ele testar; **push de `versao-1.8` e `main` só no "pode publicar"**, e as Releases são dele.
+    e commitar"); push de `versao-1.8` e `main` em 03/12/2026 ("publique esta versão"); a Release `v1.8` é dele.
     Suíte inteira: 1.227 testes; as 12 falhas da primeira rodada eram dos testes que dependiam do dia (corrigidos, seção 10)
     e de um teste da tela de Ajustes que esperava ver a privacidade sem rolar.
     Depois da 1.8, as alterações novas que ele tem vão para a **1.9** (LA → DLA → código, ou AD).
@@ -967,7 +981,7 @@ desligadas (o perfil de inicialização saía diferente em cada máquina). JDK 2
   LA1–LA8 (saúde no Início, extrato da conta, filtro por conta, previstas e pular o mês, último dia e fatura da tela, o ano e as
   metas, a lista que tremia) e a reforma visual LA9–LA13 (Início em blocos, central de avisos com o sino, tons pastel por
   prioridade, Análises e Planejar resumidos, Ajustes por tipo e a voz numa tela própria).
-- **1.8** (pronta para o teste em 02/12/2026): a cor do tema (10 prontas, as do papel de parede ou uma livre) com o ícone e o
+- **1.8** (publicada em 03/12/2026): a cor do tema (10 prontas, as do papel de parede ou uma livre) com o ícone e o
   widget acompanhando, as datas festivas (Natal e Réveillon: enfeites, o Papai Noel com o trenó, fogos e sons baixinhos), o
   widget no estilo do Clima da Samsung, a Pizza no fluxo, o cartão de crédito dentro da conta, o gráfico do ano travado, o
   Voltar com memória, o Apoiar o Cryo com o GitHub Sponsors, o passeio dentro de "Aprender o Cryo" e o modo privacidade sem
@@ -1156,9 +1170,9 @@ confirmação; caixa de marcar da conferência sem descrição para leitores de 
 ## 14. Roadmap (prioridades do Hanry)
 
 1. **1.3** e **1.4**: publicadas no GitHub (06/11/2026); receita do F-Droid atualizada (!56186, 07/11/2026): acompanhar a 1.4 na loja.
-2. **1.5**: publicada no GitHub (16/11/2026); não vai para o F-Droid. **1.6**: publicada no GitHub (Releases de 22/11/2026); entra no F-Droid quando o merge request da receita for aceito. **1.7**: publicada no GitHub (23/11/2026); no F-Droid pelo !58818 (a 1.6 ficou de fora: não reproduziu). **1.8**: pronta para o teste do Hanry (02/12/2026); não precisa de merge request no F-Droid.
+2. **1.5**: publicada no GitHub (16/11/2026); não vai para o F-Droid. **1.6**: publicada no GitHub (Releases de 22/11/2026); entra no F-Droid quando o merge request da receita for aceito. **1.7**: publicada no GitHub (23/11/2026); no F-Droid pelo !58818 (a 1.6 ficou de fora: não reproduziu). **1.8**: publicada no GitHub (03/12/2026); no F-Droid pelo robô (não precisa de merge request). **1.9**: só correções de defeitos.
 3. Revisão das traduções por quem fala cada língua (RF-LNG-08).
-4. Depois da 1.8 (a 1.9, proposta no PRD): importar o banco do xpenc (LA3 da 1.8, issue #5); contas a receber e as outras ideias da olhada no Tally; dívida quitada e última parcela como momentos (RF-MOM-04);
+4. Depois da 1.9 (a 2.0, proposta no PRD; era a 1.9 até 03/12/2026): importar o banco do xpenc (LA3 da 1.8, issue #5); contas a receber e as outras ideias da olhada no Tally; dívida quitada e última parcela como momentos (RF-MOM-04);
    as lições que ficaram fora do guia (esconder valores, transferir, calendário, backup com senha).
 5. Importação: aprender os formatos dos bancos que o Hanry usa (com relatório anônimo, nunca o arquivo real).
 
