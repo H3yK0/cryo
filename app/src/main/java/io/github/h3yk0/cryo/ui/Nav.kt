@@ -72,7 +72,6 @@ import io.github.h3yk0.cryo.ui.screens.CategoriesScreen
 import io.github.h3yk0.cryo.ui.screens.CategoryEditorScreen
 import io.github.h3yk0.cryo.ui.screens.DebtDetailScreen
 import io.github.h3yk0.cryo.ui.screens.DebtEditorScreen
-import io.github.h3yk0.cryo.ui.screens.DebtsScreen
 import io.github.h3yk0.cryo.ui.screens.DevScreen
 import io.github.h3yk0.cryo.ui.screens.ImportReportScreen
 import io.github.h3yk0.cryo.ui.screens.ImportScreen
@@ -114,6 +113,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.Role
@@ -129,7 +129,7 @@ object Routes {
     const val PLAN = "plan?tab={tab}"
     const val WALLET = "wallet"
     const val INSIGHTS = "insights"
-    const val TX_NEW = "tx/new?type={type}&account={account}&card={card}&invoice={invoice}"
+    const val TX_NEW = "tx/new?type={type}&account={account}&card={card}&invoice={invoice}&preset={preset}"
     const val TX_EDIT = "tx/edit/{id}"
     const val ACCOUNT = "account/{id}"
     const val ACCOUNT_EDIT = "account/edit/{id}"
@@ -139,8 +139,7 @@ object Routes {
     const val INVESTMENT_EDIT = "investment/edit/{id}"
     const val GOAL_EDIT = "goal/edit/{id}"
     const val GOALS_ARCHIVE = "goals/archive"
-    const val BILL_EDIT = "bill/edit/{id}?kind={kind}"
-    const val DEBTS = "debts"
+    const val BILL_EDIT = "bill/edit/{id}?kind={kind}&preset={preset}"
     const val DEBT = "debt/{id}"
     const val DEBT_EDIT = "debt/edit/{id}"
     const val WALLET_ARCHIVE = "wallet/archive"
@@ -158,6 +157,8 @@ object Routes {
     const val BUDGET_MONTH = "plan/budgets/month"
     /** RF-ORC-07 (1.6): o orçamento pela renda. */
     const val BUDGET_INCOME = "plan/budgets/income"
+    /** RF-SIM (1.9, LA10): simular compras, na hora e sem guardar nada. */
+    const val SIMULATE = "simulate"
     const val ALERT_SETTINGS = "settings/alerts"
     /** RF-INI-19 (reforma visual da 1.6): a central de avisos, aberta pelo sino do Início. */
     const val INBOX = "inbox"
@@ -174,9 +175,12 @@ object Routes {
     /** RF-EXT-12: [month] em AAAAMM (0 = o mês de hoje). */
     fun txs(category: Long = 0, month: Int = 0, out: Boolean = false) = "txs?category=$category&month=$month&out=$out"
     fun plan(tab: Int = 0) = "plan?tab=$tab"
-    /** [invoice]: a fatura (AAAAMM) em que a compra do cartão entra (RF-CAR-12); 0 = a da data. */
-    fun txNew(type: TxType = TxType.EXPENSE, account: Long = 0, card: Long = 0, invoice: Int = 0) =
-        "tx/new?type=${type.name}&account=$account&card=$card&invoice=$invoice"
+    /**
+     * [invoice]: a fatura (AAAAMM) em que a compra do cartão entra (RF-CAR-12); 0 = a da data. [preset]: a compra simulada
+     * que o formulário começa preenchendo (RF-SIM-03).
+     */
+    fun txNew(type: TxType = TxType.EXPENSE, account: Long = 0, card: Long = 0, invoice: Int = 0, preset: io.github.h3yk0.cryo.domain.SimPurchase? = null) =
+        "tx/new?type=${type.name}&account=$account&card=$card&invoice=$invoice" + presetArg(preset)
     fun txEdit(id: Long) = "tx/edit/$id"
     fun account(id: Long) = "account/$id"
     fun accountEdit(id: Long = 0) = "account/edit/$id"
@@ -185,7 +189,10 @@ object Routes {
     fun investment(id: Long) = "investment/$id"
     fun investmentEdit(id: Long = 0) = "investment/edit/$id"
     fun goalEdit(id: Long = 0) = "goal/edit/$id"
-    fun billEdit(id: Long = 0, kind: CategoryKind = CategoryKind.EXPENSE) = "bill/edit/$id?kind=${kind.name}"
+    fun billEdit(id: Long = 0, kind: CategoryKind = CategoryKind.EXPENSE, preset: io.github.h3yk0.cryo.domain.SimPurchase? = null) =
+        "bill/edit/$id?kind=${kind.name}" + presetArg(preset)
+
+    private fun presetArg(p: io.github.h3yk0.cryo.domain.SimPurchase?) = if (p == null) "" else "&preset=" + android.net.Uri.encode(p.encode())
     fun debt(id: Long) = "debt/$id"
     fun debtEdit(id: Long = 0) = "debt/edit/$id"
     fun categoryEdit(id: Long = 0, kind: CategoryKind = CategoryKind.EXPENSE) = "category/edit/$id?kind=${kind.name}"
@@ -291,7 +298,8 @@ fun CryoRoot(openOnStart: String?) {
         opened = true
         when (openOnStart) {
             "bills" -> navigator.open(Routes.plan(1))
-            "debts" -> navigator.go(Routes.DEBTS)
+            // RF-PLA-01 (1.9): as dívidas moram em Planejar.
+            "debts" -> navigator.open(Routes.plan(4))
             "backup" -> navigator.go(Routes.AUTO_BACKUP)
             // 1.7 (RF-AVI): para onde cada aviso leva.
             "budgets" -> navigator.go(Routes.BUDGET_MONTH)
@@ -310,7 +318,6 @@ fun CryoRoot(openOnStart: String?) {
             Routes.TX_EDIT -> GuideCount.EDIT
             Routes.CATEGORIES, Routes.CATEGORY_EDIT -> GuideCount.CATEGORIES
             Routes.BUDGET_MONTH -> GuideCount.MONTH
-            Routes.DEBTS -> GuideCount.DEBTS
             Routes.INSIGHTS -> GuideCount.INSIGHTS
             Routes.HEALTH -> GuideCount.HEALTH
             Routes.RECURRING -> GuideCount.RECURRING
@@ -366,7 +373,10 @@ fun CryoRoot(openOnStart: String?) {
                     Column {
                         // Modo de teste (modo desenvolvedor): sempre à vista nas abas, para ninguém confundir com os dados de verdade.
                         if (c.sandbox) TestModeStrip()
-                        VoiceTabBar(currentPattern, navigator, onListen = voice.listen, onType = voice.type)
+                        VoiceTabBar(
+                            currentPattern, navigator, onListen = voice.listen, onType = voice.type,
+                            writes = io.github.h3yk0.cryo.ui.components.LocalSettings.current.barWrites,
+                        )
                     }
                 }
             },
@@ -441,6 +451,7 @@ fun CryoRoot(openOnStart: String?) {
                         navArgument("account") { type = NavType.LongType; defaultValue = 0L },
                         navArgument("card") { type = NavType.LongType; defaultValue = 0L },
                         navArgument("invoice") { type = NavType.IntType; defaultValue = 0 },
+                        navArgument("preset") { type = NavType.StringType; nullable = true; defaultValue = null },
                     ),
                 ) { e ->
                     val a = e.arguments
@@ -451,6 +462,7 @@ fun CryoRoot(openOnStart: String?) {
                         presetCardId = a?.getLong("card")?.takeIf { it > 0 },
                         presetInvoiceYm = a?.getInt("invoice")?.takeIf { it > 0 },
                         onDone = navigator::back,
+                        preset = io.github.h3yk0.cryo.domain.SimPurchase.decode(a?.getString("preset")),
                     )
                 }
                 composable(Routes.TX_EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
@@ -485,15 +497,16 @@ fun CryoRoot(openOnStart: String?) {
                     arguments = listOf(
                         navArgument("id") { type = NavType.LongType },
                         navArgument("kind") { type = NavType.StringType; defaultValue = CategoryKind.EXPENSE.name },
+                        navArgument("preset") { type = NavType.StringType; nullable = true; defaultValue = null },
                     ),
                 ) { e ->
                     BillEditorScreen(
                         e.arguments!!.getLong("id").takeIf { it > 0 },
                         runCatching { CategoryKind.valueOf(e.arguments?.getString("kind") ?: "") }.getOrDefault(CategoryKind.EXPENSE),
+                        preset = io.github.h3yk0.cryo.domain.SimPurchase.decode(e.arguments?.getString("preset")),
                     )
                 }
                 composable(Routes.GOALS_ARCHIVE) { GoalsArchiveScreen() }
-                composable(Routes.DEBTS) { DebtsScreen() }
                 composable(Routes.DEBT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
                     DebtDetailScreen(e.arguments!!.getLong("id"))
                 }
@@ -527,6 +540,7 @@ fun CryoRoot(openOnStart: String?) {
                 composable(Routes.DEBT_PLAN) { DebtPlanScreen() }
                 composable(Routes.BUDGET_MONTH) { BudgetMonthScreen() }
                 composable(Routes.BUDGET_INCOME) { io.github.h3yk0.cryo.ui.screens.BudgetIncomeScreen() }
+                composable(Routes.SIMULATE) { io.github.h3yk0.cryo.ui.screens.SimulateScreen() }
                 composable(Routes.ALERT_SETTINGS) { AlertSettingsScreen() }
                 composable(Routes.INBOX) { io.github.h3yk0.cryo.ui.screens.InboxScreen() }
                 composable(Routes.VOICE_SETTINGS) { io.github.h3yk0.cryo.ui.screens.VoiceSettingsScreen() }
@@ -570,11 +584,12 @@ private val MIC_RISE = 22.dp
 /**
  * RF-ALC-01: a barra de baixo com o botão de voz no centro (como o "Fácil acesso" da One UI: o que mais se usa fica onde o
  * polegar alcança). Duas abas de cada lado; o botão tem 68 dp, volume (DS-PROF-05) e sobe um pouco acima da barra.
- * Tocar = falar; segurar = escrever.
+ * Tocar = falar; segurar = escrever. RF-ALC-05 (1.9, issue #11): com [writes] (Ajustes › Aparência › "Botão do meio da
+ * barra" = Escrever), o mesmo botão mostra um "+" e troca os dois gestos: tocar escreve; segurar fala.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VoiceTabBar(currentPattern: String?, navigator: Navigator, onListen: () -> Unit, onType: () -> Unit) {
+private fun VoiceTabBar(currentPattern: String?, navigator: Navigator, onListen: () -> Unit, onType: () -> Unit, writes: Boolean = false) {
     val d = CryoTheme.depth
     val haptics = rememberHaptics()
     Box(Modifier.fillMaxWidth()) {
@@ -596,8 +611,11 @@ private fun VoiceTabBar(currentPattern: String?, navigator: Navigator, onListen:
         }
         val primary = MaterialTheme.colorScheme.primary
         val interaction = remember { MutableInteractionSource() }
-        val label = Res.s(R.string.quick_registrar_falando)
-        val typeLabel = Res.s(R.string.bar_type_title)
+        val speak = Res.s(R.string.quick_registrar_falando)
+        val write = Res.s(R.string.bar_type_title)
+        // O nome do botão é o que o toque faz; o do toque longo, o outro gesto (o leitor de tela fala os dois).
+        val label = if (writes) write else speak
+        val longLabel = if (writes) speak else write
         Box(
             Modifier.align(Alignment.TopCenter)
                 .size(68.dp)
@@ -606,14 +624,14 @@ private fun VoiceTabBar(currentPattern: String?, navigator: Navigator, onListen:
                 .raised(CircleShape, primary, shadowColor = primary.copy(alpha = 0.42f), glow = 14.dp)
                 .combinedClickable(
                     interactionSource = interaction, indication = androidx.compose.material3.ripple(),
-                    role = Role.Button, onClickLabel = label, onLongClickLabel = typeLabel,
-                    onClick = { haptics.tap(); onListen() },
-                    onLongClick = { haptics.confirm(); onType() },
+                    role = Role.Button, onClickLabel = label, onLongClickLabel = longLabel,
+                    onClick = { haptics.tap(); if (writes) onType() else onListen() },
+                    onLongClick = { haptics.confirm(); if (writes) onListen() else onType() },
                 )
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Mic, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(30.dp))
+            Icon(if (writes) Icons.Rounded.Add else Icons.Rounded.Mic, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(if (writes) 34.dp else 30.dp))
         }
     }
 }

@@ -4,8 +4,10 @@ package io.github.h3yk0.cryo.voice
 
 import android.content.Context
 import io.github.h3yk0.cryo.R
+import io.github.h3yk0.cryo.data.PrefsWatch
 import io.github.h3yk0.cryo.domain.ParseContext
 import io.github.h3yk0.cryo.domain.Res
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Qual ouvido usar (Ajustes › Reconhecimento de voz). É uma preferência do aparelho, não um dado da pessoa: fica fora do
@@ -13,6 +15,12 @@ import io.github.h3yk0.cryo.domain.Res
  */
 class VoiceSettings(ctx: Context) {
     private val prefs = ctx.getSharedPreferences("cryo_voice", Context.MODE_PRIVATE)
+
+    /**
+     * Muda a cada troca no arquivo da voz (inclusive o modelo guardado, que mora no mesmo arquivo): as telas leem de
+     * novo quando ele muda, em vez de guardar uma cópia que fica velha (RNF-EST-02, ERR-073).
+     */
+    val version: StateFlow<Int> get() = PrefsWatch.changes(prefs)
 
     /** O Whisper quando o celular aguenta (padrão); senão, sempre o reconhecedor do celular. */
     var engine: VoiceEngineKind

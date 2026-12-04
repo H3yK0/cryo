@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +44,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
@@ -73,6 +76,7 @@ import io.github.h3yk0.cryo.ui.components.IconBadge
 import io.github.h3yk0.cryo.ui.components.Segmented
 import io.github.h3yk0.cryo.ui.components.groupedRow
 import io.github.h3yk0.cryo.ui.components.MoneyText
+import io.github.h3yk0.cryo.ui.components.NoteIcon
 import io.github.h3yk0.cryo.ui.components.Source
 import io.github.h3yk0.cryo.ui.components.SourceChips
 import io.github.h3yk0.cryo.ui.components.Stepper
@@ -547,7 +551,7 @@ fun TxForm(d: TxDraft, l: Ledger, compact: Boolean, modifier: Modifier = Modifie
                         FilterChip(selected = d.investmentId == i.id, onClick = { d.investmentId = i.id }, label = { Text(i.name) })
                     }
                 }
-                if (l.activeInvestments.isEmpty()) NoItemsText(Res.s(R.string.tx_cadastre_investimento_aba_carteira))
+                if (l.activeInvestments.isEmpty()) NoItemsText(Res.s(R.string.tx_cadastre_investimento_planejar))
                 FieldLabel(if (d.type == TxType.INVEST_IN) Res.s(R.string.wallet_sai_conta) else Res.s(R.string.wallet_entra_conta))
                 AccountChips(l.activeAccounts, (d.source as? Source.Acc)?.id, { d.source = Source.Acc(it) })
             }
@@ -565,7 +569,7 @@ fun TxForm(d: TxDraft, l: Ledger, compact: Boolean, modifier: Modifier = Modifie
             TxType.DEBT_IN -> {
                 FieldLabel(Res.s(R.string.tx_divida))
                 if (l.activeDebts.isEmpty()) {
-                    NoItemsText(Res.s(R.string.tx_cadastre_divida_primeiro_carteira))
+                    NoItemsText(Res.s(R.string.tx_cadastre_divida_primeiro_planejar))
                 } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         l.activeDebts.forEach { debt ->
@@ -601,12 +605,38 @@ fun TxForm(d: TxDraft, l: Ledger, compact: Boolean, modifier: Modifier = Modifie
         FieldLabel(Res.s(R.string.wallet_data))
         DateChooser(d.date, l.today, last = lastDate, onChange = { d.date = it })
 
-        if (!compact) {
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = d.note, onValueChange = { d.note = it }, label = { Text(Res.s(R.string.debt_observacao_opcional)) },
-                modifier = Modifier.fillMaxWidth(), minLines = 2,
-            )
+        NoteField(d, compact)
+    }
+}
+
+/**
+ * RF-LAN-11 (issue #12): a nota do lançamento. No lançamento completo ela fica sempre à vista; no rápido (a folha), atrás
+ * de "Adicionar nota", para a folha continuar curta para quem não usa, e já aberta quando o rascunho tem nota. O campo
+ * cresce com o texto: a nota inteira aparece (RF-LAN-11 d).
+ */
+@Composable
+private fun NoteField(d: TxDraft, compact: Boolean) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    // Abrir pelo botão já põe o cursor no campo (quem tocou em "Adicionar nota" quer escrever).
+    var focusNow by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    if (!compact || open || d.note.isNotBlank()) {
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = d.note, onValueChange = { d.note = it }, label = { Text(Res.s(R.string.tx_nota_opcional)) },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus), minLines = 2,
+        )
+        if (focusNow) LaunchedEffect(Unit) {
+            runCatching { focus.requestFocus() }
+            focusNow = false
+        }
+    } else {
+        Spacer(Modifier.height(4.dp))
+        TextButton(onClick = { open = true; focusNow = true }) {
+            Icon(NoteIcon, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(Res.s(R.string.tx_adicionar_nota))
         }
     }
 }

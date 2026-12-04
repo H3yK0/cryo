@@ -11,7 +11,7 @@ Para mexer em telas, leia também **[docs/VISUAL.md](docs/VISUAL.md)**. Para a i
 
 Este arquivo é **público** (vai para o GitHub junto com o código): nunca escrever aqui senhas, chaves ou dados pessoais.
 
-Situação descrita aqui: **03/12/2026**.
+Situação descrita aqui: **04/12/2026**.
 
 ---
 
@@ -53,6 +53,7 @@ importação de extratos do banco (OFX, CSV, XLSX, PDF) com conferência antes d
 | 1.6 | 11 | **Publicada no GitHub em 22/11/2026** (o Hanry testou o APK e deu o "pode publicar" em 21/11; push de `main` e `versao-1.6` no commit `ddeb228`). As **Releases** foram criadas pelo Hanry na página do GitHub em 22/11/2026 (conferidas com `get_release_by_tag`): `v1.6` (etiqueta em `ddeb228`, `Cryo-1.6.apk` com SHA-256 `daebb287…3e86ee`, o mesmo testado) e `voice-model-1` (etiqueta no commit da 1.4, `f8a402b`; `ggml-base-q5_1.bin` com SHA-256 `422f1ae4…8898` e a licença MIT). Daqui não dá para criar etiqueta nem Release (o push de etiqueta é recusado pela rede, HTTP 403): elas nascem com a Release. Falta o **merge request do F-Droid**, que é do Hanry (`docs/fdroid/1.6-receita.md`). Modelo de voz fora do APK, o fim do mês real, orçamento pela renda e o Geral, 4 línguas novas, os lotes LA1–LA8 e o visual em blocos com a central de avisos (descrição abaixo). **Reconstruída em 20/11/2026**: o contêiner foi apagado com a 1.6 sem commit (veja "Salvar o trabalho" na seção 4). |
 | 1.7 | 12 | **Publicada no GitHub em 23/11/2026** (o Hanry deu o "pode salvar e publicar": commit `e654824`, push de `versao-1.7` e `main`; a Release `v1.7` com `Cryo-1.7.apk`, SHA-256 `7b8fe0de…157af0`, foi criada por ele). Depois, o GitHub Sponsors (`.github/FUNDING.yml` e o botão nos 14 READMEs, commit `6705f7b`, em `main` e `versao-1.7`). F-Droid: o merge request **!58818** ("Update Cryo to 1.7") reprovou primeiro no build da **1.6, que não saiu reproduzível** (o `classes.dex` diferente); o mantenedor tirou o bloco da 1.6 e o **build da 1.7 passou** (a 1.7 é reproduzível). Falta o aceite. |
 | 1.8 | 13 | **Publicada no GitHub em 03/12/2026** ("publique esta versão": push de `versao-1.8` e `main`; a Release `v1.8`, com `Cryo-1.8.apk`, é do Hanry). Salva em 02/12/2026: o Hanry deu o "pode salvar e commitar" ("a 1.8 é muito grande, vamos lançar ela logo"; as próximas alterações vão para a 1.9). Commit no branch `versao-1.8`, saído do `6705f7b`; push no "publique esta versão" de 03/12/2026. A DLA foi aprovada por ele em 24/11/2026 (PRD 11.1d: as LAs 1, 2 e 4 a 12; a LA3, importar do XPENC, foi para a 1.9). APK de teste `Cryo-1.8.apk` (SHA-256 `5bedaf906c4f3ff7cb2224a931a51b24331ec6ba5984e61bdb373abd107302ac`, 9,7 MB), compilado num clone limpo do commit `90152e3` e entregue em 02/12/2026; compilado de novo em outra pasta, sem a chave e com a assinatura copiada (`apksigcopier`), sai idêntico byte a byte; permissões iguais às da 1.7 (nenhuma de internet). Não precisa de merge request no F-Droid (os mesmos passos de compilação). |
+| 1.9 | 14 | **Testada pelo Hanry em 04/12/2026 e salva no mesmo dia** (ele testou o APK de depuração: "o app tá simplesmente perfeito"; depois, "pode comitar"): commit no branch `versao-1.9`, saído do `4726f85`; **push e Release só com o "pode publicar"**. A **LA11** não está no commit (as prévias dos ícones e do filtro do emoji esperam o ok dele). Os defeitos que ele achou no teste da 1.8 primeiro (ERR-073 a ERR-086), depois as novidades (PRD 11.1e; na revisão da LA10, o ERR-087). O APK do teste foi o de depuração (`Cryo-1.9-debug.apk`, ID `.debug`, SHA-256 `6a8eff9ea67d2c58d663e6bd31b9d7f7274f03ed29a2623f04f7369a89b33e18`, 31,8 MB por não ser encolhido, assinado com a chave de depuração do contêiner), compilado num clone limpo do `4726f85` com o backup 16 por cima; as permissões e as bibliotecas são as da 1.8 (o manifesto e as dependências não mudaram). A chave voltou ao contêiner no mesmo dia (`keystore/`, fora do git; o certificado conferido): o APK assinado `Cryo-1.9.apk` sai de um clone limpo do commit (seção 11). |
 
 > **Numeração (decisão do Hanry, 12/11/2026).** A próxima versão pública é a **1.5** e ela junta tudo o que veio depois da 1.4.
 > O trabalho foi feito em cinco etapas, que na época tinham nome de versão mas nunca saíram: **etapa 1** (ícone, profundidade,
@@ -443,13 +444,134 @@ Direta** (PRC-12): uma ordem do Hanry em forma de lista ("AD1: ..."), que vai di
   (`settings_support_sub`, `prf_tour_hint`, `settings_cores_papel_parede_material` e `settings_cores_papel_parede_precisam`).
   Nenhuma permissão nova, nenhuma biblioteca nova; banco de dados continua na versão 6.
 
+### O que a 1.9 traz (versionCode 14; testada pelo Hanry e salva em `versao-1.9` em 04/12/2026, sem push; menos a LA11)
+
+Pedidos do Hanry de 03/12/2026 (PRD 11.1e, LA1 a LA16; lista fechada e DLA aprovada no mesmo dia). Versão normal: primeiro os
+defeitos que ele achou no teste da 1.8 (ERR-073 a ERR-086, cada um com o teste-guarda que falha no código anterior), depois
+as novidades.
+
+- **As mudanças na hora** (LA13 e LA1; RNF-EST-02, RF-LNG-12; ERR-073 a ERR-079): `data/PrefsWatch.kt` é a fonte única de
+  cada arquivo de ajustes fora do banco (a tela lê `version` e o valor em `remember(v)`, seção 7); o motor só reaproveita o
+  resultado com a mesma `AppLocale.signature` (`EngineRunner.cached`) e cada frase com valor traz a versão escondida
+  (`RankedInsight.hidden`); a língua segue a folha, o celular e a página de idioma do Android 13+, com os canais de aviso, o
+  widget e a notificação do modo compras refeitos; o primeiro som toca; o aviso de permissão some ao voltar dos Ajustes do
+  Android. Guardas `ChangeNowTest` e `LocaleFollowTest`.
+- **O teclado** (LA2, RNF-ACS-02, ERR-080, issue #10): `Modifier.keyboardSpace()` (`ui/components/Keyboard.kt`) em toda lista
+  com campo de texto (o app é de borda a borda e o Android não encolhe a tela). `KeyboardTest`.
+- **A carteira de dinheiro nunca fica negativa** (LA14, RF-CON-10, ERR-081): `domain/CashWallet.kt`, na ordem do tempo, com o
+  corte no zero, usada pelo `Ledger.balances` e pelo extrato da conta, com a marca "Faltaram R$ X anotados"; Editar conta
+  corrige pelo saldo inicial ou pela saída "Ajuste do saldo" de hoje. `CashWalletTest`, `CashWalletFlowTest`.
+- **Importação** (LA6, LA3, LA5 e LA4; RF-IMP-25, RF-IMP-26, RF-DEV-06; ERR-082 a ERR-084): o arquivo sem movimentações
+  (`StatementReader.Result.Empty`, `StatementReader.emptyTable`, `Columns.noMovementRows`/`onlyHeader`) explica o que fazer
+  e nunca abre "Escolher colunas"; "Identificador (opcional)" em "Escolher colunas" (`ColumnChips(none = ...)`); o relatório
+  da leitura que falhou leva o começo do arquivo (`FilePreview`, `StatementReader.preview`), anonimizado na versão anônima.
+  A LA4 (PDF e OFX não lidos) fica coberta por essas, já que o Hanry não vai mandar os arquivos.
+- **O horário do lembrete** (LA7 e LA12, RF-AVI-12, ERR-085 e ERR-086): a folha com o relógio já aberto, as sugestões que só
+  mexem nele, o "Salvar", qualquer hora e minuto e o relógio de 12 ou 24 horas pela língua (`uses24Hour`).
+  `ReminderSheetTest`.
+- **Transferência entre as contas da pessoa** (LA15, RF-IMP-27): `importer/OwnTransfer.kt`; a pergunta "Isso foi para a sua
+  conta X?" na linha da conferência, pelo documento e pela descrição já confirmados (só HMAC no `EngineStore`), pelo nome do
+  Perfil e pelo nome da outra conta; com "Sim", a linha entra como transferência e o outro lado que já estava no Cryo vira
+  ela. `OwnTransferTest`, `OwnTransferFlowTest` (imagens 149–150).
+- **Notas no lançamento** (LA9, RF-LAN-11 e RF-EXT-13, issue #12): `NoteField` em `ui/tx/TxForm.kt` ("Adicionar nota" na
+  folha do lançamento rápido) e a nota na linha do Extrato (`NoteIcon` e `noteStart` no `TxRow`). `NotesTest` (151–152).
+- **Botão do meio da barra** (LA8, RF-ALC-05, issue #11): Ajustes › Aparência, Voz ou Escrever (+) (`AppSettings.barButton`,
+  chave `bar_button`; `VoiceTabBar(writes)` em `ui/Nav.kt`; a lição da voz acompanha). `BarButtonTest` (153–154).
+- **Planejar em cinco partes** (LA16, RF-PLA-01 e 02): `PlanParts` em `PlanScreens.kt` (caixinhas squircle), `InvestmentsPart`
+  em `WalletScreens.kt` e `DebtsPart` em `DebtScreens.kt`; a rota `debts` saiu (tudo abre `plan?tab=3` ou `plan?tab=4`); a
+  Carteira fica com Patrimônio, Contas e Cartões, e as linhas do Patrimônio levam às partes. `PlanPartsTest` (155–158).
+- **Simular compras** (LA10, RF-SIM-01 a 04, TELA-SIMULAR, rota `simulate`): `domain/PurchaseSim.kt` (as compras viram
+  movimentações de mentira numa cópia dos dados; nada é guardado), `MonthEnds.at` em `domain/predict/MonthEnd.kt` (o fim de um
+  mês que ainda não começou, só com o que é certo; o `MonthEnds.of` do Início continua igual) e `ui/screens/SimulateScreen.kt`;
+  "Lançar" e "Virar conta fixa" abrem o formulário já preenchido pelo `preset` das rotas `tx/new` e `bill/edit`; o atalho
+  "Simular" logo depois de "Lançar" no Início e o bloco-botão em Planejar › Orçamentos; `MonthSelector(prevEnabled)`.
+  `PurchaseSimTest`, `SimulateFlowTest` (159–161). Na revisão antes da entrega, **ERR-087**: a forma de pagar da folha da
+  compra sobrevive a girar o celular, como os outros campos (`SimulateFlowTest.girarOCelularGuardaComoPagar`).
+- **LA11** (mais categorias e ícones, com o emoji do teclado padronizado): a prévia (os 37 ícones de hoje e 46 novos em 10
+  grupos; o filtro do emoji A ou B; 15 categorias sugeridas) foi mandada ao Hanry em 03/12/2026; o código só depois do ok dele.
+- 99 textos novos nas 14 línguas e 4 que saíram (dois só mudaram de nome). Nenhuma permissão nova, nenhuma biblioteca nova;
+  banco de dados continua na versão 6 e o backup na versão 2.
+
 ### Para a próxima sessão
 
-1. **1.9 = só correções de defeitos** (decisão do Hanry, 03/12/2026): no teste da 1.8 ele achou vários defeitos, muitos vindos
-   das versões anteriores. Cada defeito vira uma linha no `docs/ERROS.md` com o teste-guarda que falha no código anterior
-   (PRC-08); nada de função nova na 1.9. Ele vai mandar a lista (LA ou AD).
+1. **1.9**: o Hanry testou o APK de depuração em 04/12/2026 ("o app tá simplesmente perfeito") e deu o "pode comitar":
+   commit no branch `versao-1.9`, saído do `4726f85`. Falta o **"pode publicar"** para o push de `versao-1.9` e `main` (a
+   Release `v1.9`, com `Cryo-1.9.apk`, é dele). A **LA11** espera o ok dele nas prévias (e a decisão de entrar na 1.9 ou ficar
+   para depois); com ela, as imagens da loja e do guia visual (`StoreScreenshotsTest`, `StoreAssetsTest`) e uma linha a mais
+   nas notas. A chave está de novo em `keystore/` (fora do git): o APK assinado sai de um clone limpo do commit.
+2. **2.0**: o XPENC, o roteiro do Tally, o Cryo para iPhone na AltStore PAL e a UPIE (item 2 da lista anterior, logo abaixo).
+3. **F-Droid**: acompanhar o !58818 (a 1.7); a 1.8 entra pelo robô (item 3 da lista anterior).
+
+### Para a próxima sessão (anterior, 03/12/2026)
+
+1. **1.9 = versão normal** (decisão do Hanry, 03/12/2026: ia ser só de correções, mas nenhum defeito tinha ficado para trás).
+   Primeiro os defeitos, cada um com uma linha no `docs/ERROS.md` e o teste-guarda que falha no código anterior (PRC-08);
+   depois as novidades. A lista (PRD 11.1e) está anotada no branch local `versao-1.9` (saído do `4726f85`, sem commit).
+   Defeitos: LA1 o idioma da 1.7, LA2 o teclado por cima do "Anotar por frase" (issue #10), LA3 o Identificador que não
+   aparece em "Escolher colunas", LA4 PDF e OFX não lidos, LA5 o relatório anônimo vazio quando a leitura falha, LA6 o CSV
+   sem movimentações que prende a pessoa em "Escolher colunas" (o do Nubank que o Hanry mandou só tinha o nome das colunas;
+   o arquivo fica fora do projeto), LA7 o horário do lembrete que "vai direto", **LA13 as mudanças que não aparecem na
+   hora** (só ao sair e voltar da aba, ou depois de limpar o cache ou forçar a parada; para o Hanry, o mais grave:
+   "HORRÍVEL"; ele não quer botão de "limpar cache" nem de "atualizar": quer a causa resolvida, com uma fonte única dos dados
+   e a mudança chegando sozinha a todas as telas; precedente: ERR-048) e LA14 a carteira de dinheiro em espécie que fica
+   negativa. Novidades: LA8 o "+" no lugar do microfone (issue #11), LA9 as notas no lançamento (issue #12), LA10 o
+   planejamento de compras esporádicas, LA11 mais categorias e ícones, com o emoji do teclado padronizado, e LA15 a
+   importação que reconhece a transferência para outra conta da mesma pessoa. Ajustes: LA12 o horário livre do lembrete e
+   LA16 os Investimentos e as Dívidas levados da Carteira para Planejar. **Lista fechada pelo Hanry em 03/12/2026**
+   ("finaliza as da 1.9"); a **DLA** (fim do PRD 11.1e) foi **aprovada por ele no mesmo dia** ("certo, aprovado"), com as
+   respostas logo depois dela; **em desenvolvimento**, na ordem LA13 → LA2 → LA14 → LA1 → LA6 → LA3 → LA5 → LA7 e LA12 →
+   LA4 → LA15 → LA9 → LA8 → LA16 → LA11 → LA10. LA8, LA11 e LA12 ficam na 1.9. **Feitas: LA13 e LA1** (03/12/2026, ERR-073 a
+   ERR-079: `data/PrefsWatch.kt`, o motor com a língua e a moeda, a língua pelo celular e pela página do Android 13+, os
+   valores escondidos nas frases do motor, os sons, o aviso de permissão; guardas `ChangeNowTest` e `LocaleFollowTest`;
+   backup 7), **LA2** (ERR-080: `Modifier.keyboardSpace()` em toda lista com campo de texto; guarda `KeyboardTest`) e
+   **LA14** (ERR-081: `domain/CashWallet.kt`, a carteira de dinheiro na ordem do tempo com o corte no zero, usada pelo
+   `Ledger.balances` e pelo extrato da conta, com a marca "Faltaram R$ X anotados"; Editar conta corrige pelo saldo
+   inicial ou pela saída "Ajuste do saldo" de hoje; guardas `CashWalletTest` e `CashWalletFlowTest`; backup 8) e **LA6**
+   (ERR-082: `StatementReader.Result.Empty`, `StatementReader.emptyTable` e `Columns.noMovementRows`/`onlyHeader`, a mesma
+   regra na leitura e em "Escolher colunas"; `SkippedLine.notMovement` marca saldos, totais e valores zero; guardas em
+   `StatementImportTest` e `ImportFlowTest.arquivoSemMovimentacoesExplicaOQueFazer`) e **LA3** (ERR-083: a linha
+   "Identificador (opcional)" em "Escolher colunas", com "Nenhuma" no `ColumnChips(none = ...)` e o rótulo na prévia;
+   guardas `ImportFlowTest.identificador*`) e **LA5** (ERR-084: `FilePreview` e `StatementReader.preview`, o começo do
+   arquivo no relatório da leitura que não deu certo, anonimizado na versão anônima; guardas
+   `StatementImportTest.relatorioLevaOComecoDoArquivo` e `ImportFlowTest.relatorioDaLeituraQueNaoDeuCertoLevaOComecoDoArquivo`;
+   com a LA6, cobre a **LA4**, já que o Hanry não vai mandar os arquivos) e **LA7 e LA12** (ERR-085 e ERR-086: a folha
+   do horário do lembrete com o relógio já aberto, as sugestões que só mexem nele, o "Salvar" e o relógio de 12 ou 24
+   horas pela língua, `uses24Hour`; guarda `ReminderSheetTest`) e **LA15** (RF-IMP-27, novidade: `importer/OwnTransfer.kt`,
+   a pergunta "Isso foi para a sua conta X?" na linha da conferência, pelo documento e pela descrição já confirmados (só
+   HMAC no `EngineStore`), pelo nome do Perfil e pelo nome da outra conta; com "Sim", a linha entra como transferência e o
+   outro lado que já estava no Cryo vira ela; guardas `OwnTransferTest` e `OwnTransferFlowTest`) e **LA9** (RF-LAN-11 e
+   RF-EXT-13, novidade: `NoteField` em `ui/tx/TxForm.kt`, o "Adicionar nota" na folha do lançamento rápido, e a nota na
+   linha do Extrato com o ícone e o começo, `NoteIcon` e `noteStart` no `TxRow`; guarda `NotesTest`) e **LA8** (RF-ALC-05,
+   novidade: Ajustes › Aparência › "Botão do meio da barra", Voz ou Escrever (+); `AppSettings.barButton`, chave
+   `bar_button`, e `VoiceTabBar(writes)` em `ui/Nav.kt`, que troca o ícone e os dois gestos; a lição da voz acompanha,
+   `Lesson.textRes(writes)`; guarda `BarButtonTest`) e **LA16** (RF-PLA-01 e RF-PLA-02, novidade: Planejar em cinco
+   partes numa fileira de caixinhas squircle, `PlanParts` em `PlanScreens.kt`, com `InvestmentsPart` em `WalletScreens.kt`
+   e `DebtsPart` em `DebtScreens.kt`; a rota `debts` saiu e tudo abre `plan?tab=3` ou `plan?tab=4`; a Carteira fica com
+   Patrimônio, Contas e Cartões, e as linhas do Patrimônio levam às partes; guarda `PlanPartsTest`) e **LA10** (RF-SIM-01
+   a 04, novidade: "Simular compras", rota `simulate`, `ui/screens/SimulateScreen.kt`; as compras viram movimentações de
+   mentira numa cópia dos dados, `domain/PurchaseSim.kt`, e nada é guardado; a frase "Cabe"/"Não cabe" é o mesmo fim do
+   mês do Início, e num mês que ainda não começou só o que é certo, `MonthEnds.at`; "Lançar" e "Virar conta fixa" abrem o
+   formulário já preenchido pelo `preset` das rotas `tx/new` e `bill/edit`; o atalho "Simular" logo depois de "Lançar"
+   no Início e o bloco-botão em Planejar › Orçamentos; guardas `PurchaseSimTest` e `SimulateFlowTest`). Causas já achadas no código: o motor guarda o último resultado com os
+   textos na língua e na moeda daquela hora e não confere se elas mudaram (`EngineRunner.cached` em
+   `domain/engine/Engine.kt`: LA13 e parte da LA1); o Início não reserva o espaço do teclado (`HomeScreen.kt`, LA2); a
+   carteira de dinheiro é tratada como conta de banco e começa com zero na apresentação (LA14); o relatório é montado sem
+   o arquivo quando a leitura falha ou pede as colunas (`ImportModel.report`, LA5); tocar num horário sugerido salva e
+   fecha a folha (`ReminderTimeSheet`, LA7). Respostas dele: a LA13 aparece principalmente nos Ajustes (RNF-EST-02); a
+   carteira de dinheiro segue "entrou, soma; saiu, tira" e nunca fica negativa (RF-CON-10); a LA4 segue sem os arquivos
+   (RF-IMP-25, RF-DEV-06); a LA15 pode usar o número de documento da pessoa, guardado só como HMAC (RF-IMP-27); a nota na
+   linha do Extrato com o ícone e o começo (RF-EXT-13); Planejar em cinco partes, em caixinhas squircle (RF-PLA); a
+   simulação de compras na hora, sem guardar (o banco continua na versão 6), com o atalho "Simular" no Início e o envio
+   para o lançamento ou para as contas fixas (RF-SIM).
 2. **2.0**: tudo o que estava previsto para a 1.9 (o XPENC, LA3 da 1.8, issue #5, e o roteiro do Tally: contas a receber,
-   corrigir o saldo de uma conta, escolher vários lançamentos, calculadora no campo de valor).
+   corrigir o saldo de uma conta, escolher vários lançamentos, calculadora no campo de valor), o **Cryo para iPhone,
+   publicado na AltStore PAL** (pedido do Hanry, 03/12/2026; precisa de um estudo próprio antes) e a **UPIE** (Unified
+   Personal Intelligence Engine: o documento "LA — UPIE" do Hanry, 31 páginas, de 03/12/2026; resumo no fim do PRD 11.1e).
+   A UPIE faz o Cryo entender o que aconteceu com o dinheiro (operação, natureza, origem e destino, se a outra conta é da
+   pessoa, a entidade e a categoria, cada uma com a sua certeza), aprendendo só com o que a pessoa confirmou; pede a
+   revisão da RF-SEG-02 e começa por uma auditoria. A LA15 da 1.9 é o primeiro tijolo dela. O documento fica em
+   `docs/UPIE.md`, transcrito do PDF, que não entra no git (ERR-010; pedido do Hanry: "pode guardar ele, será
+   necessário").
 3. **Release `v1.8`** (do Hanry): "Target" = `versao-1.8` (ou `main`, que tem o mesmo commit), o arquivo exatamente
    `Cryo-1.8.apk` e as notas em inglês e em português. No F-Droid: se o !58818 (a 1.7) ainda estiver aberto quando a etiqueta
    `v1.8` aparecer, o robô ou o `checkupdates` do merge request pedem a 1.8 junto (o bloco da 1.7 copiado, com `1.8`, `13` e o
@@ -493,8 +615,9 @@ Direta** (PRC-12): uma ordem do Hanry em forma de lista ("AD1: ..."), que vai di
 
 ### Próximos passos imediatos
 
-000. **1.9** (`versionCode` 14): **só correções** dos defeitos que o Hanry achou no teste da 1.8 (decisão de 03/12/2026); o que era
-    da 1.9 foi para a 2.0.
+000. **1.9** (`versionCode` 14): **versão normal** (decisão de 03/12/2026): primeiro os defeitos que o Hanry achou no teste da 1.8,
+    depois as novidades (PRD 11.1e, LA1 a LA16; a LA13, as mudanças que não aparecem na hora, é a mais grave). O que era da
+    1.9 foi para a 2.0, com a UPIE. Lista fechada e DLA aprovada em 03/12/2026. **Pronta para o teste do Hanry em 04/12/2026, menos a LA11; testada por ele no mesmo dia ("o app tá simplesmente perfeito") e salva em `versao-1.9` ("pode comitar"), sem push** (LA13, LA1, LA2, LA14, LA6, LA3, LA5, LA4, LA7, LA12, LA15, LA9, LA8, LA16 e LA10 feitas; versão 14, as notas da versão e os READMEs nas 14 línguas; suíte inteira com 1.332 testes, nenhuma falha, e depois o guarda do ERR-087; o APK de teste é o de depuração, `Cryo-1.9-debug.apk`, porque a chave não está neste contêiner). **LA11**: a prévia prometida na DLA (os 37 ícones de hoje e 46 novos em 10 grupos; o filtro do emoji em duas versões, A = silhueta pura e B = com detalhes, a recomendada; 15 categorias sugeridas) foi mandada ao Hanry em 03/12/2026: o código da LA11 só depois do ok dele.
 00. **1.8** (`versionCode` 13): as LAs 1, 2 e 4 a 12 (DLA de 24/11/2026). Commit em `versao-1.8` em 02/12/2026 ("pode salvar
     e commitar"); push de `versao-1.8` e `main` em 03/12/2026 ("publique esta versão"); a Release `v1.8` é dele.
     Suíte inteira: 1.227 testes; as 12 falhas da primeira rodada eram dos testes que dependiam do dia (corrigidos, seção 10)
@@ -575,6 +698,8 @@ Direta** (PRC-12): uma ordem do Hanry em forma de lista ("AD1: ..."), que vai di
   a escolha dela é guardada e os cálculos a seguem.
 
 **Código**
+- Lista com campo de texto: `Modifier.keyboardSpace()` (RNF-ACS-02, ERR-080; o app é de borda a borda e o Android não
+  encolhe a tela com o teclado). Folhas (`CryoSheet`) e cadastros (`EditorScaffold`) já sobem com o teclado.
 - Botão principal é sempre `CryoButton` (nunca `Button(` direto nas telas: `PrdConformanceTest` confere). Cartões e listas usam
   as peças de `ui/components/Depth.kt` (`depthCard`, `groupedRow`) e as cores de `CryoTheme.depth`, nunca cores soltas.
 - Kotlin + Jetpack Compose + Material 3. Texto da interface simples, no "você" (guia em `docs/VISUAL.md`), **sempre** em
@@ -626,13 +751,15 @@ app/src/main/java/io/github/h3yk0/cryo/
 │                       SampleData.kt (dados de exemplo), Dev.kt (modo desenvolvedor), LocaleSettings.kt (língua e moeda),
 │                       Vault.kt (cofre: Keystore, HMAC, AES), BackupCrypto.kt (backup com senha), EngineStore.kt,
 │                       WidgetPrefs.kt (1.7, a escolha de cada widget), AppIcons.kt (1.8, o ícone por cor e de época),
-│                       FestiveStore.kt (1.8, o sorteio e o dia das animações das festas)
+│                       FestiveStore.kt (1.8, o sorteio e o dia das animações das festas),
+│                       PrefsWatch.kt (1.9, a fonte única de cada arquivo de ajustes fora do banco)
 ├── domain/             Regras sem Android: Ledger.kt (saldos, faturas, contas fixas, orçamentos), Analytics.kt (previsão,
 │                       calendário, fluxo), Debts.kt (dívidas), PhraseParser.kt + PhraseLang.kt (registro por frase e as
 │                       palavras de cada língua), Format.kt (valores e datas), I18n.kt (língua, moeda, Res),
 │                       (1.7) LockRules.kt (quando o bloqueio volta), Layouts.kt (a arrumação das telas),
 │                       WidgetContent.kt (o que o widget mostra), (1.8) Festivities.kt (as datas festivas e quando
-│                       o Papai Noel e os fogos aparecem),
+│                       o Papai Noel e os fogos aparecem), (1.9) CashWallet.kt (a carteira de dinheiro, nunca negativa),
+│                       PurchaseSim.kt (a simulação de compras, só na memória),
 │                       engine/ (o motor financeiro: Engine.kt junta tudo; Stats, Recurrences, Outlook, Projection,
 │                       Signals, Health, Wealth, CategoryModel, TxKey),
 │                       predict/ (1.5, o previsor: Series, Models, Season, Ensemble, Forecaster, CategoryForecast,
@@ -665,6 +792,13 @@ do Cryo, não do git). O modelo fica em `app/src/main/assets/whisper/ggml-base-q
 6. **Motor**: `rememberEngine()` devolve o `EngineReport` (calculado fora da linha principal por `c.engine`, um `EngineRunner`
    com cache do último resultado; enquanto calcula, a tela mostra o anterior). O motor usa um `Ledger` próprio (os mapas de
    cache do `Ledger` não são feitos para duas threads). Nas imagens de teste, `EngineRunner.inline = true` faz rodar na hora.
+   As frases do motor vêm prontas, na língua e na moeda da hora: o cache só vale com a mesma `AppLocale.signature` (ERR-074),
+   e cada frase com valor traz a versão escondida (`RankedInsight.hidden`, para "Esconder valores", ERR-077).
+7. **Ajustes fora do banco** (SharedPreferences: avisos, voz, orçamento pela renda, central, guia...): cada arquivo expõe
+   `version = PrefsWatch.changes(prefs)`; a tela faz `val v by x.version.collectAsState()` e lê o valor em
+   `remember(v) { ... }`. Nunca guardar uma cópia do valor na abertura da tela, nem um contador por cópia do arquivo
+   (RNF-EST-02, ERR-073); apagar tudo é `PrefsWatch.clearAll` (o `clear()` só avisa do Android 11 em diante). Um arquivo
+   novo sem `PrefsWatch` faz o `PrdConformanceTest` falhar, a menos que entre na lista de exceções explicadas.
 
 **Pontos importantes**
 - `CryoApp.real` = dados de verdade (lembretes e backup **sempre** usam este). `CryoApp.container` = o que as telas mostram
@@ -674,7 +808,7 @@ do Cryo, não do git). O modelo fica em `app/src/main/assets/whisper/ggml-base-q
   `SaveableStateHolder` em `MainActivity`): diálogos, menus e folhas são janelas próprias e ficariam por cima de qualquer camada.
 - Um aviso de conta ou dívida (dados de verdade) tocado com o modo de teste ligado sai do modo de teste antes de abrir a tela.
 - Navegação: rotas em `ui/Nav.kt` (`Routes`), `LocalNav` com `go()`, `back()`, `tab()`, `open()`.
-- Abas (1.4): Início, Extrato, Planejar (Orçamentos / Contas fixas / Metas), Análises. A Carteira abre pelo Início; Ajustes pela
+- Abas (1.4): Início, Extrato, Planejar (Orçamentos / Contas fixas / Metas e, desde a 1.9, Investimentos / Dívidas: `plan?tab=0` a `4`), Análises. A Carteira abre pelo Início; Ajustes pela
   engrenagem do Início.
 - Língua e moeda: `LocaleSettings` (SharedPreferences `cryo_locale`) guarda a escolha; `CryoApp`/`MainActivity` embrulham o
   contexto (`wrap`) e `install` define `AppLocale` (locale, moeda) e o `Res` das regras. Valores sempre em centavos, inclusive
@@ -710,7 +844,7 @@ Proteções: só substitui ou apaga arquivos que este celular gravou; se outro a
 sumirem de repente, pausa e avisa; se nada mudou, não grava cópia igual.
 
 **Ajustes** (1.8: a cor do tema `theme_color`/`theme_custom`, `app_animations`, `icon_follows_theme` e as quatro chaves
-`festive_*`; SharedPreferences `cryo_icons` e `cryo_festive`): DataStore `settings` (tema, cores do papel de parede, bloqueio, esconder valores, nome, lembretes, conta principal,
+`festive_*`; 1.9: `bar_button`, o botão do meio da barra; SharedPreferences `cryo_icons` e `cryo_festive`): DataStore `settings` (tema, cores do papel de parede, bloqueio, esconder valores, nome, lembretes, conta principal,
 apresentação vista; desde a 1.7, a vista do fluxo do dinheiro `flowView`, o tempo do bloqueio `lock_after`, o modo privacidade
 `privacy` e a arrumação de cada tela `layout_<tela>`); `settings_test` no modo de teste; `auto_backup`; SharedPreferences
 `cryo_dev` (modo desenvolvedor) e (1.7) `cryo_widgets` (a escolha de cada widget, `w<id>`; sai quando o widget é tirado).
@@ -726,13 +860,16 @@ apresentação vista; desde a 1.7, a vista do fluxo do dinheiro `flowView`, o te
 | Registro rápido por frase/voz | `ui/tx/QuickEntry.kt`, `domain/PhraseParser.kt`; voz (1.5): `ui/tx/VoiceSheet.kt`, `voice/`, `domain/Spoken.kt`, `src/main/cpp/` |
 | Lançamento completo | `ui/tx/TxEditorScreen.kt`, `ui/tx/TxForm.kt` |
 | Extrato (movimentações) | `ui/screens/TransactionsScreen.kt` |
-| Planejar: orçamentos, contas fixas, metas | `ui/screens/PlanScreens.kt` |
-| Carteira: contas, cartões, investimentos, arquivados | `ui/screens/WalletScreens.kt` |
+| Planejar: orçamentos, contas fixas, metas e, desde a 1.9, investimentos e dívidas (a fileira das cinco partes, `PlanParts`) | `ui/screens/PlanScreens.kt` (`InvestmentsPart` em `WalletScreens.kt`, `DebtsPart` em `DebtScreens.kt`) |
+| Carteira: patrimônio, contas, cartões e arquivados (os investimentos e as dívidas foram para Planejar na 1.9) | `ui/screens/WalletScreens.kt` |
+| Simular compras (1.9): se cabe no fim do mês, sem guardar nada; o atalho "Simular" do Início e o bloco de Planejar › Orçamentos | `domain/PurchaseSim.kt`, `MonthEnds.at` em `domain/predict/MonthEnd.kt`, `ui/screens/SimulateScreen.kt` |
 | Análises: previsão, calendário de calor, fluxo | `ui/screens/InsightsScreen.kt`, `ui/components/Charts.kt`, `domain/Analytics.kt` |
-| Dívidas | `ui/screens/DebtScreens.kt`, `domain/Debts.kt` |
+| Dívidas (desde a 1.9, a parte Dívidas de Planejar: `DebtsPart`) | `ui/screens/DebtScreens.kt`, `domain/Debts.kt` |
 | Ajustes, categorias | `ui/screens/SettingsScreens.kt` |
 | Backup automático | `ui/screens/BackupScreens.kt`, `data/AutoBackup.kt`, `notify/AutoBackupWork.kt` |
-| Importar extrato | `ui/screens/ImportScreen.kt`, `ui/screens/ImportModel.kt`, `importer/` |
+| Importar extrato | `ui/screens/ImportScreen.kt`, `ui/screens/ImportModel.kt`, `importer/`; a transferência para outra conta da pessoa (1.9): `importer/OwnTransfer.kt` |
+| A nota no lançamento (1.9) | `NoteField` em `ui/tx/TxForm.kt` (o "Adicionar nota" da folha), `NoteIcon` e `noteStart` no `TxRow` (`ui/components/Common.kt`) |
+| Botão do meio da barra: Voz ou Escrever (1.9) | `VoiceTabBar(writes)` em `ui/Nav.kt`, `AppSettings.barButton` (`data/Repository.kt`), Aparência em `SettingsScreens.kt` |
 | Modo desenvolvedor / modo de teste | `ui/screens/DevScreens.kt`, `data/Dev.kt`, `data/SampleData.kt`, `CryoApp.kt` |
 | Apresentação inicial, tela de bloqueio | `ui/screens/Onboarding.kt` |
 | Passeio "Como usar o Cryo" | `ui/screens/Tour.kt` (primeiro uso e rota `tour` pelos Ajustes) |
@@ -772,7 +909,7 @@ apresentação vista; desde a 1.7, a vista do fluxo do dinheiro `flowView`, o te
 
 ## 10. Testes
 
-Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 1.180 testes:
+Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 1.330 testes:
 
 | Arquivo | O que cobre |
 |---|---|
@@ -806,6 +943,14 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
 | `AppIconsTest`, `FestivitiesTest`, `FestiveFlowTest` | 1.8: os 12 atalhos e só um ligado, o ícone que acompanha a cor e o de época, os 12 selos (143); as datas e o sorteio (JVM puro); o Natal e o Réveillon no Início, as chaves, nada pega o toque, a tela das festas (144–148) |
 | `YearChartLockTest`, `AccountCardTest`, `Settings18Test` | 1.8: o gráfico do ano travado (ERR-072); o cartão novo já com a conta; o Apoiar o Cryo e o modo privacidade sem bloqueio |
 | `WidgetTest`, `WidgetFlowTest` | 1.7: a escolha guardada, os mesmos números do app, só o que foi escolhido, os tamanhos e o Android 11 desenhados de verdade (imagens 135–137c, pelo `GlanceRemoteViews`), a tela de editar (138); "Lançar" abre o campo de escrever, passa pelo bloqueio e sai do modo de teste |
+| `CashWalletTest`, `CashWalletFlowTest` | 1.9 (LA14, ERR-081): a carteira de dinheiro nunca negativa (o exemplo do PRD, entrou e saiu o mesmo valor, as entradas do dia antes, a ordem da lista, o acerto antigo no saldo inicial, o agendado), mil carteiras sorteadas e o corrigir que chega ao valor pedido (JVM puro); o extrato com a marca do que faltou e Editar conta (pelo saldo inicial ou com o "Ajuste do saldo" avisado) |
+| `ChangeNowTest`, `LocaleFollowTest` | 1.9 (LA13 e LA1, ERR-073 a ERR-079): a mudança na hora sem navegar (o horário do lembrete, a central com os valores escondidos, o motor na língua nova, os sons ao ligar a chave, o aviso de permissão ao voltar); as 14 línguas pela folha no app de verdade (com o widget refeito na língua nova, com o bloqueio "Na hora" e no modo de teste), a língua do celular com o app aberto e a página de idioma do Android 13+ |
+| `OwnTransferTest`, `OwnTransferFlowTest` | 1.9 (LA15, RF-IMP-27): os documentos do extrato, cada sinal (o documento e a descrição confirmados, o nome do Perfil pelo primeiro e pelo último nome, o nome da outra conta), o titular em todas as linhas, o "Não" guardado, só nas linhas comuns do extrato de uma conta, a transferência nos dois sentidos, o outro lado que já estava no Cryo pela data mais perto e as outras línguas e escritas (JVM puro); na tela: a pergunta e o "Sim" com a folha (imagens 149 e 150), só HMAC guardado, a resposta que vale no próximo extrato, o "Não", o extrato da outra conta que mostra "Já está no Cryo" e o lançamento que vira a transferência, com o desfazer |
+| `NotesTest` | 1.9 (LA9, RF-LAN-11 e RF-EXT-13): na folha do lançamento rápido, só o "Adicionar nota" até a pessoa tocar, o campo com o cursor, a nota salva sem os espaços das pontas e o rascunho com nota já aberto; no Extrato, o ícone só no lançamento com nota e o começo dela numa linha, a busca pela nota; a nota inteira na tela do lançamento; as imagens 151 e 152 |
+| `BarButtonTest` | 1.9 (LA8, RF-ALC-05): o padrão continua a voz (tocar ouve); com o "+", tocar abre o campo de escrever sem ouvir e segurar ouve sem abrir o campo; a escolha em Ajustes › Aparência guardada na hora, com a frase dos dois gestos; a lição da voz com o texto do segurar; as imagens 153 e 154 |
+| `PlanPartsTest` | 1.9 (LA16, RF-PLA-01 e 02): as cinco partes na ordem, cada uma uma aba para o leitor de tela, cabendo lado a lado em 393 dp, quase quadradas e da mesma altura; tocar troca de parte (Investimentos e Dívidas com o que estava na Carteira; a visita às dívidas conta para o guia); em 360 dp e em 320 dp com a fonte em 130% a fileira rola e a escolhida aparece inteira; a Carteira sem investimentos e dívidas, e as linhas do Patrimônio que levam a Planejar com o Voltar de volta; o Início que abre as partes; a arrumação antiga da Carteira preservada; a conta do tamanho das caixinhas; as imagens 155 a 158 |
+| `PurchaseSimTest`, `SimulateFlowTest` | 1.9 (LA10, RF-SIM-01 a 04): a compra em movimentações de mentira como o Cryo gravaria (a fatura pela data, as parcelas, o carnê na conta, a marca de "não é conta fixa"), cabe e não cabe pelo mês mais apertado, o mês que ainda não começou só com o que é certo, a saída em parcelas no cartão, orçamentos, faturas e o custo do parcelado, a compra em texto (JVM puro); no app: o atalho do Início e o bloco de Planejar, a resposta na hora sem gravar nada, desligar uma compra, "Lançar" e "Virar conta fixa" com o formulário preenchido (só o "Salvar" grava), a forma de pagar que sobrevive a girar o celular (ERR-087) e as imagens 159 a 161 |
+| `ReminderSheetTest` | 1.9 (LA7 e LA12, ERR-085 e ERR-086): a folha do horário do lembrete com o relógio já aberto; a sugestão só mexe no relógio e nada é salvo antes do "Salvar" (na folha, em Ajustes › Avisos e sons e na primeira abertura); a hora e o minuto livres no mostrador; o relógio de 12 ou 24 horas pela língua, nas 14 |
 | `RecurrenceScheduledTest`, `DebtProjectionTest`, `BackupEnvelopeTest`, `WhisperEngineGuardTest` | Auditoria da 1.6 (ERR-060 a ERR-066): agendado × recorrência, parcelas de dívida na projeção, backup aberto com "cipher", fechar o Whisper com contas em andamento (mais os testes novos em `StatementImportTest`, `MonthEndTest`, `WhisperModelStoreTest` e `WhisperHostTest`) |
 | `EngineStabilityTest`, `EngineScalabilityTest`, `EnginePerformanceTest`, `EngineResourcesTest`, `EngineSecurityTest` | Os **500 testes de garantia** (RF-MOT-15), 100 casos cada; o de segurança roda no Robolectric (`ParameterizedRobolectricTestRunner`) |
 
@@ -820,7 +965,11 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
 - Numeração das imagens: 01–36 telas e fluxos (inclui backup), 37–43 importação, 44–46 modo desenvolvedor, 47–52 passeio, 53–57 motor, 58–62 voz, 63–68 protótipos dos avisos, 69–70 ilustrações, 71–81 avisos, momentos e painel do mês, 82–85 previsor, 86–88 perfil, 89–91 guia, 92–94 cartão, 100 importações feitas, 101–103 saldo depois de importar, 104 conta fixa paga por fora, 105 busca com período, 95–99 (pedidos do issue #3: lista de faturas, desfazer sem cobrir o botão, saldo mínimo, conta fixa anual), 106–114 lotes LA1–LA8, 115–125 reforma visual (`ScreensVisualTest`), 126–132 fluxo e calendário da 1.7 (`InsightsFlowTest`), 133 Ajustes do bloqueio (`LockFlowTest`), 134 organizar Análises
   (`ArrangeTest`), 135–137d o widget no estilo Samsung (2×1, 2×2, 4×1, 4×2, 4×4, patrimônio e metas, Android 11, no Rosa) e 138 editar o
   widget (`WidgetTest`), 139 a Pizza (`InsightsFlowTest`), 140–142 a cor do tema e o bloqueio na cor (`ThemeScreensTest`), 143 os 12 ícones
-  (`AppIconsTest`), 144–148 as datas festivas (`FestiveFlowTest`).
+  (`AppIconsTest`), 144–148 as datas festivas (`FestiveFlowTest`), 149–150 a transferência para outra conta da pessoa
+  (`OwnTransferFlowTest`), 151–152 a nota no lançamento rápido e no Extrato (`NotesTest`), 153–154 o botão do meio com o "+" e a
+  escolha em Ajustes (`BarButtonTest`), 155–158 Planejar em cinco partes (as caixinhas, a parte Investimentos, a tela
+  estreita que rola) e a Carteira enxuta (`PlanPartsTest`), 159–161 simular compras (cabe, não cabe e a folha da compra:
+  `SimulateFlowTest`).
 - **`CryoRoot("insights")` num teste com `createAndroidComposeRule`** dá "You must call setGraph() before calling getGraph()":
   ali o `LaunchedEffect` da abertura roda antes do `NavHost` (que fica dentro do `Scaffold`, num subcompose) pôr o grafo. No
   celular a ordem é outra (o NavHost compõe no mesmo quadro). Nos testes, abra `CryoRoot(null)` e toque na aba (veja
@@ -934,6 +1083,20 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
 - **Nada de `Button` do Glance**: o `PrdConformanceTest` procura `Button(` nas telas; o "Lançar" do widget é uma `Box` clicável.
 - **Abrir a `MainActivity` com um `Intent` próprio** (o "Lançar" do widget, os avisos): `createEmptyComposeRule()` e
   `ActivityScenario.launch<MainActivity>(intent)` (veja `WidgetFlowTest`); o `createAndroidComposeRule` já abre a dele.
+- **A língua mudando por fora** (1.9, `LocaleFollowTest`): a língua do celular com o app aberto se simula com
+  `app.onConfigurationChanged(config)` (é o que o Android chama); a página de idioma do Android 13+ com
+  `getSystemService(LocaleManager::class.java).applicationLocales = LocaleList...` (a forma com o nome do app é escondida do
+  SDK; o `ShadowLocaleManager` cobre a pública). Trocar pela folha recria a Activity no Robolectric também, e a tela
+  continua nos Ajustes.
+- **Teclado nos testes** (1.9, `KeyboardTest`): o Robolectric não abre teclado. Simule mandando as "insets" do teclado
+  para a tela: `ViewCompat.dispatchApplyWindowInsets(view, WindowInsetsCompat.Builder().setInsets(Type.ime(), ...)
+  .setVisible(Type.ime(), true).build())`, com `view` = o primeiro filho de `android.R.id.content`; toque no campo antes,
+  como no celular (o Compose rola até o campo com foco quando a lista encolhe).
+- **Permissão que muda fora do app**: `Shadows.shadowOf(app).denyPermissions(...)`/`grantPermissions(...)` entre
+  `scenario.moveToState(STARTED)` e `moveToState(RESUMED)` simula ir aos Ajustes do Android e voltar (`ChangeNowTest`).
+- **Contar os pedidos de refazer o widget** (`WidgetUpdates.requests`): os dados gravados no começo do teste pedem uma
+  atualização 2 s depois da última mudança (no `Dispatchers.Default`, em tempo real) e ela pode cair no meio do teste,
+  fazendo a conferência passar sem a correção. Espere 3 s sem pedidos antes de contar (`LocaleFollowTest.widgetQuiet`).
 
 ## 11. Publicar uma versão
 
@@ -1170,10 +1333,12 @@ confirmação; caixa de marcar da conferência sem descrição para leitores de 
 ## 14. Roadmap (prioridades do Hanry)
 
 1. **1.3** e **1.4**: publicadas no GitHub (06/11/2026); receita do F-Droid atualizada (!56186, 07/11/2026): acompanhar a 1.4 na loja.
-2. **1.5**: publicada no GitHub (16/11/2026); não vai para o F-Droid. **1.6**: publicada no GitHub (Releases de 22/11/2026); entra no F-Droid quando o merge request da receita for aceito. **1.7**: publicada no GitHub (23/11/2026); no F-Droid pelo !58818 (a 1.6 ficou de fora: não reproduziu). **1.8**: publicada no GitHub (03/12/2026); no F-Droid pelo robô (não precisa de merge request). **1.9**: só correções de defeitos.
+2. **1.5**: publicada no GitHub (16/11/2026); não vai para o F-Droid. **1.6**: publicada no GitHub (Releases de 22/11/2026); entra no F-Droid quando o merge request da receita for aceito. **1.7**: publicada no GitHub (23/11/2026); no F-Droid pelo !58818 (a 1.6 ficou de fora: não reproduziu). **1.8**: publicada no GitHub (03/12/2026); no F-Droid pelo robô (não precisa de merge request). **1.9**: versão normal, com os defeitos primeiro (PRD 11.1e); pronta para o teste do Hanry em 04/12/2026, menos a LA11.
 3. Revisão das traduções por quem fala cada língua (RF-LNG-08).
 4. Depois da 1.9 (a 2.0, proposta no PRD; era a 1.9 até 03/12/2026): importar o banco do xpenc (LA3 da 1.8, issue #5); contas a receber e as outras ideias da olhada no Tally; dívida quitada e última parcela como momentos (RF-MOM-04);
-   as lições que ficaram fora do guia (esconder valores, transferir, calendário, backup com senha).
+   as lições que ficaram fora do guia (esconder valores, transferir, calendário, backup com senha); o Cryo para iPhone,
+   publicado na AltStore PAL (pedido do Hanry, 03/12/2026); a UPIE, o motor que entende o que aconteceu com o dinheiro
+   (documento do Hanry, 03/12/2026; PRD 11.1e).
 5. Importação: aprender os formatos dos bancos que o Hanry usa (com relatório anônimo, nunca o arquivo real).
 
 ## 15. Arquivos de referência
@@ -1182,6 +1347,7 @@ confirmação; caixa de marcar da conferência sem descrição para leitores de 
 |---|---|
 | `docs/PRD.md` | **Documento de requisitos: manda em tudo** (catálogo de telas e requisitos, design system, processo) |
 | `docs/ERROS.md` | **Biblioteca de erros já corrigidos (lei)**: ler antes de mexer; cada linha tem o teste que guarda |
+| `docs/UPIE.md` | O documento da UPIE (o motor que entende o que aconteceu com o dinheiro, para a 2.0), do Hanry |
 | `README.md` | Apresentação pública (GitHub), em inglês; as outras 9 línguas em `docs/readme/` |
 | `CHANGELOG.md` | Novidades de cada versão, em inglês (em português: `docs/CHANGELOG.pt-BR.md`) |
 | `docs/VISUAL.md` | Guia visual: cores, tipografia, componentes, telas, textos |

@@ -16,11 +16,15 @@ sealed interface TxSource {
 /**
  * RF-CON-08 e RF-EXT-09 (1.6, pedidos de quem usa, LA2 e LA3): o extrato de uma conta, como o do banco, e o filtro por
  * conta ou cartão do Extrato. Regras puras. O saldo segue exatamente a mesma conta de [Ledger.balances] (saldo inicial da
- * conta + o efeito de cada lançamento), para o saldo depois do último lançamento de hoje ser o saldo atual da conta.
+ * conta + o efeito de cada lançamento; na carteira de dinheiro, a conta de [CashWallet]), para o saldo depois do último
+ * lançamento de hoje ser o saldo atual da conta.
  */
 object AccountStatement {
-    /** Um lançamento do extrato da conta e o saldo da conta logo depois dele (previsto, quando o lançamento é agendado). */
-    data class Line(val tx: Tx, val effect: Long, val balanceAfter: Long)
+    /**
+     * Um lançamento do extrato da conta e o saldo da conta logo depois dele (previsto, quando o lançamento é agendado).
+     * [missing]: na carteira de dinheiro, quanto do gasto passou do dinheiro anotado (RF-CON-10; 0 = coube).
+     */
+    data class Line(val tx: Tx, val effect: Long, val balanceAfter: Long, val missing: Long = 0)
 
     /** Um dia do extrato: os lançamentos (do mais novo para o mais antigo, como na tela) e o saldo no fim do dia. */
     data class Day(val date: LocalDate, val lines: List<Line>, val endBalance: Long)
@@ -79,9 +83,11 @@ object AccountStatement {
     /** Ordem do banco: do mais antigo ao mais novo; no mesmo dia, na ordem em que foram lançados. */
     private val bankOrder = compareBy<Tx>({ it.date }, { it.id })
 
-    /** Saldo da conta antes do dia [day] (saldo inicial + tudo o que veio antes). */
+    /** Saldo da conta antes do dia [day] (saldo inicial + tudo o que veio antes; na carteira de dinheiro, nunca negativo). */
     fun balanceBefore(l: Ledger, accountId: Long, day: LocalDate): Long {
-        var b = l.account[accountId]?.initialBalance ?: 0L
+        val a = l.account[accountId]
+        if (CashWallet.isCash(a)) return CashWallet.balance(a!!.initialBalance, l.s.txs, accountId, day.minusDays(1))
+        var b = a?.initialBalance ?: 0L
         for (t in l.s.txs) if (t.date.isBefore(day)) b += effect(t, accountId)
         return b
     }
@@ -91,13 +97,22 @@ object AccountStatement {
      * o saldo no fim de cada dia. Agendados entram com o saldo previsto.
      */
     fun month(l: Ledger, accountId: Long, ym: YearMonth): List<Day> {
-        val start = ym.atDay(1)
-        var running = balanceBefore(l, accountId, start)
+        val a = l.account[accountId]
         val lines = ArrayList<Line>()
-        for (t in l.s.txs.filter { it.date.year == ym.year && it.date.monthValue == ym.monthValue && touches(it, TxSource.Account(accountId)) }.sortedWith(bankOrder)) {
-            val e = effect(t, accountId)
-            running += e
-            lines += Line(t, e, running)
+        if (CashWallet.isCash(a)) {
+            // RF-CON-10: a carteira de dinheiro segue a própria conta (na ordem do tempo, nunca abaixo de zero), a mesma do
+            // saldo da carteira; o lançamento que passou do dinheiro anotado leva quanto faltou.
+            for (st in CashWallet.steps(a!!.initialBalance, l.s.txs, accountId)) {
+                val d = st.tx.date
+                if (d.year == ym.year && d.monthValue == ym.monthValue) lines += Line(st.tx, st.effect, st.balanceAfter, st.missing)
+            }
+        } else {
+            var running = balanceBefore(l, accountId, ym.atDay(1))
+            for (t in l.s.txs.filter { it.date.year == ym.year && it.date.monthValue == ym.monthValue && touches(it, TxSource.Account(accountId)) }.sortedWith(bankOrder)) {
+                val e = effect(t, accountId)
+                running += e
+                lines += Line(t, e, running)
+            }
         }
         return lines.groupBy { it.tx.date }.map { (date, ls) -> Day(date, ls.asReversed(), ls.last().balanceAfter) }
             .sortedByDescending { it.date }

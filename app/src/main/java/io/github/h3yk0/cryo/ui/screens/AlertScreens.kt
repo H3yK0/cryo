@@ -19,10 +19,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -79,6 +80,26 @@ fun reminderTime(minutes: Int): String =
 /** Os horários sugeridos para o lembrete do dia (RF-AVI-11). */
 private val REMINDER_TIMES = listOf(12 * 60, 18 * 60, 20 * 60 + 30, 22 * 60)
 
+/**
+ * RNF-EST-02: "o Android deixa o Cryo avisar?", conferido de novo cada vez que a tela volta (da pergunta da permissão ou
+ * dos Ajustes do Android). Antes a tela lia uma vez só: o aviso "Permitir" continuava lá depois de a pessoa permitir, até
+ * ela sair e voltar.
+ */
+@Composable
+fun rememberCanNotify(): Boolean {
+    val ctx = LocalContext.current
+    var allowed by remember { mutableStateOf(Reminders.canNotify(ctx)) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) allowed = Reminders.canNotify(ctx)
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    return allowed
+}
+
 /** Pede a permissão de notificações (Android 13+) quando a pessoa liga algo que avisa. */
 @Composable
 private fun rememberNotificationAsk(): () -> Unit {
@@ -93,55 +114,55 @@ private fun rememberNotificationAsk(): () -> Unit {
 /**
  * RF-AVI-11: "Quando eu te lembro de anotar?". Aparece uma vez (depois da apresentação ou na primeira abertura da 1.7) e
  * também em Ajustes › Avisos para trocar o horário. O lembrete só sai se nada foi anotado no dia.
+ *
+ * RF-AVI-12 (LA7 e LA12 da 1.9, ERR-085): uma folha só, com o relógio já aberto (a hora e o minuto que a pessoa quiser).
+ * As sugestões só mexem no relógio e nada é salvo antes do "Salvar". Antes, tocar numa sugestão já salvava e fechava a
+ * folha ("vai direto"), o botão grande só confirmava o horário que já estava e o horário livre ficava escondido atrás de
+ * "Outro horário", num relógio por cima da folha.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ReminderTimeSheet(current: Int?, onDismiss: () -> Unit, onChoose: (Int?) -> Unit) {
-    var custom by remember { mutableStateOf(false) }
+    val start = current ?: AlertState.DEFAULT_REMINDER
+    val clock = rememberTimePickerState(start / 60, start % 60, is24Hour = uses24Hour(AppLocale.locale))
+    val chosen = clock.hour * 60 + clock.minute
     CryoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-            ArtImage(Art.WEEK, 64.dp)
-            Spacer(Modifier.height(14.dp))
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+            ArtImage(Art.WEEK, 56.dp)
+            Spacer(Modifier.height(12.dp))
             Text(Res.s(R.string.reminder_ask_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(Res.s(R.string.reminder_ask_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(16.dp))
+            // As sugestões só levam o relógio até elas; quem salva é o botão.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 REMINDER_TIMES.forEach { m ->
                     FilterChip(
-                        selected = current == m, onClick = { onChoose(m) },
-                        label = { Text(reminderTime(m), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)) },
+                        selected = chosen == m, onClick = { clock.hour = m / 60; clock.minute = m % 60 },
+                        label = { Text(reminderTime(m), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 10.dp)) },
                     )
                 }
-                FilterChip(
-                    selected = current != null && current !in REMINDER_TIMES, onClick = { custom = true },
-                    label = {
-                        Text(
-                            if (current != null && current !in REMINDER_TIMES) reminderTime(current) else Res.s(R.string.reminder_ask_other),
-                            style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-                        )
-                    },
-                )
             }
             Spacer(Modifier.height(20.dp))
-            CryoButton(onClick = { onChoose(current ?: AlertState.DEFAULT_REMINDER) }, modifier = Modifier.fillMaxWidth().height(54.dp)) {
-                Text(Res.s(R.string.reminder_ask_ok, reminderTime(current ?: AlertState.DEFAULT_REMINDER)))
+            TimePicker(clock, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Spacer(Modifier.height(8.dp))
+            CryoButton(onClick = { onChoose(chosen) }, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                Text(Res.s(R.string.wallet_salvar))
             }
             Spacer(Modifier.height(4.dp))
             TextButton(onClick = { onChoose(null) }, modifier = Modifier.fillMaxWidth()) { Text(Res.s(R.string.reminder_ask_none)) }
         }
     }
-    if (custom) {
-        val start = current ?: AlertState.DEFAULT_REMINDER
-        val picker = rememberTimePickerState(start / 60, start % 60, is24Hour = !DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(AppLocale.locale).format(LocalTime.NOON).contains(Regex("[AaPp]")))
-        AlertDialog(
-            onDismissRequest = { custom = false },
-            text = { TimePicker(picker) },
-            confirmButton = { TextButton(onClick = { custom = false; onChoose(picker.hour * 60 + picker.minute) }) { Text(Res.s(R.string.wallet_salvar)) } },
-            dismissButton = { TextButton(onClick = { custom = false }) { Text(Res.s(R.string.wallet_cancelar)) } },
-        )
-    }
 }
+
+/**
+ * O relógio segue o jeito de ler as horas da língua: de 0 a 23 ou com o "da manhã"/"da tarde" (AM e PM, 오후, 下午, م).
+ * Antes a conta procurava as letras A e P no horário escrito, e o coreano, o chinês e o árabe abriam o relógio de 24 horas
+ * enquanto o resto do app mostrava as horas com o "da tarde".
+ */
+fun uses24Hour(locale: java.util.Locale): Boolean =
+    !java.time.format.DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, java.time.chrono.IsoChronology.INSTANCE, locale)
+        .replace(Regex("'[^']*'"), "").contains('a')
 
 /** Guarda o horário escolhido e reagenda a noite. */
 fun saveReminder(ctx: android.content.Context, minutes: Int?) {
@@ -245,6 +266,7 @@ fun AlertSettingsScreen() {
     // Os avisos são sempre dos dados de verdade (no modo de teste, o interruptor das contas também é o de verdade).
     val real = remember { (ctx.applicationContext as? CryoApp)?.real ?: c }
     val askNotifications = rememberNotificationAsk()
+    val canNotify = rememberCanNotify()
     var choosingTime by remember { mutableStateOf(false) }
 
     Scaffold(topBar = { CryoTopBar(Res.s(R.string.alerts_settings_title), onBack = nav::back) }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { pad ->
@@ -256,7 +278,7 @@ fun AlertSettingsScreen() {
                     Text(Res.s(R.string.alerts_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (!Reminders.canNotify(ctx)) item {
+            if (!canNotify) item {
                 Spacer(Modifier.height(12.dp))
                 SettingsGroup {
                     Text(Res.s(R.string.alerts_no_permission), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp))
@@ -312,7 +334,12 @@ fun AlertSettingsScreen() {
             item { Header(Res.s(R.string.alerts_sounds)) }
             item {
                 SettingsGroup {
-                    SwitchRow(Res.s(R.string.alerts_sounds_on), ui.sounds, { state.sounds = it }, Res.s(R.string.alerts_sounds_desc), Modifier.padding(horizontal = 6.dp))
+                    SwitchRow(
+                        Res.s(R.string.alerts_sounds_on), ui.sounds,
+                        // ERR-078: ao ligar, os sons já começam a carregar (senão o primeiro não tocaria).
+                        { on -> state.sounds = on; if (on) io.github.h3yk0.cryo.notify.Sounds.warmUp(ctx) },
+                        Res.s(R.string.alerts_sounds_desc), Modifier.padding(horizontal = 6.dp),
+                    )
                 }
             }
             item {

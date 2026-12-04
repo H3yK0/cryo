@@ -123,7 +123,11 @@ object WidgetData {
 
 /** RF-WID-03: atualiza os widgets que estão na tela (quando algo muda no app). Sem widget nenhum, não faz nada. */
 object WidgetUpdates {
+    /** Quantas vezes os widgets foram mandados refazer: os testes conferem que a troca de língua refaz o widget (ERR-076). */
+    internal val requests = java.util.concurrent.atomic.AtomicInteger()
+
     suspend fun refresh(context: Context) {
+        requests.incrementAndGet()
         runCatching {
             if (GlanceAppWidgetManager(context).getGlanceIds(CryoWidget::class.java).isNotEmpty()) CryoWidget().updateAll(context)
         }

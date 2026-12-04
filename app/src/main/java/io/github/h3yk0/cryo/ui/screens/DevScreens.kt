@@ -258,9 +258,11 @@ fun DevScreen() {
                 item { DevHeader(Res.s(R.string.dev_voice)) }
                 item {
                     val voice = remember { io.github.h3yk0.cryo.voice.VoiceSettings(ctx) }
-                    var flash by remember { mutableStateOf(voice.fastAttention) }
+                    // RNF-EST-02: lido do arquivo a cada mudança (nunca uma cópia da tela).
+                    val voiceVersion by voice.version.collectAsState()
+                    val flash = remember(voiceVersion) { voice.fastAttention }
                     CryoCard {
-                        SwitchRow(Res.s(R.string.dev_voice_flash), flash, { voice.fastAttention = it; flash = it }, Res.s(R.string.dev_voice_flash_desc))
+                        SwitchRow(Res.s(R.string.dev_voice_flash), flash, { voice.fastAttention = it }, Res.s(R.string.dev_voice_flash_desc))
                     }
                 }
             }

@@ -143,10 +143,11 @@ fun Lesson.titleRes(): Int = when (this) {
     Lesson.INVEST -> R.string.lesson_invest_t
 }
 
+/** O texto da lição. [writes]: o botão do meio da barra é o "+" de escrever (RF-ALC-05): a lição da voz fala do segurar. */
 @StringRes
-fun Lesson.textRes(): Int = when (this) {
+fun Lesson.textRes(writes: Boolean = false): Int = when (this) {
     Lesson.PHRASE -> R.string.lesson_phrase_x
-    Lesson.VOICE -> R.string.lesson_voice_x
+    Lesson.VOICE -> if (writes) R.string.lesson_voice_x_write else R.string.lesson_voice_x
     Lesson.EDIT -> R.string.lesson_edit_x
     Lesson.CATEGORIES -> R.string.lesson_categories_x
     Lesson.CARD -> R.string.lesson_card_x
@@ -227,12 +228,14 @@ fun showLesson(l: Lesson, nav: Navigator, spots: GuideSpots?) {
         Lesson.PHRASE, Lesson.VOICE, Lesson.SHOPPING -> nav.home()
         Lesson.EDIT -> { nav.home(); nav.tab(Routes.txs()) }
         Lesson.CATEGORIES -> nav.go(Routes.CATEGORIES)
-        Lesson.CARD, Lesson.INVEST -> nav.go(Routes.WALLET)
+        Lesson.CARD -> nav.go(Routes.WALLET)
+        // RF-PLA-01 (1.9): os investimentos e as dívidas moram em Planejar.
+        Lesson.INVEST -> { nav.home(); nav.open(Routes.plan(3)) }
         Lesson.BILLS -> { nav.home(); nav.open(Routes.plan(1)) }
         Lesson.BUDGETS -> { nav.home(); nav.open(Routes.plan(0)) }
         Lesson.MONTH -> nav.go(Routes.BUDGET_MONTH)
         Lesson.GOALS -> { nav.home(); nav.open(Routes.plan(2)) }
-        Lesson.DEBTS -> nav.go(Routes.DEBTS)
+        Lesson.DEBTS -> { nav.home(); nav.open(Routes.plan(4)) }
         Lesson.FORECAST -> { nav.home(); nav.tab(Routes.INSIGHTS) }
         Lesson.HEALTH -> nav.go(Routes.HEALTH)
         Lesson.RECURRING -> nav.go(Routes.RECURRING)
@@ -255,7 +258,7 @@ fun GuideTipCard(l: Lesson, onShow: () -> Unit, onLater: () -> Unit, modifier: M
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(Res.s(R.string.guide_tip), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 Text(Res.s(l.titleRes()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(Res.s(l.textRes()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+                Text(Res.s(l.textRes(LocalSettings.current.barWrites)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {

@@ -40,9 +40,12 @@ import io.github.h3yk0.cryo.ui.components.CryoSheet
  * Trocar aplica na hora: a tela é recriada com a língua e a moeda novas, sem fechar o app.
  */
 
-/** Aplica a língua e a moeda escolhidas e recria a tela. */
+/**
+ * Aplica a língua e a moeda escolhidas e recria a tela. RF-LNG-12 (ERR-076): o que tem texto ou moeda fora das telas (os
+ * canais de aviso, o widget, a notificação do modo compras) acompanha na hora.
+ */
 fun applyLocaleChange(ctx: Context) {
-    (ctx.applicationContext as? CryoApp)?.applyLocale()
+    (ctx.applicationContext as? CryoApp)?.localeChanged()
     ctx.findActivity()?.recreate()
 }
 

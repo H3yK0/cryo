@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Visibility
@@ -109,11 +110,13 @@ import io.github.h3yk0.cryo.importer.Columns
 import io.github.h3yk0.cryo.importer.ImportPlanner
 import io.github.h3yk0.cryo.importer.ImportRow
 import io.github.h3yk0.cryo.importer.ImportTarget
+import io.github.h3yk0.cryo.importer.OwnSignal
 import io.github.h3yk0.cryo.importer.PdfText
 import io.github.h3yk0.cryo.importer.RowFlag
 import io.github.h3yk0.cryo.importer.BalanceCheck
 import io.github.h3yk0.cryo.importer.Statement
 import io.github.h3yk0.cryo.importer.StatementLine
+import io.github.h3yk0.cryo.importer.StatementReader
 import io.github.h3yk0.cryo.importer.Values
 import io.github.h3yk0.cryo.ui.LocalNav
 import io.github.h3yk0.cryo.ui.Routes
@@ -186,7 +189,10 @@ fun ImportScreen(presetAccountId: Long? = null, presetCardId: Long? = null, mode
             onImports = { nav.go(Routes.IMPORTS) },
         )
         is ImportModel.Step.Password -> PasswordStep(vm.fileName, retry = step.retry, onSubmit = vm::submitPassword, onBack = { vm.reset() })
-        is ImportModel.Step.Columns -> ColumnsStep(step, vm.error, onBack = { vm.reset() }, onDone = vm::useColumns)
+        is ImportModel.Step.Columns -> ColumnsStep(
+            step, vm.error, devMode = devMode, hasReport = c.lastImport.collectAsState().value != null,
+            onBack = { vm.reset() }, onDone = vm::useColumns, onReport = { nav.go(Routes.IMPORT_REPORT) },
+        )
         ImportModel.Step.Review -> ReviewStep(vm, l, devMode, onBack = { confirmLeave = true }, onReport = { nav.go(Routes.IMPORT_REPORT) })
         is ImportModel.Step.Done -> DoneStep(step, vm, l, devMode, onReport = { nav.go(Routes.IMPORT_REPORT) })
     }
@@ -410,7 +416,10 @@ private fun PasswordStep(fileName: String, retry: Boolean, onSubmit: (String) ->
 /* ==================================== colunas ===================================== */
 
 @Composable
-private fun ColumnsStep(step: ImportModel.Step.Columns, error: String?, onBack: () -> Unit, onDone: (ColumnMap) -> Unit) {
+private fun ColumnsStep(
+    step: ImportModel.Step.Columns, error: String?, devMode: Boolean, hasReport: Boolean,
+    onBack: () -> Unit, onDone: (ColumnMap) -> Unit, onReport: () -> Unit,
+) {
     val table = step.table
     val headerRow = remember(step) { step.guess?.headerRow ?: guessHeaderRow(table) }
     var map by remember(step) {
@@ -419,6 +428,10 @@ private fun ColumnsStep(step: ImportModel.Step.Columns, error: String?, onBack: 
     var twoColumns by remember(step) { mutableStateOf(step.guess?.amount == null && (step.guess?.credit != null || step.guess?.debit != null)) }
     val headers = remember(step, headerRow) { Columns.headers(table, ColumnMap(headerRow, 0, 0)) }
     val data = remember(step, headerRow) { table.drop(headerRow + 1).filter { r -> r.any { !it.isBlank } } }
+    // RF-IMP-25 (ERR-082): nenhuma linha de movimentação. Não há o que escolher: a tela diz que o arquivo não tem
+    // movimentações (a mesma regra da leitura).
+    val emptyFile = remember(step) { StatementReader.emptyTable(table, step.format, step.guess) }
+    val empty = emptyFile != null || data.isEmpty()
     val width = headers.size
     val effective = if (twoColumns) map.copy(amount = null) else map.copy(credit = null, debit = null)
     val today = remember { LocalDate.now() }
@@ -432,10 +445,26 @@ private fun ColumnsStep(step: ImportModel.Step.Columns, error: String?, onBack: 
 
     Scaffold(
         topBar = { CryoTopBar(Res.s(R.string.import_escolher_colunas), onBack = onBack) },
-        bottomBar = { BottomButton(Res.s(R.string.onboarding_continuar), enabled = effective.isValid) { onDone(effective) } },
+        bottomBar = { BottomButton(Res.s(R.string.onboarding_continuar), enabled = effective.isValid && !empty) { onDone(effective) } },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            if (empty) {
+                item {
+                    Banner(
+                        Icons.Rounded.ErrorOutline, emptyFile?.message ?: Res.s(R.string.importer_so_nome_colunas),
+                        MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                }
+                item {
+                    FieldLabel(Res.s(R.string.import_comeco_arquivo))
+                    TablePreview(headers, data, ColumnMap(headerRow, -1, -1))
+                    TextButton(onClick = onBack, modifier = Modifier.padding(top = 8.dp)) { Text(Res.s(R.string.import_escolher_outro_arquivo)) }
+                    // RF-DEV-06: o relatório da leitura também daqui (modo desenvolvedor).
+                    if (devMode && hasReport) TextButton(onClick = onReport) { Text(Res.s(R.string.import_ver_relatorio_leitura)) }
+                }
+                return@LazyColumn
+            }
             item {
                 Text(
                     Res.s(R.string.import_cryo_nao_teve_certeza),
@@ -470,6 +499,15 @@ private fun ColumnsStep(step: ImportModel.Step.Columns, error: String?, onBack: 
                     Text(Res.s(R.string.import_saidas_debitos), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 6.dp))
                     ColumnChips(headers, data, map.debit ?: -1) { map = map.copy(debit = it) }
                 }
+                // RF-IMP-26 (LA3 da 1.9): o identificador do banco, com a coluna que o Cryo achou já escolhida. Antes ele
+                // ficava escondido: a pessoa não via nem podia trocar ou tirar a coluna.
+                FieldLabel(Res.s(R.string.import_identificador_opcional))
+                ColumnChips(headers, data, map.id ?: -1, none = Res.s(R.string.tx_nenhuma)) { map = map.copy(id = it.takeIf { i -> i >= 0 }) }
+                Text(
+                    Res.s(R.string.import_identificador_explica),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
             item {
                 FieldLabel(Res.s(R.string.import_como_vai_ficar))
@@ -483,6 +521,10 @@ private fun ColumnsStep(step: ImportModel.Step.Columns, error: String?, onBack: 
                     } else {
                         preview.forEach { PreviewLine(it) }
                     }
+                }
+                // RF-DEV-06: o relatório da leitura também daqui (modo desenvolvedor), com o começo do arquivo.
+                if (devMode && hasReport) {
+                    TextButton(onClick = onReport, modifier = Modifier.padding(top = 8.dp)) { Text(Res.s(R.string.import_ver_relatorio_leitura)) }
                 }
             }
         }
@@ -509,6 +551,7 @@ private fun TablePreview(headers: List<String>, rows: List<List<Cell>>, map: Col
         map.amount -> Res.s(R.string.amount_label)
         map.credit -> Res.s(R.string.txs_entradas)
         map.debit -> Res.s(R.string.txs_saidas)
+        map.id -> Res.s(R.string.import_identificador)
         else -> null
     }
     val shape = MaterialTheme.shapes.medium
@@ -553,8 +596,16 @@ private fun cellText(c: Cell): String = when {
 }
 
 @Composable
-private fun ColumnChips(headers: List<String>, data: List<List<Cell>>, selected: Int, onSelect: (Int) -> Unit) {
+private fun ColumnChips(headers: List<String>, data: List<List<Cell>>, selected: Int, none: String? = null, onSelect: (Int) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // [none]: a escolha "Nenhuma" (para o que é opcional), selecionada quando nenhuma coluna está escolhida.
+        if (none != null) {
+            FilterChip(
+                selected = selected < 0, onClick = { onSelect(-1) },
+                label = { Text(none, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = if (selected < 0) ({ Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)) }) else null,
+            )
+        }
         headers.forEachIndexed { i, h ->
             val sample = data.firstNotNullOfOrNull { r -> r.getOrNull(i)?.takeIf { !it.isBlank }?.let(::cellText) }
             val label = if (h.startsWith("Coluna ") && sample != null) "$h · ${sample.take(14)}" else h
@@ -590,6 +641,8 @@ private fun ReviewStep(vm: ImportModel, l: Ledger, devMode: Boolean, onBack: () 
     val t = vm.target ?: return
     val rows = vm.rows
     var editing by remember { mutableStateOf<Int?>(null) }
+    // RF-IMP-27: "Sim, é minha" numa linha sem a conta sugerida abre a folha já na escolha da conta.
+    var editingOwn by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val count = vm.selectedCount
     val testMode = LocalContainer.current.sandbox
@@ -693,6 +746,15 @@ private fun ReviewStep(vm: ImportModel, l: Ledger, devMode: Boolean, onBack: () 
                     )
                 }
             }
+            if (vm.ownQuestions > 0) {
+                item {
+                    Banner(
+                        Icons.Rounded.SwapHoriz, Res.s(R.string.import_own_banner),
+                        MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer,
+                        Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    )
+                }
+            }
             val billRows = vm.billRows
             if (billRows > 0) {
                 item {
@@ -705,7 +767,12 @@ private fun ReviewStep(vm: ImportModel, l: Ledger, devMode: Boolean, onBack: () 
             }
             item { Totals(rows) }
             items(rows, key = { it.index }) { r ->
-                ReviewRow(r, l, t, onToggle = { vm.toggle(r.index) }, onClick = { editing = r.index })
+                ReviewRow(
+                    r, l, t, onToggle = { vm.toggle(r.index) }, onClick = { editingOwn = false; editing = r.index },
+                    onOwn = { yes ->
+                        if (yes && r.own?.accountId == null) { editingOwn = true; editing = r.index } else vm.answerOwn(r.index, yes)
+                    },
+                )
             }
         }
     }
@@ -713,10 +780,10 @@ private fun ReviewStep(vm: ImportModel, l: Ledger, devMode: Boolean, onBack: () 
     editing?.let { idx ->
         rows.firstOrNull { it.index == idx }?.let { r ->
             RowEditor(
-                r, t, l,
+                r, t, l, canOwn = vm.canBeOwn(r), startOwn = editingOwn,
                 onDismiss = { editing = null },
-                onSave = { desc, cat, kind, paired, selected, payBill ->
-                    vm.saveRow(idx, desc, cat, kind, paired, selected, payBill)
+                onSave = { desc, cat, kind, paired, selected, payBill, own, ownTouched ->
+                    vm.saveRow(idx, desc, cat, kind, paired, selected, payBill, own, ownTouched)
                     editing = null
                 },
             )
@@ -792,8 +859,9 @@ private fun InvoiceChooser(st: Statement, card: CreditCard, selected: Int?, toda
 @Composable
 private fun Totals(rows: List<ImportRow>) {
     val sel = rows.filter { it.selected }
-    val income = sel.filter { it.type == TxType.INCOME && it.pairedId == null }.sumOf { it.amount }
-    val expense = sel.filter { it.type == TxType.EXPENSE && it.pairedId == null }.sumOf { it.amount }
+    // Pagamentos de fatura e transferências entre as contas da pessoa (RF-IMP-27) não são renda nem gasto.
+    val income = sel.filter { it.type == TxType.INCOME && it.pairedId == null && !it.isOwnTransfer }.sumOf { it.amount }
+    val expense = sel.filter { it.type == TxType.EXPENSE && it.pairedId == null && !it.isOwnTransfer }.sumOf { it.amount }
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -810,10 +878,16 @@ private fun Totals(rows: List<ImportRow>) {
 }
 
 private fun flagLabel(r: ImportRow, t: ImportTarget, l: Ledger): String? = when {
+    // RF-IMP-27: a transferência entre as contas da pessoa (e o outro lado que já estava no Cryo, que vira ela).
+    r.isOwnTransfer -> Res.s(if (r.type == TxType.EXPENSE) R.string.import_own_to else R.string.import_own_from, l.accountName(r.ownTo)) +
+        (r.ownOther?.let { o -> " · " + Res.s(R.string.import_own_other, Dates.short(o.date)) } ?: "")
+    r.asksOwn -> null
     r.pairedId != null && r.canBeInvoicePayment ->
         if (t.isCard) Res.s(R.string.import_pagamento_fatura_saindo, l.accountName(r.pairedId)) else Res.s(R.string.import_pagamento_fatura_cartao, l.cardName(r.pairedId))
     r.bill != null && r.flag == RowFlag.NONE ->
         Res.s(if (r.payBill) R.string.cfx_row_pays else R.string.cfx_row_maybe, r.bill.bill.name, Dates.monthName(r.bill.ym))
+    r.flag == RowFlag.LOOKS_DUPLICATE && r.match?.type == TxType.TRANSFER ->
+        Res.s(R.string.import_ja_esta_transferencia, l.accountName(r.match.accountId), l.accountName(r.match.toAccountId))
     r.flag == RowFlag.LOOKS_DUPLICATE && r.match?.billId != null ->
         Res.s(R.string.cfx_row_already, l.s.bills.firstOrNull { it.id == r.match.billId }?.name ?: r.match.description)
     r.flag == RowFlag.IMPORTED_BEFORE -> Res.s(R.string.import_ja_importada_antes)
@@ -824,11 +898,12 @@ private fun flagLabel(r: ImportRow, t: ImportTarget, l: Ledger): String? = when 
 }
 
 @Composable
-private fun ReviewRow(r: ImportRow, l: Ledger, t: ImportTarget, onToggle: () -> Unit, onClick: () -> Unit) {
+private fun ReviewRow(r: ImportRow, l: Ledger, t: ImportTarget, onToggle: () -> Unit, onClick: () -> Unit, onOwn: (Boolean) -> Unit = {}) {
     val cat = r.categoryId?.let { l.category[it] }
     val paired = r.pairedId != null && r.canBeInvoicePayment
+    val own = r.isOwnTransfer
     val date = if (r.line.date.year == l.today.year) Dates.short(r.line.date) else Dates.full(r.line.date)
-    val subtitle = listOfNotNull(date, if (paired) null else cat?.name).joinToString(" · ")
+    val subtitle = listOfNotNull(date, if (paired || own) null else cat?.name).joinToString(" · ")
     val flag = flagLabel(r, t, l)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
@@ -842,6 +917,7 @@ private fun ReviewRow(r: ImportRow, l: Ledger, t: ImportTarget, onToggle: () -> 
         Row(Modifier.weight(1f).alpha(if (r.selected) 1f else 0.6f), verticalAlignment = Alignment.CenterVertically) {
             when {
                 paired -> IconBadge(Icons.Rounded.CreditCard, MaterialTheme.colorScheme.primary)
+                own -> IconBadge(Icons.Rounded.SwapHoriz, MaterialTheme.colorScheme.primary)
                 cat != null -> IconBadge(categoryIcon(cat.icon), Color(cat.color))
                 else -> IconBadge(typeIcon(r.type), MaterialTheme.colorScheme.primary)
             }
@@ -852,10 +928,12 @@ private fun ReviewRow(r: ImportRow, l: Ledger, t: ImportTarget, onToggle: () -> 
                 if (flag != null) {
                     Text(
                         flag, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        color = if (paired || r.bill != null && r.flag == RowFlag.NONE && r.payBill) MaterialTheme.colorScheme.primary else CryoTheme.colors.onWarningContainer,
+                        color = if (paired || own || r.bill != null && r.flag == RowFlag.NONE && r.payBill) MaterialTheme.colorScheme.primary else CryoTheme.colors.onWarningContainer,
                         fontWeight = FontWeight.Medium,
                     )
                 }
+                // RF-IMP-27: a pergunta, na própria linha, com as duas respostas.
+                if (r.asksOwn) OwnQuestion(r, l, onOwn)
             }
             Spacer(Modifier.width(8.dp))
             MoneyText(
@@ -873,8 +951,12 @@ private fun RowEditor(
     r: ImportRow,
     t: ImportTarget,
     l: Ledger,
+    /** RF-IMP-27: a linha pode ser marcada como transferência para (ou de) outra conta da pessoa. */
+    canOwn: Boolean = false,
+    /** Aberta pelo "Sim, é minha" de uma linha sem conta sugerida: já começa na escolha da conta. */
+    startOwn: Boolean = false,
     onDismiss: () -> Unit,
-    onSave: (description: String, categoryId: Long?, kind: CategoryKind, paired: Long?, selected: Boolean, payBill: Boolean?) -> Unit,
+    onSave: (description: String, categoryId: Long?, kind: CategoryKind, paired: Long?, selected: Boolean, payBill: Boolean?, own: Long?, ownTouched: Boolean) -> Unit,
 ) {
     // Se a linha mudar de tipo enquanto a folha está aberta (sinais invertidos), as escolhas recomeçam.
     var description by remember(r.index, r.type) { mutableStateOf(r.line.description) }
@@ -882,7 +964,11 @@ private fun RowEditor(
     var paired by remember(r.index, r.type) { mutableStateOf(r.pairedId) }
     var selected by remember(r.index, r.type) { mutableStateOf(r.selected) }
     var payBill by remember(r.index, r.type) { mutableStateOf(r.payBill) }
+    var ownOn by remember(r.index, r.type) { mutableStateOf(canOwn && (r.isOwnTransfer || startOwn)) }
+    var ownTo by remember(r.index, r.type) { mutableStateOf(r.ownTo) }
+    var ownTouched by remember(r.index, r.type) { mutableStateOf(startOwn) }
     val kind = ImportModel.kindOf(r.type)
+    val mine = canOwn && ownOn
 
     CryoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
@@ -900,6 +986,11 @@ private fun RowEditor(
             explanation(r, t, l)?.let {
                 Spacer(Modifier.height(12.dp))
                 Banner(Icons.Rounded.Info, it, CryoTheme.colors.warningContainer, CryoTheme.colors.onWarningContainer)
+            }
+            // RF-IMP-27 (PRI-05): por que o Cryo acha que é transferência entre as contas da pessoa.
+            if (canOwn) ownWhy(r, l)?.let {
+                Spacer(Modifier.height(12.dp))
+                Banner(Icons.Rounded.SwapHoriz, it, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
             }
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
@@ -924,8 +1015,33 @@ private fun RowEditor(
                     )
                 }
             }
+            // RF-IMP-27: dá para marcar à mão qualquer linha comum como transferência entre as contas da pessoa.
+            if (canOwn) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                        .toggleable(value = ownOn, role = Role.Checkbox, onValueChange = { ownOn = it; ownTouched = true; if (it) selected = true })
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = ownOn, onCheckedChange = null)
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(Res.s(if (r.type == TxType.EXPENSE) R.string.import_own_mark_to else R.string.import_own_mark_from), style = MaterialTheme.typography.bodyLarge)
+                        Text(Res.s(R.string.import_own_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (ownOn) {
+                    FieldLabel(Res.s(R.string.import_own_which))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        l.activeAccounts.filter { it.id != t.accountId }.forEach { a ->
+                            FilterChip(selected = ownTo == a.id, onClick = { ownTo = a.id; ownTouched = true; selected = true }, label = { Text(a.name) })
+                        }
+                    }
+                }
+            }
             // RF-CFX-02: a linha é o pagamento de uma conta fixa? A pessoa confirma (ou diz que não) aqui.
-            r.bill?.takeIf { r.flag == RowFlag.NONE }?.let { m ->
+            r.bill?.takeIf { r.flag == RowFlag.NONE && !mine }?.let { m ->
                 Spacer(Modifier.height(8.dp))
                 Row(
                     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
@@ -941,7 +1057,7 @@ private fun RowEditor(
                     }
                 }
             }
-            if (paired == null) {
+            if (paired == null && !mine) {
                 FieldLabel(Res.s(R.string.plan_categoria))
                 CategoryGrid(l.categories(kind), category, { category = it.id })
             }
@@ -959,8 +1075,15 @@ private fun RowEditor(
             }
             Spacer(Modifier.height(12.dp))
             CryoButton(
-                onClick = { onSave(description, if (paired == null) category else null, kind, paired, selected, if (r.bill != null) payBill else null) },
+                onClick = {
+                    onSave(
+                        description, if (paired == null) category else null, kind, paired, selected, if (r.bill != null) payBill else null,
+                        if (mine) ownTo else null, ownTouched,
+                    )
+                },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
+                // Transferência sem a outra conta não tem para onde ir: primeiro a escolha.
+                enabled = !mine || ownTo != null,
             ) { Icon(Icons.Rounded.Check, null); Spacer(Modifier.width(8.dp)); Text(Res.s(R.string.import_pronto)) }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(Res.s(R.string.wallet_cancelar)) }
@@ -978,6 +1101,34 @@ private fun explanation(r: ImportRow, t: ImportTarget, l: Ledger): String? = whe
     RowFlag.INVOICE_PAYMENT ->
         Res.s(R.string.import_parece_pagamento_fatura_cartao)
     RowFlag.NONE -> if (t.isCard && r.type == TxType.INCOME) Res.s(R.string.import_credito_fatura) else null
+}
+
+/** RF-IMP-27: a pergunta "Isso foi para a sua conta X?" e as duas respostas, dentro da linha da conferência. */
+@Composable
+private fun OwnQuestion(r: ImportRow, l: Ledger, onAnswer: (Boolean) -> Unit) {
+    val to = r.own?.accountId
+    val out = r.type == TxType.EXPENSE
+    val question = when {
+        to != null -> Res.s(if (out) R.string.import_own_ask_to else R.string.import_own_ask_from, l.accountName(to))
+        else -> Res.s(if (out) R.string.import_own_ask_to_any else R.string.import_own_ask_from_any)
+    }
+    Text(question, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
+    Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = { onAnswer(true) }, contentPadding = PaddingValues(horizontal = 14.dp)) { Text(Res.s(R.string.import_own_yes)) }
+        TextButton(onClick = { onAnswer(false) }) { Text(Res.s(R.string.import_own_no)) }
+    }
+}
+
+/** RF-IMP-27 (PRI-05): o que o Cryo achou na movimentação para pensar que ela vai para (ou vem de) outra conta da pessoa. */
+private fun ownWhy(r: ImportRow, l: Ledger): String? {
+    val own = r.own ?: return null
+    val parts = buildList {
+        if (OwnSignal.REMEMBERED in own.signals) add(Res.s(R.string.import_own_sig_remembered))
+        if (OwnSignal.DOCUMENT in own.signals) add(Res.s(R.string.import_own_sig_document))
+        if (OwnSignal.PROFILE_NAME in own.signals || OwnSignal.FIRST_NAME in own.signals) add(Res.s(R.string.import_own_sig_name))
+        if (OwnSignal.ACCOUNT_NAME in own.signals && own.accountId != null) add(Res.s(R.string.import_own_sig_account, l.accountName(own.accountId)))
+    }
+    return if (parts.isEmpty()) null else Res.s(R.string.import_own_why, parts.joinToString(Res.s(R.string.list_separator)))
 }
 
 /* ===================================== pronto ===================================== */

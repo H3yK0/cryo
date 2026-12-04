@@ -97,6 +97,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import io.github.h3yk0.cryo.BuildConfig
+import io.github.h3yk0.cryo.data.AppSettings
 import io.github.h3yk0.cryo.data.Backup
 import io.github.h3yk0.cryo.data.DefaultData
 import io.github.h3yk0.cryo.data.Palette
@@ -264,6 +265,17 @@ fun SettingsScreen() {
                     )
                     // RF-FES-01 (1.8, LA12): as datas festivas (os enfeites, as animações e os sons delas, e o ícone de época).
                     SettingLink(Icons.Rounded.Celebration, Res.s(R.string.festive_title), Res.s(R.string.festive_link_sub)) { nav.go(Routes.FESTIVE) }
+                    // RF-ALC-05 (1.9, LA8, issue #11): o botão do meio da barra: a voz (como sempre) ou o "+" de escrever.
+                    FieldLabel(Res.s(R.string.bar_button_title))
+                    Segmented(
+                        listOf(AppSettings.BAR_VOICE to Res.s(R.string.bar_button_voice), AppSettings.BAR_WRITE to Res.s(R.string.bar_button_write)),
+                        s.barButton, { v -> c.launch { c.settings.setBarButton(v) } },
+                    )
+                    Text(
+                        Res.s(if (s.barWrites) R.string.bar_button_write_sub else R.string.bar_button_voice_sub),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+                    )
                 }
             }
 
@@ -342,7 +354,7 @@ fun SettingsScreen() {
             item { Header(Res.s(R.string.settings_group_voice)) }
             item {
                 SettingsGroup {
-                    SettingLink(Icons.Rounded.Mic, Res.s(R.string.settings_voice_title), voiceSummary(ctx)) { nav.go(Routes.VOICE_SETTINGS) }
+                    SettingLink(Icons.Rounded.Mic, Res.s(R.string.settings_voice_title), rememberVoiceSummary()) { nav.go(Routes.VOICE_SETTINGS) }
                 }
             }
 
@@ -570,12 +582,23 @@ const val SOURCE_URL = "https://github.com/H3yK0/cryo"
 const val SPONSORS_URL = "https://github.com/sponsors/H3yK0"
 const val DONATE_URL = "https://www.buymeacoffee.com/H3YK0"
 
-/** RF-VOZ-16: o resumo da linha da voz em Ajustes (o ouvido em uso e, no Whisper, o modelo). */
-private fun voiceSummary(ctx: Context): String = when {
-    !WhisperEngine.supported -> Res.s(R.string.settings_voice_sub_unsupported)
-    VoiceSettings(ctx).engine == VoiceEngineKind.PHONE -> Res.s(R.string.settings_voice_phone)
-    else -> WhisperModelStore(ctx).installed()?.let { Res.s(R.string.settings_voice_sub_whisper, Res.s(it.nameRes)) }
-        ?: Res.s(R.string.settings_voice_sub_whisper_none)
+/**
+ * RF-VOZ-16: o resumo da linha da voz em Ajustes (o ouvido em uso e, no Whisper, o modelo). RNF-EST-02: lido de novo a
+ * cada mudança no arquivo da voz (o ouvido e o modelo moram nele), nunca uma leitura solta que só acompanha por acaso.
+ */
+@Composable
+private fun rememberVoiceSummary(): String {
+    val ctx = LocalContext.current
+    val voice = remember { VoiceSettings(ctx) }
+    val version by voice.version.collectAsState()
+    return remember(version) {
+        when {
+            !WhisperEngine.supported -> Res.s(R.string.settings_voice_sub_unsupported)
+            voice.engine == VoiceEngineKind.PHONE -> Res.s(R.string.settings_voice_phone)
+            else -> WhisperModelStore(ctx).installed()?.let { Res.s(R.string.settings_voice_sub_whisper, Res.s(it.nameRes)) }
+                ?: Res.s(R.string.settings_voice_sub_whisper_none)
+        }
+    }
 }
 
 /** Toques na versão do app para ligar o modo desenvolvedor. */

@@ -353,9 +353,9 @@ private fun flowTarget(node: FlowNode): Boolean = node.categoryId != null || nod
 private fun openFlowNode(nav: io.github.h3yk0.cryo.ui.Navigator, node: FlowNode, ym: java.time.YearMonth) {
     when {
         node.categoryId != null -> nav.go(Routes.txs(node.categoryId, ym.key()))
-        node.kind == FlowKind.INVEST -> nav.go(Routes.WALLET)
+        node.kind == FlowKind.INVEST -> nav.go(Routes.plan(3))
         node.kind == FlowKind.GOALS -> nav.go(Routes.plan(2))
-        node.kind == FlowKind.BORROWED -> nav.go(Routes.DEBTS)
+        node.kind == FlowKind.BORROWED -> nav.go(Routes.plan(4))
         node.kind == FlowKind.OTHERS -> nav.go(Routes.txs(0, ym.key(), out = true))
     }
 }

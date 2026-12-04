@@ -75,7 +75,6 @@ import io.github.h3yk0.cryo.data.PlaceCheck
 import io.github.h3yk0.cryo.domain.AppLocale
 import io.github.h3yk0.cryo.domain.Dates
 import io.github.h3yk0.cryo.notify.AutoBackupWork
-import io.github.h3yk0.cryo.notify.Reminders
 import io.github.h3yk0.cryo.ui.LocalNav
 import io.github.h3yk0.cryo.ui.components.Banner
 import io.github.h3yk0.cryo.ui.components.ChoiceRow
@@ -157,7 +156,8 @@ fun AutoBackupScreen() {
     val s = state ?: return LoadingBox()
     var running by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<PendingPlace?>(null) }
-    var canNotify by remember { mutableStateOf(Reminders.canNotify(ctx)) }
+    // RNF-EST-02: conferido de novo a cada volta da tela (permitir nos Ajustes do Android também tira o aviso na hora).
+    val canNotify = rememberCanNotify()
 
     /**
      * Depois de escolher a pasta ou o arquivo (ou ao passar a pasta para "substituir sempre o mesmo"): guarda a
@@ -209,7 +209,6 @@ fun AutoBackupScreen() {
         }
     }
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        canNotify = granted
         if (!granted) c.message(Res.s(R.string.backup_sem_permissao_aviso_nao))
     }
 

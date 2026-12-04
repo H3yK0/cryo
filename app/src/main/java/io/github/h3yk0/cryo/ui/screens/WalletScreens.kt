@@ -2,6 +2,15 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.runtime.LaunchedEffect
+import io.github.h3yk0.cryo.domain.CashWallet
+import io.github.h3yk0.cryo.ui.components.ToneNotice
+import io.github.h3yk0.cryo.ui.components.keyboardSpace
 import io.github.h3yk0.cryo.ui.components.TileButton
 import io.github.h3yk0.cryo.domain.AccountStatement
 import io.github.h3yk0.cryo.domain.TxSearch
@@ -149,7 +158,9 @@ import io.github.h3yk0.cryo.ui.components.arranged
 
 /**
  * TELA-CARTEIRA: a Carteira completa (RF-INI-14). Na 1.4 deixou de ser aba: abre pelo patrimônio e pelas seções do Início.
- * Direção 2.0: o patrimônio em destaque e seções planas com linhas (DS-DIR-01).
+ * Direção 2.0: o patrimônio em destaque e seções planas com linhas (DS-DIR-01). Desde a 1.9 (RF-PLA-02, LA16), só o
+ * patrimônio, as contas e os cartões: os investimentos e as dívidas foram para Planejar, e as linhas deles no patrimônio
+ * levam até lá.
  */
 @Composable
 fun WalletScreen() {
@@ -170,10 +181,12 @@ fun WalletScreen() {
                         MoneyText(l.netWorth, style = MaterialTheme.typography.displaySmall)
                         Spacer(Modifier.height(12.dp))
                         WorthLine(Res.s(R.string.home_accounts), l.totalBalance)
-                        WorthLine(Res.s(R.string.home_investments), l.totalInvestments)
-                        WorthLine(Res.s(R.string.home_goals), l.totalGoals)
+                        // RF-PLA-02 (1.9): o patrimônio continua somando tudo; o que mora em Planejar abre a parte de lá
+                        // (empilhada, para o Voltar trazer de volta à Carteira, RF-GES-04).
+                        WorthLine(Res.s(R.string.home_investments), l.totalInvestments) { nav.go(Routes.plan(3)) }
+                        WorthLine(Res.s(R.string.home_goals), l.totalGoals) { nav.go(Routes.plan(2)) }
                         WorthLine(Res.s(R.string.wallet_cartoes_pagar), -l.s.cards.sumOf { l.cardOutstanding(it.id) })
-                        if (l.totalDebts != 0L) WorthLine(Res.s(R.string.home_shortcut_debts), -l.totalDebts)
+                        if (l.totalDebts != 0L) WorthLine(Res.s(R.string.home_shortcut_debts), -l.totalDebts) { nav.go(Routes.plan(4)) }
                     }
                 }
                 },
@@ -224,82 +237,6 @@ fun WalletScreen() {
                     }
                 }
                 },
-                Block("dividas", Res.s(R.string.home_debts)) {
-                item(key = "dividas") {
-                    CryoSection(
-                        Res.s(R.string.home_shortcut_debts),
-                        onClick = if (l.s.debts.isNotEmpty()) ({ nav.go(Routes.DEBTS) }) else null,
-                        action = if (l.s.debts.isEmpty()) ({ AddButton(Res.s(R.string.wallet_nova)) { nav.go(Routes.debtEdit()) } }) else null,
-                    ) {
-                        if (l.debtOverview.open.isEmpty()) {
-                            Text(
-                                if (l.s.debts.isEmpty()) {
-                                    Res.s(R.string.wallet_emprestimos_financiamentos_acordos_ou)
-                                } else {
-                                    Res.s(R.string.wallet_nenhuma_divida_aberto_veja)
-                                },
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            DebtSummaryContent(l, hide)
-                        }
-                    }
-                }
-                },
-                Block("investimentos", Res.s(R.string.home_investments)) {
-                item(key = "investimentos") {
-                    CryoSection(Res.s(R.string.home_investments), action = { AddButton(Res.s(R.string.wallet_novo)) { nav.go(Routes.investmentEdit()) } }) {
-                        if (l.activeInvestments.isEmpty()) {
-                            Text(Res.s(R.string.wallet_cadastre_onde_seu_dinheiro), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(bottom = 8.dp)) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(Res.s(R.string.wallet_total_investido_hoje), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    MoneyText(l.totalInvestments, style = MaterialTheme.typography.headlineSmall)
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(Res.s(R.string.home_yield), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    MoneyText(
-                                        l.totalYield, signed = true, style = MaterialTheme.typography.titleMedium,
-                                        color = if (l.totalYield >= 0) CryoTheme.colors.income else CryoTheme.colors.expense,
-                                    )
-                                }
-                            }
-                            // RF-MOT-09: a carteira toda, ao ano, contando cada aporte e resgate na sua data.
-                            val portfolio = remember(l) { Returns.of(l, null) }
-                            portfolio?.annual?.let {
-                                Text(
-                                    Res.s(R.string.engine_return_portfolio, Num.percent1(it)), style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp),
-                                )
-                            }
-                            // RF-PRV-07: onde a carteira pode estar, se continuar como foi (o mais provável dos cenários).
-                            rememberEngine()?.portfolioOutlook?.horizons?.lastOrNull()?.let { h ->
-                                Text(
-                                    Res.s(R.string.prv_inv_portfolio, h.years, if (LocalSettings.current.hideValues) Money.HIDDEN else Money.format(h.mid)),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 8.dp),
-                                )
-                            }
-                        }
-                        l.activeInvestments.forEach { i ->
-                            val y = l.yieldOf(i.id)
-                            CryoListRow(
-                                i.name,
-                                subtitle = investmentKindName(i.kind),
-                                leading = { IconBadge(Icons.AutoMirrored.Rounded.TrendingUp, Color(i.color)) },
-                                trailing = {
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        MoneyText(l.investmentValue(i.id), style = MaterialTheme.typography.titleSmall)
-                                        if (y != 0L) MoneyText(y, signed = true, style = MaterialTheme.typography.bodySmall, color = if (y > 0) CryoTheme.colors.income else CryoTheme.colors.expense)
-                                    }
-                                },
-                                onClick = { nav.go(Routes.investment(i.id)) },
-                            )
-                        }
-                    }
-                }
-                },
             ))
 
             val archived = l.s.accounts.count { it.archived } + l.s.cards.count { it.archived } + l.s.investments.count { it.archived }
@@ -321,9 +258,89 @@ fun WalletScreen() {
             "patrimonio" to Res.s(R.string.home_net_worth),
             "contas" to Res.s(R.string.home_accounts),
             "cartoes" to Res.s(R.string.wallet_cartoes_credito),
-            "dividas" to Res.s(R.string.home_debts),
-            "investimentos" to Res.s(R.string.home_investments),
         ))), onDismiss = { organizing = false })
+    }
+}
+
+/* ====================== Planejar › Investimentos (1.9) ====================== */
+
+/**
+ * RF-PLA-01 (1.9, LA16): a parte Investimentos de Planejar (até a 1.8, um bloco da Carteira). O total de hoje com o que
+ * rendeu, o rendimento da carteira ao ano (RF-MOT-09) e onde ela pode chegar se continuar como foi (RF-PRV-07); depois cada
+ * investimento, o botão de um novo e os arquivados.
+ */
+@Composable
+internal fun InvestmentsPart(l: Ledger) {
+    val nav = LocalNav.current
+    val hide = LocalSettings.current.hideValues
+    val archived = l.s.investments.count { it.archived }
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (l.activeInvestments.isEmpty()) {
+            item(key = "vazio") {
+                EmptyState(Icons.AutoMirrored.Rounded.TrendingUp, Res.s(R.string.plan_inv_empty_title), Res.s(R.string.wallet_cadastre_onde_seu_dinheiro))
+            }
+        } else {
+            item(key = "total") {
+                FlatItem {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Column(Modifier.weight(1f)) {
+                            Text(Res.s(R.string.wallet_total_investido_hoje), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            MoneyText(l.totalInvestments, style = MaterialTheme.typography.headlineSmall)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(Res.s(R.string.home_yield), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            MoneyText(
+                                l.totalYield, signed = true, style = MaterialTheme.typography.titleMedium,
+                                color = if (l.totalYield >= 0) CryoTheme.colors.income else CryoTheme.colors.expense,
+                            )
+                        }
+                    }
+                    // RF-MOT-09: a carteira toda, ao ano, contando cada aporte e resgate na sua data.
+                    val portfolio = remember(l) { Returns.of(l, null) }
+                    portfolio?.annual?.let {
+                        Text(
+                            Res.s(R.string.engine_return_portfolio, Num.percent1(it)), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    // RF-PRV-07: onde a carteira pode estar, se continuar como foi (o mais provável dos cenários).
+                    rememberEngine()?.portfolioOutlook?.horizons?.lastOrNull()?.let { h ->
+                        Text(
+                            Res.s(R.string.prv_inv_portfolio, h.years, if (hide) Money.HIDDEN else Money.format(h.mid)),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+            items(l.activeInvestments, key = { "i${it.id}" }) { i ->
+                val y = l.yieldOf(i.id)
+                FlatItem(onClick = { nav.go(Routes.investment(i.id)) }) {
+                    CryoListRow(
+                        i.name,
+                        subtitle = investmentKindName(i.kind),
+                        leading = { IconBadge(Icons.AutoMirrored.Rounded.TrendingUp, Color(i.color)) },
+                        trailing = {
+                            Column(horizontalAlignment = Alignment.End) {
+                                MoneyText(l.investmentValue(i.id), style = MaterialTheme.typography.titleSmall)
+                                if (y != 0L) MoneyText(y, signed = true, style = MaterialTheme.typography.bodySmall, color = if (y > 0) CryoTheme.colors.income else CryoTheme.colors.expense)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        item(key = "novo") {
+            CryoButton(onClick = { nav.go(Routes.investmentEdit()) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(Res.s(R.string.wallet_novo_investimento))
+            }
+        }
+        // Os arquivados continuam juntos na Carteira (contas, cartões e investimentos), com o histórico.
+        if (archived > 0) {
+            item(key = "arquivados") {
+                TileButton(Res.s(R.string.wallet_arquivados_2, archived), Icons.Rounded.Inventory2) { nav.go(Routes.WALLET_ARCHIVE) }
+            }
+        }
     }
 }
 
@@ -442,10 +459,17 @@ private fun ArchivedRow(
 }
 
 @Composable
-private fun WorthLine(label: String, value: Long) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+private fun WorthLine(label: String, value: Long, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         MoneyText(value, style = MaterialTheme.typography.bodyMedium)
+        // A setinha diz que a linha leva a outra tela (DS-EXP).
+        if (onClick != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -570,7 +594,7 @@ fun AccountDetailScreen(id: Long) {
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(pad).keyboardSpace(), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
                 HeroBlock {
                     Text(Res.s(R.string.wallet_saldo_atual), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -653,7 +677,7 @@ fun AccountDetailScreen(id: Long) {
                 itemsIndexed(day.lines, key = { _, line -> line.tx.id }) { i, line ->
                     TxRow(
                         line.tx, l, onClick = { nav.go(Routes.txEdit(line.tx.id)) }, showSource = false,
-                        balanceAfter = line.balanceAfter, modifier = Modifier.groupedRow(i, day.lines.size),
+                        balanceAfter = line.balanceAfter, missing = line.missing, modifier = Modifier.groupedRow(i, day.lines.size),
                     )
                 }
             }
@@ -698,17 +722,39 @@ fun AccountEditorScreen(id: Long?) {
     var isDefault by rememberSaveable { mutableStateOf(existing != null && settings.defaultAccountId == existing.id) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
+    // RF-CON-10 (LA14 da 1.9, ERR-081): a carteira de dinheiro nunca fica negativa, então não tem a escolha de negativo. Ao
+    // virar carteira, o campo mostra o saldo dela pela regra da carteira.
+    val cash = type == AccountType.CASH
+    val cashNow = remember(l, cash) { existing?.takeIf { cash }?.let { CashWallet.balance(it.initialBalance, l.s.txs, it.id, l.today) } }
+    LaunchedEffect(cash) {
+        if (cash && negative) { negative = false; balance = cashNow ?: 0L }
+    }
+    val target = if (negative && !cash) -balance else balance
+    // Corrigir o saldo da carteira: o saldo inicial que chega ao saldo novo; quando nenhum chega (a carteira ficou vazia e
+    // depois entrou mais do que o saldo novo), uma saída "Ajuste do saldo" hoje, avisada antes de salvar.
+    val cashChange = cash && existing != null && cashNow != null && target != cashNow
+    val cashInitial = remember(l, cashChange, target) { if (cashChange) CashWallet.initialFor(target, l.s.txs, existing!!.id, l.today) else null }
+    val cashAdjust = if (cashChange && cashInitial == null) CashWallet.adjustment(cashNow!!, target) else 0L
+
     EditorScaffold(
         title = if (existing == null) Res.s(R.string.wallet_nova_conta) else Res.s(R.string.wallet_editar_conta),
         canSave = name.isNotBlank(),
         onSave = {
-            val target = if (negative) -balance else balance
-            val initial = if (existing == null) target else existing.initialBalance + (target - currentBalance)
+            val initial = when {
+                existing == null -> target
+                cash -> cashInitial ?: existing.initialBalance
+                // Conta de banco: o saldo inicial que, com os lançamentos até hoje, dá o saldo novo (a soma de sempre).
+                else -> target - l.s.txs.sumOf { t -> if (t.date.isAfter(l.today)) 0L else AccountStatement.effect(t, existing.id) }
+            }
             val acc = (existing ?: Account(name = name, color = color)).copy(
                 name = name.trim(), type = type, initialBalance = initial, color = color, includeInTotal = inTotal,
             )
+            val adjust = cashAdjust
             c.launch {
                 val newId = c.repo.saveAccount(acc)
+                if (adjust > 0) {
+                    c.repo.saveTx(Tx(type = TxType.EXPENSE, amount = adjust, date = l.today, description = Res.s(R.string.wallet_cash_adjust_name), accountId = newId))
+                }
                 if (isDefault) c.settings.setDefaultAccount(newId) else if (settings.defaultAccountId == existing?.id) c.settings.setDefaultAccount(null)
             }
             nav.back()
@@ -727,8 +773,23 @@ fun AccountEditorScreen(id: Long?) {
             }
         }
         FieldLabel(if (existing == null) Res.s(R.string.wallet_saldo_atual) else Res.s(R.string.wallet_saldo_atual_corrigir))
-        AmountField(balance, { balance = it }, label = if (negative) Res.s(R.string.wallet_saldo_negativo) else Res.s(R.string.wallet_saldo))
-        SwitchRow(Res.s(R.string.wallet_saldo_esta_negativo), negative, { negative = it }, Res.s(R.string.wallet_use_se_conta_estiver))
+        AmountField(balance, { balance = it }, label = if (negative && !cash) Res.s(R.string.wallet_saldo_negativo) else Res.s(R.string.wallet_saldo))
+        if (cash) {
+            Text(
+                Res.s(R.string.wallet_cash_rule), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            if (cashAdjust > 0) {
+                val hide = settings.hideValues
+                ToneNotice(
+                    Icons.Rounded.Info,
+                    Res.s(R.string.wallet_cash_adjust_note, if (hide) Money.HIDDEN else Money.format(target), if (hide) Money.HIDDEN else Money.format(cashAdjust)),
+                    CryoTheme.tones.info, Modifier.padding(top = 10.dp),
+                )
+            }
+        } else {
+            SwitchRow(Res.s(R.string.wallet_saldo_esta_negativo), negative, { negative = it }, Res.s(R.string.wallet_use_se_conta_estiver))
+        }
         FieldLabel(Res.s(R.string.wallet_cor))
         ColorChooser(color) { color = it }
         Spacer(Modifier.height(8.dp))

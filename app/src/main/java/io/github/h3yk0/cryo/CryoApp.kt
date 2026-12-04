@@ -4,6 +4,7 @@ package io.github.h3yk0.cryo
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import io.github.h3yk0.cryo.data.LocaleSettings
 import io.github.h3yk0.cryo.data.AutoBackupRunner
 import io.github.h3yk0.cryo.data.AutoBackupStore
@@ -33,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
+import java.util.Locale
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -71,9 +73,6 @@ class AppContainer(val app: Application, val sandbox: Boolean = false, lockFrom:
 
     /** RF-ORC-09 (1.6): o "Agora não" das sugestões do orçamento com as contas fixas. */
     val budgetBills = io.github.h3yk0.cryo.data.BudgetBillStore(app, sandbox)
-
-    /** Muda a cada "Agora não", para as telas lerem de novo o que foi dispensado. */
-    val budgetBillsVersion = MutableStateFlow(0)
 
     /** RF-INI-19 (reforma visual da 1.6): o que a central de avisos já mostrou (só o HMAC da chave de cada aviso, RF-SEG-02). */
     val inbox = io.github.h3yk0.cryo.data.InboxStore(app, sandbox) { vault.hmac(it) }
@@ -129,8 +128,13 @@ class CryoApp : Application() {
     @Volatile lateinit var localized: Context
         private set
 
+    /** O locale do Android usado na última vez que a língua foi aplicada (para notar quando ele muda com o app aberto). */
+    @Volatile private var installedSystem: Locale? = null
+
     override fun attachBaseContext(base: Context) {
         systemBase = base
+        // RF-LNG-12: a língua escolhida na página do Android (13+) enquanto o app estava fechado.
+        runCatching { LocaleSettings.adoptPerAppLanguage(base) }
         super.attachBaseContext(LocaleSettings.wrap(base))
     }
 
@@ -138,8 +142,38 @@ class CryoApp : Application() {
      * Aplica a língua e a moeda (RF-LNG-02, RF-MOE-02): ao abrir o app e quando a pessoa troca nos Ajustes (a tela é recriada
      * depois). As regras sem Android passam a achar os textos e os formatos de data por aqui.
      */
-    fun applyLocale() {
-        localized = LocaleSettings.install(systemBase)
+    fun applyLocale(system: Locale = LocaleSettings.systemLocale(systemBase)) {
+        installedSystem = system
+        localized = LocaleSettings.install(systemBase, system)
+    }
+
+    /**
+     * RF-LNG-12 (ERR-075): o Android mudou a língua com o app aberto (a do celular, ou a do app no Android 13+). Antes só a
+     * tela seguia a língua nova: os textos das regras ([io.github.h3yk0.cryo.domain.Res]), as datas e a moeda ficavam na
+     * de antes até o app ser fechado à força, e a tela saía metade numa língua, metade na outra.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        newConfig.locales[0]?.let { runCatching { followSystemLocale(it) } }
+    }
+
+    /** Confere a língua do Android ([system]) e, se ela mudou (ou a página do Android trocou a do Cryo), aplica a nova. */
+    fun followSystemLocale(system: Locale) {
+        val adopted = LocaleSettings.adoptPerAppLanguage(this)
+        if (adopted || system != installedSystem) localeChanged(system)
+    }
+
+    /**
+     * RF-LNG-12 (ERR-076): a língua ou a moeda mudou. Além das regras, acompanha o que tem texto fora das telas: os nomes
+     * dos canais de aviso nos Ajustes do Android, o widget e a notificação do modo compras.
+     */
+    fun localeChanged(system: Locale = LocaleSettings.systemLocale(systemBase)) {
+        applyLocale(system)
+        runCatching { io.github.h3yk0.cryo.notify.Alerts.createChannels(this) }
+        runCatching { real.appScope.launch { io.github.h3yk0.cryo.ui.widget.WidgetUpdates.refresh(this@CryoApp) } }
+        runCatching {
+            if (io.github.h3yk0.cryo.notify.Shopping.session.value != null) io.github.h3yk0.cryo.notify.Shopping.refresh(this, real.repo.snapshot.value)
+        }
     }
 
     private var realData: AppContainer? = null
@@ -196,6 +230,8 @@ class CryoApp : Application() {
             }
         }
         runCatching { AutoBackupWork.createChannel(this) }
+        // ERR-078: os sons carregam logo (fora da linha principal), para o primeiro som do dia já tocar.
+        runCatching { real.appScope.launch { io.github.h3yk0.cryo.notify.Sounds.warmUp(this@CryoApp) } }
         startBackup()
         // RF-TEM-04 (1.8): a cor do tema também no que se desenha fora das telas (a figurinha e a cor dos avisos).
         runCatching {

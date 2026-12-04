@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import io.github.h3yk0.cryo.domain.GuideCount
 import io.github.h3yk0.cryo.domain.engine.DebtPlanner
 import androidx.annotation.PluralsRes
 import io.github.h3yk0.cryo.R
@@ -46,7 +48,6 @@ import androidx.compose.material.icons.rounded.MoneyOff
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.RequestQuote
 import androidx.compose.material.icons.rounded.Unarchive
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -110,7 +111,6 @@ import io.github.h3yk0.cryo.ui.components.EmptyState
 import io.github.h3yk0.cryo.ui.components.FieldLabel
 import io.github.h3yk0.cryo.ui.components.IconBadge
 import io.github.h3yk0.cryo.ui.components.LocalContainer
-import io.github.h3yk0.cryo.ui.components.fabLift
 import io.github.h3yk0.cryo.ui.components.LocalSettings
 import io.github.h3yk0.cryo.ui.components.MoneyText
 import io.github.h3yk0.cryo.ui.components.MonthSelector
@@ -192,93 +192,90 @@ private fun fmt(v: Long, hide: Boolean) = if (hide) Money.HIDDEN else Money.form
 
 /* ================================ Lista ================================ */
 
+/**
+ * TELA-DIVIDAS: a lista das dívidas. Desde a 1.9 (RF-PLA-01, LA16) é a parte Dívidas de Planejar (`plan?tab=4`); até a 1.8
+ * era uma tela própria, aberta pela Carteira. O botão de uma dívida nova fica no fim da lista, como nas outras partes.
+ */
 @Composable
-fun DebtsScreen() {
-    val l = rememberLedger() ?: return LoadingBox()
+internal fun DebtsPart(l: Ledger) {
+    val c = LocalContainer.current
     val nav = LocalNav.current
     val hide = LocalSettings.current.hideValues
     val ov = l.debtOverview
     val closed = l.s.debts.filter { it.archived || l.debtInfo(it).isPaidOff }.map { l.debtInfo(it) }
     var showClosed by rememberSaveable { mutableStateOf(false) }
     var paying by remember { mutableStateOf<DebtInfo?>(null) }
+    // RF-GUI: a lição das dívidas conta a visita a elas (até a 1.8, pela rota da tela própria).
+    LaunchedEffect(Unit) { c.guideCount(GuideCount.DEBTS) }
 
-    Scaffold(
-        topBar = { CryoTopBar(Res.s(R.string.home_shortcut_debts), onBack = nav::back) },
-        floatingActionButton = {
-            val fabLabel = Res.s(R.string.debt_nova_divida)
-            ExtendedFloatingActionButton(
-                modifier = Modifier.fabLift().semantics { contentDescription = fabLabel },
-                onClick = { nav.go(Routes.debtEdit()) },
-                icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(Res.s(R.string.debt_nova_divida)) },
-            )
-        },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-    ) { pad ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(pad),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (ov.open.isEmpty() && closed.isEmpty()) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (ov.open.isEmpty() && closed.isEmpty()) {
+            item {
+                EmptyState(
+                    Icons.Rounded.RequestQuote, Res.s(R.string.debt_organize_suas_dividas),
+                    Res.s(R.string.debt_cadastre_emprestimos_financiamentos_acordos) +
+                        Res.s(R.string.debt_cryo_mostra_quanto_falta),
+                ) { CryoButton(onClick = { nav.go(Routes.debtEdit()) }) { Text(Res.s(R.string.debt_cadastrar_divida)) } }
+            }
+        } else {
+            item { DebtHero(ov, hide) }
+            if (ov.overdueCount > 0) {
                 item {
-                    EmptyState(
-                        Icons.Rounded.RequestQuote, Res.s(R.string.debt_organize_suas_dividas),
-                        Res.s(R.string.debt_cadastre_emprestimos_financiamentos_acordos) +
-                            Res.s(R.string.debt_cryo_mostra_quanto_falta),
-                    ) { CryoButton(onClick = { nav.go(Routes.debtEdit()) }) { Text(Res.s(R.string.debt_cadastrar_divida)) } }
+                    Banner(
+                        Icons.Rounded.ErrorOutline,
+                        Res.s(R.string.debt_overdue_hint, plural(R.plurals.debt_overdue_installments, ov.overdueCount)),
+                        CryoTheme.colors.expenseContainer, CryoTheme.colors.onExpenseContainer,
+                    )
                 }
-            } else {
-                item { DebtHero(ov, hide) }
-                if (ov.overdueCount > 0) {
-                    item {
-                        Banner(
-                            Icons.Rounded.ErrorOutline,
-                            Res.s(R.string.debt_overdue_hint, plural(R.plurals.debt_overdue_installments, ov.overdueCount)),
-                            CryoTheme.colors.expenseContainer, CryoTheme.colors.onExpenseContainer,
-                        )
-                    }
-                }
-                if (ov.monthlyInstallments > 0) item { IncomeShareCard(ov, l.averageIncome, hide) }
-                // RF-MOT-08: o plano para quitar (juros embutidos, avalanche ou bola de neve).
-                if (ov.open.isNotEmpty()) {
-                    item {
-                        FlatItem(onClick = { nav.go(Routes.DEBT_PLAN) }) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconBadge(PlanIcon, MaterialTheme.colorScheme.primary, 40.dp)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(Res.s(R.string.engine_plan_title), style = MaterialTheme.typography.titleSmall)
-                                    Text(Res.s(R.string.engine_plan_teaser), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+            }
+            if (ov.monthlyInstallments > 0) item { IncomeShareCard(ov, l.averageIncome, hide) }
+            // RF-MOT-08: o plano para quitar (juros embutidos, avalanche ou bola de neve).
+            if (ov.open.isNotEmpty()) {
+                item {
+                    FlatItem(onClick = { nav.go(Routes.DEBT_PLAN) }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(PlanIcon, MaterialTheme.colorScheme.primary, 40.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(Res.s(R.string.engine_plan_title), style = MaterialTheme.typography.titleSmall)
+                                Text(Res.s(R.string.engine_plan_teaser), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
-                if (ov.open.isNotEmpty()) item { SectionTitle(Res.s(R.string.debt_aberto)) }
-                items(ov.open, key = { it.debt.id }) { info -> DebtCard(info, l, hide, onPay = { paying = info }) }
-                if (ov.open.isEmpty()) {
-                    item {
-                        CryoCard(color = CryoTheme.colors.incomeContainer) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Celebration, null, tint = CryoTheme.colors.onIncomeContainer)
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    Res.s(R.string.debt_nenhuma_divida_aberto_muito),
-                                    style = MaterialTheme.typography.titleSmall, color = CryoTheme.colors.onIncomeContainer,
-                                )
-                            }
+            }
+            if (ov.open.isNotEmpty()) item { SectionTitle(Res.s(R.string.debt_aberto)) }
+            items(ov.open, key = { it.debt.id }) { info -> DebtCard(info, l, hide, onPay = { paying = info }) }
+            if (ov.open.isEmpty()) {
+                item {
+                    CryoCard(color = CryoTheme.colors.incomeContainer) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Celebration, null, tint = CryoTheme.colors.onIncomeContainer)
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                Res.s(R.string.debt_nenhuma_divida_aberto_muito),
+                                style = MaterialTheme.typography.titleSmall, color = CryoTheme.colors.onIncomeContainer,
+                            )
                         }
                     }
                 }
-                if (closed.isNotEmpty()) {
-                    item {
-                        TextButton(onClick = { showClosed = !showClosed }, modifier = Modifier.fillMaxWidth()) {
-                            Icon(if (showClosed) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(Res.s(R.string.debt_quitadas_arquivadas, closed.size))
-                        }
+            }
+            if (closed.isNotEmpty()) {
+                item {
+                    TextButton(onClick = { showClosed = !showClosed }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(if (showClosed) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(Res.s(R.string.debt_quitadas_arquivadas, closed.size))
                     }
-                    if (showClosed) items(closed, key = { "c${it.debt.id}" }) { info -> ClosedDebtRow(info, hide) }
+                }
+                if (showClosed) items(closed, key = { "c${it.debt.id}" }) { info -> ClosedDebtRow(info, hide) }
+            }
+            item(key = "nova") {
+                CryoButton(onClick = { nav.go(Routes.debtEdit()) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(Res.s(R.string.debt_nova_divida))
                 }
             }
         }

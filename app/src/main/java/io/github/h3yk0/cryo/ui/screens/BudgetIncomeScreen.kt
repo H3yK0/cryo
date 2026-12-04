@@ -23,12 +23,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,15 +74,15 @@ fun BudgetIncomeScreen() {
     val l = rememberLedger() ?: return LoadingBox()
     val store = c.incomePlan
     val guess = remember(l) { IncomePlanner.guess(l) }
-    // As escolhas ficam guardadas a cada toque; [version] refaz o plano quando algo muda.
-    var version by remember { mutableIntStateOf(0) }
+    // As escolhas ficam guardadas a cada toque; o aviso do próprio arquivo ([IncomePlanStore.version]) refaz o plano
+    // quando algo muda (RNF-EST-02: nada de contador da tela, que só via as mudanças feitas por ela).
+    val version by store.version.collectAsState()
     val inputs = remember(guess, version) { store.inputs(guess) }
     val buckets = remember(version) { store.buckets() }
     val plan = remember(l, inputs, buckets) { IncomePlanner.plan(l, inputs, buckets) }
     // Os limites que a pessoa editou nesta tela (antes de "Usar estes limites").
     val edited = remember { mutableStateMapOf<Long, Long>() }
     fun money(v: Long) = if (hide) Money.HIDDEN else Money.format(v)
-    fun changed() { version++ }
 
     Scaffold(
         topBar = { CryoTopBar(Res.s(R.string.inc_title), onBack = nav::back) },
@@ -112,13 +110,13 @@ fun BudgetIncomeScreen() {
             item {
                 Text(Res.s(R.string.inc_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            item { IncomeCard(inputs, guess, plan, ::money, onFixed = { store.setFixed(it); changed() }, onVariable = { store.setVariable(it); changed() },
-                onUseVariable = { store.setUseVariable(it); changed() }, onReset = { store.resetIncome(); changed() }) }
+            item { IncomeCard(inputs, guess, plan, ::money, onFixed = { store.setFixed(it) }, onVariable = { store.setVariable(it) },
+                onUseVariable = { store.setUseVariable(it) }, onReset = { store.resetIncome() }) }
             if (plan.base <= 0) {
                 item { Text(Res.s(R.string.inc_need_income), style = MaterialTheme.typography.bodyMedium, color = CryoTheme.colors.warning) }
                 return@LazyColumn
             }
-            item { SplitCard(inputs, plan, ::money, onSplit = { n, w -> store.setSplit(n, w); changed() }, onReset = { store.resetSplit(); changed() }) }
+            item { SplitCard(inputs, plan, ::money, onSplit = { n, w -> store.setSplit(n, w) }, onReset = { store.resetSplit() }) }
             item {
                 SectionTitle(Res.s(R.string.inc_limits))
                 Text(Res.s(R.string.inc_limit_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -131,7 +129,7 @@ fun BudgetIncomeScreen() {
                 LimitRow(
                     pc, cat, edited[pc.categoryId] ?: pc.limit, ::money,
                     onLimit = { edited[pc.categoryId] = it },
-                    onBucket = { b -> store.setBucket(pc.categoryId, b); edited.remove(pc.categoryId); changed() },
+                    onBucket = { b -> store.setBucket(pc.categoryId, b); edited.remove(pc.categoryId) },
                 )
             }
             item { SavingCard(plan, inputs, ::money) }

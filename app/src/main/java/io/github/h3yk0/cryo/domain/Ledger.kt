@@ -3,6 +3,7 @@
 package io.github.h3yk0.cryo.domain
 
 import io.github.h3yk0.cryo.data.db.Account
+import io.github.h3yk0.cryo.data.db.AccountType
 import io.github.h3yk0.cryo.data.db.Bill
 import io.github.h3yk0.cryo.data.db.Budget
 import io.github.h3yk0.cryo.data.db.BudgetAdjustment
@@ -188,6 +189,9 @@ class Ledger(val s: Snapshot, val today: LocalDate) {
                 TxType.INVEST_OUT, TxType.GOAL_OUT, TxType.DEBT_IN -> add(t.accountId, t.amount)
             }
         }
+        // RF-CON-10 (LA14 da 1.9, ERR-081): a carteira de dinheiro, na ordem do tempo, nunca fica abaixo de zero. Só ela
+        // precisa da ordem; as contas de banco seguem a soma de sempre (podem ficar negativas).
+        for (a in s.accounts) if (a.type == AccountType.CASH) m[a.id] = CashWallet.balance(a.initialBalance, s.txs, a.id, today)
         m
     }
 

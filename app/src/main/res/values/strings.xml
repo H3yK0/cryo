@@ -97,6 +97,7 @@
     <string name="wallet_nenhuma_divida_aberto_veja">Nenhuma dívida em aberto. Veja as quitadas em Dívidas.</string>
     <string name="wallet_novo">Novo</string>
     <string name="wallet_cadastre_onde_seu_dinheiro">Cadastre onde seu dinheiro está investido para acompanhar o rendimento.</string>
+    <string name="plan_inv_empty_title">Acompanhe seus investimentos</string>
     <string name="wallet_total_investido_hoje">Total investido hoje</string>
     <string name="wallet_arquivados_2">Arquivados (%1$s)</string>
     <string name="wallet_contas_cartoes_investimentos_que_2">Contas, cartões e investimentos que você arquivou, com todo o histórico.</string>
@@ -872,6 +873,9 @@
     <string name="tx_registrada">%1$s de %2$s registrada</string>
     <string name="tx_trocar_para_despesa">Trocar para despesa</string>
     <string name="tx_descricao">Descrição</string>
+    <string name="tx_nota_opcional">Nota (opcional)</string>
+    <string name="tx_adicionar_nota">Adicionar nota</string>
+    <string name="tx_nota">Nota</string>
     <string name="tx_parcelas">Parcelas</string>
     <string name="tx_vista">À vista</string>
     <string name="tx_1x">\u0020· %1$sx de %2$s</string>
@@ -880,14 +884,14 @@
     <string name="tx_texto">De</string>
     <string name="tx_para">Para</string>
     <string name="tx_investimento">Investimento</string>
-    <string name="tx_cadastre_investimento_aba_carteira">Cadastre um investimento na aba Carteira.</string>
+    <string name="tx_cadastre_investimento_planejar">Cadastre um investimento em Planejar › Investimentos.</string>
     <string name="tx_meta">Meta</string>
     <string name="tx_crie_meta_aba_planejar">Crie uma meta na aba Planejar.</string>
     <string name="tx_divida">Dívida</string>
-    <string name="tx_cadastre_divida_primeiro_carteira">Cadastre a dívida primeiro em Carteira › Dívidas. No cadastro dá para registrar o dinheiro que entrou.</string>
+    <string name="tx_cadastre_divida_primeiro_planejar">Cadastre a dívida primeiro em Planejar › Dívidas. No cadastro dá para registrar o dinheiro que entrou.</string>
     <string name="tx_dinheiro_emprestado_nao_conta">Dinheiro emprestado não conta como receita: ele entra na conta e aumenta a dívida.</string>
     <string name="tx_pagamento_qual_divida">Pagamento de qual dívida?</string>
-    <string name="tx_nenhuma_divida_aberto_cadastre">Nenhuma dívida em aberto. Cadastre em Carteira › Dívidas para acompanhar quanto falta pagar.</string>
+    <string name="tx_nenhuma_divida_aberto_cadastre">Nenhuma dívida em aberto. Cadastre em Planejar › Dívidas para acompanhar quanto falta pagar.</string>
     <string name="tx_nenhuma">Nenhuma</string>
 
     <!-- QuickEntry.kt -->
@@ -1016,6 +1020,9 @@
     <string name="import_coluna">Uma coluna</string>
     <string name="import_entradas_creditos">Entradas (créditos)</string>
     <string name="import_saidas_debitos">Saídas (débitos)</string>
+    <string name="import_identificador_opcional">Identificador (opcional)</string>
+    <string name="import_identificador">Identificador</string>
+    <string name="import_identificador_explica">O código que o banco dá a cada movimentação. Com ele, o Cryo reconhece o que já foi importado.</string>
     <string name="import_como_vai_ficar">Como vai ficar</string>
     <string name="import_nenhuma_das_primeiras_linhas">Nenhuma das primeiras linhas virou movimentação. Confira a data e o valor.</string>
     <string name="import_escolha_data_descricao_valor">Escolha a data, a descrição e o valor.</string>
@@ -1039,6 +1046,26 @@
     <string name="import_ja_importada_antes">Já importada antes</string>
     <string name="import_parece_repetida">Parece repetida</string>
     <string name="import_parece_repetida_2">Parece repetida: “%1$s” de %2$s</string>
+    <string name="import_own_ask_to">Isso foi para a sua conta %1$s?</string>
+    <string name="import_own_ask_from">Isso veio da sua conta %1$s?</string>
+    <string name="import_own_ask_to_any">Isso foi para outra conta sua?</string>
+    <string name="import_own_ask_from_any">Isso veio de outra conta sua?</string>
+    <string name="import_own_yes">Sim, é minha</string>
+    <string name="import_own_no">Não</string>
+    <string name="import_own_to">Transferência para %1$s</string>
+    <string name="import_own_from">Transferência de %1$s</string>
+    <string name="import_own_other">o lançamento de %1$s que já estava lá vira esta transferência</string>
+    <string name="import_own_mark_to">Foi para outra conta minha</string>
+    <string name="import_own_mark_from">Veio de outra conta minha</string>
+    <string name="import_own_hint">Uma transferência sai de uma conta e entra na outra: não conta como gasto nem como renda.</string>
+    <string name="import_own_which">Qual conta?</string>
+    <string name="import_own_banner">Algumas linhas parecem transferências entre as suas contas. Responda na linha: transferência não conta como gasto nem como renda.</string>
+    <string name="import_ja_esta_transferencia">Já está no Cryo: transferência de %1$s para %2$s</string>
+    <string name="import_own_why">O Cryo achou nesta movimentação: %1$s.</string>
+    <string name="import_own_sig_remembered">a mesma descrição que você já confirmou</string>
+    <string name="import_own_sig_document">um documento que você já confirmou como seu</string>
+    <string name="import_own_sig_name">o seu nome, do Perfil</string>
+    <string name="import_own_sig_account">o nome da sua conta %1$s</string>
     <string name="import_pagamento_fatura_toque_para_2">Pagamento da fatura · toque para dizer de qual conta saiu</string>
     <string name="import_pagamento_fatura_toque_para">Pagamento de fatura · toque para registrar no cartão</string>
     <string name="import_importar">Importar %1$s</string>
@@ -1253,6 +1280,8 @@
     <string name="importer_codificacao">Codificação: %1$s</string>
     <string name="importer_csv_separado_por">CSV separado por %1$s</string>
     <string name="importer_nao_encontrei_tabela_movimentacoes">Não encontrei uma tabela de movimentações nesse arquivo.</string>
+    <string name="importer_so_nome_colunas">Esse arquivo só tem o nome das colunas, nenhuma movimentação. Exporte o extrato de novo, escolhendo um período que tenha movimentações.</string>
+    <string name="importer_periodo_sem_movimentacoes">Esse arquivo não tem nenhuma movimentação no período. Exporte o extrato de novo, escolhendo um período que tenha movimentações.</string>
 
     <!-- Ofx.kt -->
     <string name="importer_sem_valor">sem valor</string>
@@ -1334,6 +1363,9 @@
     <string name="report_mais">... e mais %1$s</string>
     <string name="report_resultado">Resultado: %1$s</string>
     <string name="report_importadas_depois_conferencia">Importadas depois da conferência: %1$s</string>
+    <string name="report_comeco_arquivo">Começo do arquivo (linhas 1 a %1$s de %2$s):</string>
+    <string name="report_comeco_vazio">Começo do arquivo: nenhuma linha com texto.</string>
+    <string name="report_colunas">Colunas: %1$s</string>
     <string name="report_arquivo">arquivo.%1$s</string>
 
     <!-- Categorias padrão: nomes (data/DefaultData.kt). Criadas na língua de quem instala (RF-LNG-06) -->
@@ -1861,10 +1893,14 @@
     <string name="alerts_slots_note">Os avisos chegam em dois horários: de manhã (por volta das 9h) e no horário do lembrete do dia. Nada de madrugada.</string>
     <string name="reminder_ask_title">Quando eu te lembro de anotar?</string>
     <string name="reminder_ask_text">Um lembrete por dia, só se nada foi anotado até lá. Dá para mudar em Ajustes › Avisos e sons.</string>
-    <string name="reminder_ask_other">Outro horário</string>
-    <string name="reminder_ask_ok">Lembrar às %1$s</string>
     <string name="reminder_ask_none">Não quero lembrete</string>
     <string name="bar_type_title">Escrever o lançamento</string>
+    <string name="bar_button_title">Botão do meio da barra</string>
+    <string name="bar_button_voice">Voz</string>
+    <string name="bar_button_write">Escrever (+)</string>
+    <string name="bar_button_voice_sub">Tocar no botão abre a voz; segurar abre o campo de escrever.</string>
+    <string name="bar_button_write_sub">Tocar no botão abre o campo de escrever; segurar abre a voz.</string>
+    <string name="lesson_voice_x_write">Segure o + do meio da barra e diga o gasto. Tocar nele abre o campo de escrever.</string>
     <string name="voice_dev_ms">%1$d ms</string>
     <string name="budget_month_title">Gastos de %1$s</string>
     <string name="budget_month_move">Remanejar</string>
@@ -2217,6 +2253,10 @@
     <string name="plan_by_income_title">Planejar pela renda</string>
     <string name="date_last">Último: %1$s</string>
     <string name="acc_balance_after">Saldo: %1$s</string>
+    <string name="acc_cash_missing">Faltaram %1$s anotados</string>
+    <string name="wallet_cash_adjust_name">Ajuste do saldo</string>
+    <string name="wallet_cash_adjust_note">A carteira fica com %1$s: o Cryo anota hoje uma saída de %2$s, “Ajuste do saldo” (o dinheiro que saiu sem ser anotado).</string>
+    <string name="wallet_cash_rule">A carteira de dinheiro nunca fica negativa: um gasto maior que o dinheiro anotado a deixa em zero.</string>
     <string name="txs_todas_contas">Todas as contas</string>
     <string name="txs_ver_extrato_de">Ver o Extrato de</string>
     <string name="txs_cartoes">Cartões</string>
@@ -2451,4 +2491,62 @@
     <string name="festive_preview">Ver como fica</string>
     <string name="festive_preview_natal">Ver o Natal</string>
     <string name="festive_preview_reveillon">Ver o Réveillon</string>
+    <string name="home_shortcut_simulate">Simular</string>
+    <string name="sim_title">Simular compras</string>
+    <string name="sim_tile_title">Simular uma compra</string>
+    <string name="sim_tile_sub">Veja se cabe antes de comprar</string>
+    <string name="sim_intro_title">Vale a pena comprar?</string>
+    <string name="sim_intro">Anote o que você pensa comprar e veja na hora se cabe no fim do mês. Nada é gravado: dá para comparar várias compras e ligar ou desligar cada uma.</string>
+    <string name="sim_all_off">Ligue uma compra para ver se cabe.</string>
+    <string name="sim_computing">Fazendo a conta…</string>
+    <string name="sim_fits">Cabe: no fim de %1$s sobram %2$s.</string>
+    <string name="sim_fits_zero">Cabe, no limite: %1$s fecha no zero.</string>
+    <string name="sim_no_fit">Não cabe: no fim de %1$s faltam %2$s.</string>
+    <string name="sim_already">Mesmo sem estas compras, já faltariam %2$s no fim de %1$s.</string>
+    <string name="sim_future_note">Como %1$s ainda não começou, a conta usa só o que é certo (renda fixa, contas fixas, parcelas e agendados), sem os gastos do dia a dia.</string>
+    <string name="sim_list_title">Compras simuladas</string>
+    <string name="sim_unnamed">Compra sem nome</string>
+    <string name="sim_parts_of">%1$dx de %2$s</string>
+    <string name="sim_sent_launch">Mandada para o lançamento</string>
+    <string name="sim_sent_bill">Mandada para as contas fixas</string>
+    <string name="sim_toggle">Contar %1$s na simulação</string>
+    <string name="sim_edit">editar a compra</string>
+    <string name="sim_why_summary">O fim de cada mês, os orçamentos e as faturas, com e sem as compras</string>
+    <string name="sim_why_months">Fim do mês</string>
+    <string name="sim_col_without">Sem as compras</string>
+    <string name="sim_col_with">Com as compras</string>
+    <string name="sim_tightest">o mais apertado</string>
+    <string name="sim_months_note">É o mesmo fim do mês do Início: renda menos despesas, só com o que já aconteceu e o que é certo. Cada parcela entra no mês em que cai.</string>
+    <string name="sim_why_budgets">Orçamentos</string>
+    <string name="sim_budget_title">%1$s em %2$s</string>
+    <string name="sim_budget_before">Sem as compras: %1$s de %2$s</string>
+    <string name="sim_budget_left">Com as compras: %1$s de %2$s (sobram %3$s)</string>
+    <string name="sim_budget_over">Com as compras: %1$s de %2$s (passa %3$s)</string>
+    <string name="sim_why_invoices">Faturas do cartão</string>
+    <string name="sim_invoice_row">%1$s, %2$s</string>
+    <string name="sim_why_costs">Quanto o parcelado custa a mais</string>
+    <string name="sim_cost_line">%1$s em %2$dx: %3$s a mais que à vista.</string>
+    <string name="sim_cost_none">%1$s em %2$dx: o mesmo que à vista.</string>
+    <string name="sim_add">Adicionar uma compra</string>
+    <string name="sim_add_this">Pôr na simulação</string>
+    <string name="sim_done">Pronto</string>
+    <string name="sim_remove">Tirar da simulação</string>
+    <string name="sim_sheet_new">Nova compra</string>
+    <string name="sim_sheet_edit">Editar a compra</string>
+    <string name="sim_sheet_hint">Nada é gravado: é só para ver se cabe.</string>
+    <string name="sim_name">O que é</string>
+    <string name="sim_name_hint">Ex.: geladeira, viagem, curso</string>
+    <string name="sim_amount">Valor total</string>
+    <string name="sim_pay_with">Como pagar</string>
+    <string name="sim_parts_account">Parcelas (carnê ou boleto)</string>
+    <string name="sim_month">Quando</string>
+    <string name="sim_decided">Decidiu comprar?</string>
+    <string name="sim_launch">Lançar</string>
+    <string name="sim_to_bill">Virar conta fixa</string>
+    <string name="sim_decided_hint">O formulário abre preenchido e nada é salvo antes de você confirmar lá. Aqui, a compra fica desligada para não contar duas vezes.</string>
+    <string name="sim_decided_hint_carne">Parcelado na conta (carnê ou boleto) vira uma conta fixa com prazo. O formulário abre preenchido e nada é salvo antes de você confirmar lá.</string>
+    <plurals name="sim_alternative">
+        <item quantity="one">Em %1$d parcela no cartão, cabe.</item>
+        <item quantity="other">Em %1$d parcelas no cartão, cabe.</item>
+    </plurals>
 </resources>

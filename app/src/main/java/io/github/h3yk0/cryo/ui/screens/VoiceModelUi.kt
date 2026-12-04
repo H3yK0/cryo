@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -172,7 +173,9 @@ fun VoiceSettingsScreen() {
     val ctx = LocalContext.current
     val nav = io.github.h3yk0.cryo.ui.LocalNav.current
     val voice = remember { VoiceSettings(ctx) }
-    var engine by remember { mutableStateOf(voice.engine) }
+    // RNF-EST-02 (ERR-073): a escolha é lida do arquivo a cada mudança, nunca guardada numa cópia da tela.
+    val version by voice.version.collectAsState()
+    val engine = remember(version) { voice.engine }
     androidx.compose.material3.Scaffold(
         topBar = { io.github.h3yk0.cryo.ui.components.CryoTopBar(Res.s(R.string.settings_voice_title), onBack = nav::back) },
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
@@ -194,10 +197,7 @@ fun VoiceSettingsScreen() {
                     Triple(VoiceEngineKind.WHISPER, R.string.settings_voice_whisper, R.string.settings_voice_whisper_desc),
                     Triple(VoiceEngineKind.PHONE, R.string.settings_voice_phone, R.string.settings_voice_phone_desc),
                 ).forEach { (kind, title, desc) ->
-                    ChoiceRow(Res.s(title), Res.s(desc), selected = engine == kind) {
-                        voice.engine = kind
-                        engine = kind
-                    }
+                    ChoiceRow(Res.s(title), Res.s(desc), selected = engine == kind) { voice.engine = kind }
                 }
             }
             // RF-VOZ-15: o modelo só importa para o Whisper.
@@ -215,13 +215,16 @@ fun VoiceModelSection() {
     val ctx = LocalContext.current
     val c = LocalContainer.current
     val store = remember { WhisperModelStore(ctx) }
-    var installed by remember { mutableStateOf(store.installed()) }
+    // RNF-EST-02 (ERR-073): o modelo instalado é lido de novo a cada mudança no arquivo da voz (entrar, sair, estragar),
+    // venha ela desta tela ou da folha do microfone.
+    val version by store.version.collectAsState()
+    val installed = remember(version) { store.installed() }
+    val damaged = remember(version) { store.damaged }
     var checking by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val pick = rememberModelPicker(store, onStart = { checking = true; problem = null }) { r ->
         checking = false
         if (r is ModelInstall.Installed) {
-            installed = r.model
             store.noticeSeen = true
             c.message(Res.s(R.string.voice_model_ok))
         } else problem = installProblem(r)
@@ -233,7 +236,7 @@ fun VoiceModelSection() {
             if (m != null) Res.s(R.string.voice_model_installed, Res.s(m.nameRes), megabytes(m.size)) else Res.s(R.string.voice_model_none),
             style = MaterialTheme.typography.bodyMedium,
         )
-        if (m == null && store.damaged) {
+        if (m == null && damaged) {
             Spacer(Modifier.height(4.dp))
             Text(Res.s(R.string.voice_model_damaged), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
@@ -248,7 +251,6 @@ fun VoiceModelSection() {
         if (m != null) {
             TextButton(onClick = {
                 store.remove()
-                installed = null
                 c.message(Res.s(R.string.voice_model_removed))
             }) { Text(Res.s(R.string.voice_model_remove, megabytes(m.size))) }
         }

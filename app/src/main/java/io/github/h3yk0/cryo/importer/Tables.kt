@@ -313,6 +313,27 @@ object Columns {
             .maxByOrNull { c -> rows.sumOf { r -> r.getOrNull(c)?.text?.takeIf { t -> t.any(Char::isLetter) }?.length ?: 0 } }
     }
 
+    /**
+     * RF-IMP-25 (LA6 da 1.9, ERR-082): o arquivo não tem nenhuma linha que possa ser uma movimentação, e escolher as
+     * colunas não adiantaria (o período exportado estava vazio). Com o cabeçalho achado, nenhuma linha depois dele tem um
+     * número ou uma data. Sem ele, nenhuma linha com duas colunas ou mais tem: as de uma coluna só são o nome do banco e
+     * o período ("Período: 01/09/2026 a 30/09/2026"), que podem ter datas sem ser movimentação.
+     */
+    fun noMovementRows(rows: Table, map: ColumnMap?): Boolean {
+        fun hasValue(row: List<Cell>) = row.any { it.number != null || it.date != null || it.text.any(Char::isDigit) }
+        return if (map != null && map.headerRow >= 0) rows.drop(map.headerRow + 1).none(::hasValue)
+        else rows.none { r -> r.count { !it.isBlank } >= 2 && hasValue(r) }
+    }
+
+    /**
+     * RF-IMP-25: além de não ter movimentação ([noMovementRows]), o arquivo só tem o nome das colunas: nada depois do
+     * cabeçalho achado, ou uma única linha com duas colunas ou mais. Senão, são linhas sem valor nenhum.
+     */
+    fun onlyHeader(rows: Table, map: ColumnMap?): Boolean = noMovementRows(rows, map) && (
+        if (map != null && map.headerRow >= 0) rows.drop(map.headerRow + 1).all { r -> r.all { it.isBlank } }
+        else rows.count { r -> r.count { !it.isBlank } >= 2 } <= 1
+    )
+
     /** Os nomes das colunas (para a tela de escolher colunas). */
     fun headers(rows: Table, map: ColumnMap?): List<String> {
         val width = rows.maxOfOrNull { it.size } ?: 0
@@ -350,7 +371,7 @@ object Columns {
                 .joinToString(" ")
                 .ifBlank { row.withIndex().filter { it.index !in amountCols && it.index != map.date && it.value.text.any(Char::isLetter) }.joinToString(" ") { it.value.text.trim() } }
             if (date == null) { skipped += SkippedLine(source, Res.s(R.string.importer_sem_data)); continue }
-            if (Values.isBalanceOrTotal(description)) { skipped += SkippedLine(source, Res.s(R.string.importer_linha_saldo_ou_total)); continue }
+            if (Values.isBalanceOrTotal(description)) { skipped += SkippedLine(source, Res.s(R.string.importer_linha_saldo_ou_total), notMovement = true); continue }
             var cents: Long? = when {
                 map.amount != null -> money(row.getOrNull(map.amount))
                 else -> {
@@ -366,7 +387,7 @@ object Columns {
                     1 -> cents = abs(cents!!)
                 }
             }
-            if (cents == 0L) { skipped += SkippedLine(source, Res.s(R.string.importer_valor_zero)); continue }
+            if (cents == 0L) { skipped += SkippedLine(source, Res.s(R.string.importer_valor_zero), notMovement = true); continue }
             val id = map.id?.let { row.getOrNull(it)?.text?.trim() }?.takeIf { it.isNotEmpty() }
             lines += StatementLine(date, Values.prettify(description.ifBlank { Res.s(R.string.importer_movimentacao) }) + installment(row, map, description), cents!!, id, source)
         }

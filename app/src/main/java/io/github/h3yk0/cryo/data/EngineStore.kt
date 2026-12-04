@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
  * O pouco que o motor financeiro guarda (RF-SEG-02): as recorrências que a pessoa disse que não são recorrentes, como
  * **HMAC-SHA256** da chave (nunca a descrição), a inflação que ela informou para comparar o rendimento e (1.6, RF-PRV-10)
  * as duas chaves da previsão do fim do mês. O resto do motor fica só na memória. No modo de teste, um arquivo separado.
+ * Também guarda, só em HMAC, o que a pessoa confirmou na importação: as contas fixas (RF-CFX-04) e as transferências entre
+ * as contas dela, com os documentos dela (RF-IMP-27).
  */
 class EngineStore(ctx: Context, sandbox: Boolean, private val vault: Vault) {
     private val prefs = ctx.getSharedPreferences(if (sandbox) "cryo_engine_teste" else "cryo_engine", Context.MODE_PRIVATE)
@@ -64,6 +66,35 @@ class EngineStore(ctx: Context, sandbox: Boolean, private val vault: Vault) {
         if (key.isNotEmpty()) prefs.edit().putLong(BILL + vault.hmac(BILL_PREFIX + key), billId).apply()
     }
 
+    /**
+     * RF-IMP-27: a conta que a pessoa confirmou para uma descrição de transferência entre as contas dela, ou
+     * [io.github.h3yk0.cryo.importer.OwnTransfers.NOT_OWN] quando ela disse que não é. Só o HMAC da descrição normalizada.
+     */
+    fun ownAlias(description: String): Long? {
+        val key = TxKey.of(description)
+        if (key.isEmpty()) return null
+        return prefs.getLong(OWN + vault.hmac(OWN_PREFIX + key), Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
+    }
+
+    fun learnOwn(description: String, accountId: Long) {
+        val key = TxKey.of(description)
+        if (key.isNotEmpty()) prefs.edit().putLong(OWN + vault.hmac(OWN_PREFIX + key), accountId).apply()
+    }
+
+    /**
+     * RF-IMP-27: os números de documento que a pessoa confirmou como dela (o CPF que aparece numa transferência para a
+     * outra conta dela). Só o HMAC: o número nunca fica guardado.
+     */
+    fun isMyDocument(document: String): Boolean =
+        vault.hmac(DOC_PREFIX + document) in prefs.getStringSet(DOCS, emptySet()).orEmpty()
+
+    fun learnDocuments(documents: Collection<String>) {
+        if (documents.isEmpty()) return
+        val set = prefs.getStringSet(DOCS, emptySet()).orEmpty()
+        val more = documents.map { vault.hmac(DOC_PREFIX + it) }
+        if (!set.containsAll(more)) prefs.edit().putStringSet(DOCS, HashSet(set + more)).apply()
+    }
+
     private fun update(set: Set<String>) {
         prefs.edit().putStringSet(DISMISSED, set).apply()
         _options.value = read(set)
@@ -85,5 +116,9 @@ class EngineStore(ctx: Context, sandbox: Boolean, private val vault: Vault) {
         const val PREFIX = "recorrencia:"
         const val BILL = "bill."
         const val BILL_PREFIX = "contafixa:"
+        const val OWN = "own."
+        const val OWN_PREFIX = "propria:"
+        const val DOCS = "own_docs"
+        const val DOC_PREFIX = "documento:"
     }
 }

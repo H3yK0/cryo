@@ -93,6 +93,9 @@ class MainActivity : FragmentActivity() {
 
     /** A tela nasce com a língua do app (RF-LNG-02). */
     override fun attachBaseContext(newBase: Context) {
+        // RF-LNG-12 (ERR-075): a tela é recriada quando o Android muda a língua; as regras do app seguem antes de ela nascer
+        // (senão a tela sairia na língua nova e os textos das regras na de antes).
+        runCatching { (newBase.applicationContext as? CryoApp)?.followSystemLocale(LocaleSettings.systemLocale(newBase)) }
         super.attachBaseContext(LocaleSettings.wrap(newBase))
     }
 

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import io.github.h3yk0.cryo.ui.components.LocalSettings
 import io.github.h3yk0.cryo.ui.components.TileButton
 import androidx.compose.material.icons.rounded.Explore
 import io.github.h3yk0.cryo.ui.Routes
@@ -154,7 +155,7 @@ private fun LessonRow(l: Lesson, done: Boolean, onClick: () -> Unit) {
         LessonIcon(l, 40.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(Res.s(l.titleRes()), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(Res.s(l.textRes()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Res.s(l.textRes(LocalSettings.current.barWrites)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (done) Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
     }

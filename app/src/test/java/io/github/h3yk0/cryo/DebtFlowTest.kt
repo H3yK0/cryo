@@ -37,9 +37,9 @@ import io.github.h3yk0.cryo.ui.Navigator
 import io.github.h3yk0.cryo.ui.components.LocalContainer
 import io.github.h3yk0.cryo.ui.components.LocalFixedToday
 import io.github.h3yk0.cryo.ui.components.LocalSettings
-import io.github.h3yk0.cryo.ui.screens.DebtsScreen
 import io.github.h3yk0.cryo.ui.screens.GoalEditorScreen
 import io.github.h3yk0.cryo.ui.screens.GoalsArchiveScreen
+import io.github.h3yk0.cryo.ui.screens.PlanScreen
 import io.github.h3yk0.cryo.ui.screens.WalletArchiveScreen
 import io.github.h3yk0.cryo.ui.theme.CryoTheme
 import kotlinx.coroutines.runBlocking
@@ -96,7 +96,7 @@ class DebtFlowTest {
     @Test fun pagarParcelaComJuros() {
         val loan = ledger().s.debts.first { it.name == "Empréstimo pessoal" }
         val before = ledger().debtInfo(loan)
-        show { DebtsScreen() }
+        show { PlanScreen(4) }
         // o empréstimo vence em 3 dias: o botão "Paguei" abre a folha de pagamento
         rule.onAllNodesWithText("Paguei").onFirst().performClick()
         waitText("Parcela ${before.installmentsPaid + 1} de ${before.installmentsTotal}")

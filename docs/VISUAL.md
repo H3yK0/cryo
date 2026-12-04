@@ -308,6 +308,26 @@ A folha de voz (`ui/tx/VoiceSheet.kt`, RF-VOZ-08) segue o protótipo aprovado pe
   seus dados", as contas pagas, as sugestões).
 - **Aviso no tom** (`ToneNotice`): o ícone num círculo do destaque, o texto na cor do tom e a setinha (ou o × do destaque).
 - **Anel de progresso** (`ProgressRing`): a meta, com a porcentagem no meio; cresce ao aparecer.
+- **As partes de Planejar** (1.9, RF-PLA-01, `PlanParts` em `PlanScreens.kt`): uma fileira de caixinhas quadradas de cantos
+  de 16 dp (o squircle dos blocos numa caixa pequena), 6 dp entre elas e 16 dp nas pontas: o ícone (24 dp, na cor do Cryo)
+  e o nome embaixo, numa linha só (11 sp, sem espaço extra entre as letras; cresce com a fonte do celular até 1,3x). A
+  escolhida fica cheia na cor do Cryo, com o ícone e o nome em branco. As cinco dividem a largura (as de nome comprido um
+  pouco mais largas, todas da mesma altura); quando não cabem, cada uma fica do tamanho do nome e a fileira rola para o
+  lado, sempre com a escolhida inteira à vista. Imagens 155–157 (`PlanPartsTest`).
+- **Simular compras** (1.9, RF-SIM, `ui/screens/SimulateScreen.kt`): em cima, a **resposta** num cartão no tom dela (DS-TOM):
+  o ícone num círculo (a calculadora no azul-gelo enquanto não há compra ligada, o visto na menta quando cabe, o alerta no
+  rosa quando não cabe), a frase em destaque ("Cabe: no fim de novembro sobram R$ 312,40") e, embaixo, as linhas curtas
+  (quanto dá por dia, "Em 2 parcelas no cartão, cabe", o aviso do mês que ainda não começou). Depois, "Compras simuladas":
+  uma linha por compra num cartão (a bolinha da categoria, o nome, "onde · como · quando", a marca "Mandada para…" na cor do
+  Cryo, o valor e a chave de ligar; tocar abre a folha). Por último, "Como cheguei nesse número" fechado (DS-EXP), com as
+  tabelinhas "Sem as compras × Com as compras" (o negativo na cor de saída), os orçamentos (o que sobra na cor de entrada, o
+  que passa na de saída) e o custo do parcelado (na cor de atenção; "o mesmo que à vista" na de entrada). "Adicionar uma
+  compra" (`CryoButton`) fica fixo embaixo. A **folha da compra** (`CryoSheet`): o nome, o valor, "Como pagar" (as fichas
+  das contas e dos cartões), as parcelas (− e +; no cartão, a fatura em que entra), o preço à vista, "Quando" (do mês de
+  hoje até 23 à frente: a seta de voltar se apaga no mês de hoje) e a categoria; "Pôr na simulação" ou "Pronto" e, com
+  valor, "Decidiu comprar?" com "Lançar" e "Virar conta fixa" (botões de contorno). O atalho **"Simular"** (a calculadora)
+  fica logo depois de "Lançar" no Início, e o bloco-botão "Simular uma compra" em Planejar › Orçamentos. Imagens 159–161
+  (`SimulateFlowTest`).
 - Imagens: 115–125 (`ScreensVisualTest`).
 
 ### 6.2b Organizar a tela, Ajustes do bloqueio e o widget (1.7)

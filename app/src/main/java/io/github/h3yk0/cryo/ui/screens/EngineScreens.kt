@@ -11,6 +11,7 @@ import io.github.h3yk0.cryo.domain.engine.SignalKind
 import io.github.h3yk0.cryo.domain.engine.GoalFit
 import io.github.h3yk0.cryo.domain.engine.GoalForecast
 import io.github.h3yk0.cryo.domain.engine.GoalForecastItem
+import io.github.h3yk0.cryo.ui.components.keyboardSpace
 import io.github.h3yk0.cryo.ui.components.animationsOn
 import io.github.h3yk0.cryo.ui.components.YearChart
 import io.github.h3yk0.cryo.ui.components.GoalBadge
@@ -504,7 +505,7 @@ fun DebtPlanScreen() {
         if (l == null) return@Scaffold
         val plan = remember(l, extra, strategy) { DebtPlanner.plan(l, extra, strategy) }
         val rates = remember(r, l) { (r?.debtRates ?: DebtPlanner.rates(l)).associateBy { it.debtId } }
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(pad).keyboardSpace(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             if (plan == null) {
                 item { EmptyState(Icons.Rounded.Savings, Res.s(R.string.engine_plan_empty_title), Res.s(R.string.engine_plan_empty)) }
                 return@LazyColumn

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,6 +67,12 @@ class AppFlowTest {
         waitText("Tudo pronto!")
         rule.onNodeWithText("Ir para o Cryo").performClick()
         waitText("Saldo em contas")
+        // RF-AVI-11: na primeira abertura vem a pergunta do horário do lembrete, numa folha por cima do Início. Como uma
+        // pessoa, o teste responde antes de usar o Início ("Salvar" guarda o horário sugerido; ERR-085: só ele guarda).
+        waitText("Quando eu te lembro de anotar?")
+        rule.onNodeWithText("Salvar").performClick()
+        rule.waitUntil(8000) { rule.onAllNodesWithText("Quando eu te lembro de anotar?").fetchSemanticsNodes().isEmpty() }
+        assertTrue(io.github.h3yk0.cryo.notify.AlertState(rule.activity).reminderAsked)
 
         rule.onNode(hasSetTextAction() and hasText("Ex.: almoço 25 no débito")).performTextInput("almoço 32,50 no débito")
         rule.onNodeWithContentDescription("Registrar").performClick()

@@ -17,11 +17,11 @@ Se algo der errado, a tela final tem **Desfazer importação**, que tira tudo o 
 | Formato | Como o Cryo lê |
 |---|---|
 | **OFX** (recomendado) | É o formato feito para isso: datas e valores exatos, e cada movimentação tem um identificador do banco, então o Cryo sabe o que já foi importado. Lê o OFX antigo (SGML) e o novo (XML), em UTF-8 ou Windows-1252. |
-| **CSV** | Descobre o separador (`;` `,` tabulação `\|`), a codificação e as colunas pelo cabeçalho, mesmo que ele venha depois de algumas linhas com o nome do banco e o período. Entende valor com sinal, colunas separadas de entrada e saída, coluna "C/D" e coluna "Parcela" (vira "- Parcela 2/3" na descrição). Ignora o valor em dólar, a cotação e o nome de quem tem o cartão (faturas com compras internacionais). Se não tiver certeza, pergunta quais são as colunas. |
+| **CSV** | Descobre o separador (`;` `,` tabulação `\|`), a codificação e as colunas pelo cabeçalho, mesmo que ele venha depois de algumas linhas com o nome do banco e o período. Entende valor com sinal, colunas separadas de entrada e saída, coluna "C/D" e coluna "Parcela" (vira "- Parcela 2/3" na descrição). Ignora o valor em dólar, a cotação e o nome de quem tem o cartão (faturas com compras internacionais). Se não tiver certeza, pergunta quais são as colunas (inclusive o identificador do banco, que é opcional: a coluna achada já vem escolhida, e "Nenhuma" tira a escolha). |
 | **Planilha (XLSX)** | Igual ao CSV, usando as datas e os números de verdade da planilha. Muitos bancos chamam de "Excel (.xls)" um arquivo que por dentro é uma página com uma tabela: esse também é lido. O `.xls` antigo de verdade (binário) não é: abra e salve como `.xlsx`. |
 | **PDF** | Lido pelo texto do arquivo, procurando data, descrição e valor em cada linha. Quando o banco marca só as saídas (com "-" ou "D"), o que vem sem sinal é entrada; quando marca só as entradas ("+" ou "C"), o que vem sem sinal é saída; sem sinal nenhum, decidem as palavras ("compra", "pix recebido"...). Saldos e totais não entram nessa conta. Cada banco desenha o PDF de um jeito, então confira com atenção. PDF com senha: o Cryo pergunta a senha e não guarda. PDF que é foto ou digitalização não tem texto e não dá para ler. Precisa do Android 15, ou do 12 ao 14 com a atualização do leitor de PDF do sistema. |
 
-Linhas de saldo ("Saldo anterior", "Saldo do dia") e de totais ficam de fora sozinhas. Datas sem ano ("05/12") ganham o ano da data completa mais recente do arquivo: numa fatura que vence em janeiro, "05/12" é dezembro do ano anterior.
+Linhas de saldo ("Saldo anterior", "Saldo do dia") e de totais ficam de fora sozinhas. Um arquivo sem nenhuma movimentação (só o nome das colunas, como o CSV de um período vazio, só saldos, um OFX sem lançamentos ou um PDF com o mesmo saldo no começo e no fim) recebe a mensagem de que é preciso exportar de novo um período que tenha movimentações; ele não abre "Escolher colunas", porque não haveria o que escolher. Datas sem ano ("05/12") ganham o ano da data completa mais recente do arquivo: numa fatura que vence em janeiro, "05/12" é dezembro do ano anterior.
 
 ### A conferência
 
@@ -33,6 +33,19 @@ Cada linha vem marcada ou desmarcada, com a categoria sugerida (pelas suas palav
 - **Pagamento da fatura** no extrato do cartão: é o mesmo pagamento, visto do lado do cartão. Diga de qual conta saiu, ou deixe de fora se ele já entrou pelo extrato da conta.
 
 Estornos, reembolsos e créditos na fatura entram marcados e diminuem o valor da fatura.
+
+### Transferência para outra conta sua
+
+Um Pix ou uma TED para outra conta **sua** não é gasto nem renda: o dinheiro só mudou de lugar. No extrato de uma conta, a linha que parece ir para (ou vir de) outra conta sua ganha a pergunta **"Isso foi para a sua conta X?"**, com **Sim, é minha** e **Não**, ali mesmo na linha.
+
+- **Sim**: a linha entra como **transferência** entre as duas contas, sem categoria (sai de uma e entra na outra). Se o Cryo não sabe qual é a outra conta, a folha da linha abre para você escolher. Se o outro lado já estava no Cryo (você importou antes o extrato da outra conta e ele entrou como renda ou gasto comum, com o mesmo valor e até 3 dias de diferença), aquele lançamento **vira a transferência**, sem criar outro; desfazer a importação o devolve como era. Em **Importações feitas**, ele continua sendo do arquivo de onde veio primeiro (apagar aquela importação apaga a transferência; apagar a outra, não).
+- **Não**: a linha entra como antes, e a pergunta não volta para essa descrição.
+- **À mão**: em qualquer linha comum, toque nela e marque **Foi para outra conta minha** (ou **Veio de outra conta minha**), escolhendo a conta.
+- **No extrato da outra conta**, depois: a mesma transferência aparece como **"Já está no Cryo: transferência de X para Y"**, desmarcada.
+
+O que faz o Cryo perguntar (a folha da linha mostra qual foi): o seu **nome** do Perfil (o primeiro e o último), um **documento** (CPF ou CNPJ, inteiro ou com parte escondida) que você já confirmou como seu numa transferência anterior, ou o **nome de outra conta** sua junto do seu primeiro nome (com o Perfil sem nome, junto de uma palavra de transferência, como Pix, TED ou "transferência"). A descrição que você já confirmou entra sozinha como transferência na próxima vez (dá para mudar na folha da linha). Alguns bancos põem o nome do titular em todas as linhas: aí o nome não conta naquele extrato. Nomes de conta vagos ("Conta corrente") e a carteira de dinheiro também não contam.
+
+O Cryo não guarda o seu documento nem as descrições: fica só um código (HMAC) de cada um, para reconhecer na próxima vez.
 
 ### Fatura do cartão
 
@@ -77,7 +90,7 @@ No modo de teste, **Testar com um arquivo de exemplo** abre a importação já c
 
 ### Relatório da leitura
 
-Mostra como o último arquivo foi lido: formato, separador, codificação, colunas, cada movimentação encontrada (com a linha do arquivo de onde ela veio) e cada linha que ficou de fora, com o motivo.
+Mostra como o último arquivo foi lido: formato, separador, codificação, colunas, cada movimentação encontrada (com a linha do arquivo de onde ela veio) e cada linha que ficou de fora, com o motivo. Quando a leitura falha, pede as colunas ou não acha movimentações, ele leva o **começo do arquivo**: o formato, a codificação, quantas linhas o arquivo tem, os nomes das colunas e as primeiras 60 linhas como estão (no PDF, o texto das páginas; no OFX, uma etiqueta por linha). O botão do relatório aparece na mensagem de erro e em "Escolher colunas".
 
 - **Anônimo**: troca as letras por `x` e os números por `9`, mas mantém o formato de cada linha (separadores, sinais, tamanho). Palavras comuns de extrato, como "saldo", "pix" e "pagamento", continuam, porque explicam o que a linha é sem dizer nada sobre você. O nome do arquivo vira `arquivo.<extensão>`.
 - **Completo**: tem as suas movimentações de verdade. Use só para você.
@@ -130,6 +143,7 @@ Linhas com problema (sem data, sem valor, valor zero) ficam de fora e aparecem n
 | `importer/PdfText.kt` | Texto do PDF com o leitor do próprio Android (sem bibliotecas de fora) |
 | `importer/Values.kt` | Datas, valores e textos no jeito brasileiro e de outros países (mês/dia, 1,234.56, ₹1,23,456, 2026年10月1日; Shift_JIS, CP949, GB18030) |
 | `importer/ImportPlan.kt` | A conferência: categorias, repetidas, pagamentos de fatura, e a conversão em movimentações |
+| `importer/OwnTransfer.kt` | A transferência para outra conta da pessoa (RF-IMP-27): os sinais, a pergunta, o outro lado que já estava no Cryo |
 | `importer/ImportReport.kt` | O relatório e a versão anônima |
 | `importer/SampleFiles.kt` | Os extratos de exemplo |
 | `ui/screens/ImportModel.kt`, `ImportScreen.kt` | O passo a passo na tela |
@@ -137,6 +151,6 @@ Linhas com problema (sem data, sem valor, valor zero) ficam de fora e aparecem n
 
 Cada movimentação importada guarda uma chave (`importKey`) com a conta ou o cartão de destino, o formato do arquivo e a linha: `a3|ofx.id:<identificador do banco>` quando o arquivo tem um, ou `c7|csv.h:<hash de data, valor e descrição>`, com `#1`, `#2`... quando a mesma linha se repete no arquivo. É ela que reconhece o que já foi importado. Uma importação anterior com a mesma conta ou cartão e o mesmo formato e tipo de chave só é "a mesma linha" se a chave for igual (o café de todo dia não vira repetido); de outro formato, ela passa pela busca de repetidas (mesmo valor, até 3 dias; no cartão, também a parcela do Cryo na mesma fatura escolhida; o pareamento vai pela mesma fatura e pela data mais perto, nunca pela ordem do arquivo, ERR-062).
 
-Testes: `StatementImportTest` (leitores e conferência), `ImportFlowTest` (a tela, de ponta a ponta) e `DevModeFlowTest` (modo desenvolvedor, modo de teste e bloqueio).
+Testes: `StatementImportTest` (leitores e conferência), `ImportFlowTest` (a tela, de ponta a ponta), `OwnTransferTest` e `OwnTransferFlowTest` (a transferência para outra conta da pessoa) e `DevModeFlowTest` (modo desenvolvedor, modo de teste e bloqueio).
 
 Para ensinar o Cryo a ler um banco novo, escreva um teste com um arquivo **inventado** que tenha a mesma estrutura do relatório anônimo e ajuste o leitor (por exemplo, os nomes de colunas em `Columns`, ou os padrões de `PdfStatement`).

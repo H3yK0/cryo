@@ -56,7 +56,6 @@ import io.github.h3yk0.cryo.ui.screens.CardDetailScreen
 import io.github.h3yk0.cryo.ui.screens.ExistingBackupContent
 import io.github.h3yk0.cryo.ui.screens.DebtDetailScreen
 import io.github.h3yk0.cryo.ui.screens.DebtEditorScreen
-import io.github.h3yk0.cryo.ui.screens.DebtsScreen
 import io.github.h3yk0.cryo.ui.screens.GoalsArchiveScreen
 import io.github.h3yk0.cryo.ui.screens.InsightsScreen
 import io.github.h3yk0.cryo.ui.screens.WalletArchiveScreen
@@ -198,7 +197,8 @@ class ScreensTest {
     @Test fun insightsDark() = shot("16_analises_escuro", dark = true) { InsightsScreen() }
 
     @Config(qualifiers = "+w393dp-h1700dp-xxhdpi")
-    @Test fun debts() = shot("17_dividas") { DebtsScreen() }
+    // RF-PLA-01 (1.9): as dívidas moram em Planejar.
+    @Test fun debts() = shot("17_dividas") { PlanScreen(4) }
 
     @Config(qualifiers = "+w393dp-h1900dp-xxhdpi")
     @Test fun debtDetail() = shot("18_divida_detalhe") { DebtDetailScreen(1) }
@@ -212,7 +212,7 @@ class ScreensTest {
     @Test fun walletArchive() = shot("23_carteira_arquivados") { WalletArchiveScreen() }
 
     @Config(qualifiers = "+w393dp-h1700dp-xxhdpi")
-    @Test fun debtsDark() = shot("24_dividas_escuro", dark = true) { DebtsScreen() }
+    @Test fun debtsDark() = shot("24_dividas_escuro", dark = true) { PlanScreen(4) }
 
     @Config(qualifiers = "+w393dp-h1600dp-xxhdpi")
     @Test fun billsWithDebts() = shot("25_contas_fixas_com_parcelas") { PlanScreen(1) }

@@ -270,15 +270,19 @@ object PdfStatement {
             if (description.isEmpty()) description = pending.joinToString(" ").trim()
             val date = currentDate
             when {
-                date == null -> { skipped += SkippedLine(line, Res.s(R.string.importer_sem_data_antes)); continue }
+                date == null -> {
+                    // RF-IMP-25: o saldo e os totais do resumo do topo (antes da primeira data) também não são movimentação.
+                    val summary = Values.isBalanceOrTotal(description) || isSummary(description)
+                    skipped += SkippedLine(line, Res.s(R.string.importer_sem_data_antes), notMovement = summary); continue
+                }
                 description.isEmpty() -> { skipped += SkippedLine(line, Res.s(R.string.importer_valor_sem_descricao)); continue }
                 Values.isBalanceOrTotal(description) || isSummary(description) -> {
-                    skipped += SkippedLine(line, Res.s(R.string.importer_linha_saldo_total_ou)); pending.clear(); continue
+                    skipped += SkippedLine(line, Res.s(R.string.importer_linha_saldo_total_ou), notMovement = true); pending.clear(); continue
                 }
             }
             val cents = Values.amount(first.value.replace("−", "-"), decimalComma = style == Style.COMMA)
             if (cents == null) { skipped += SkippedLine(line, Res.s(R.string.importer_valor_ilegivel)); continue }
-            if (cents == 0L) { skipped += SkippedLine(line, Res.s(R.string.importer_valor_zero)); continue }
+            if (cents == 0L) { skipped += SkippedLine(line, Res.s(R.string.importer_valor_zero), notMovement = true); continue }
             found += Found(line, date!!, description, first, cents, section)
             pending.clear()
         }

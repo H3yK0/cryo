@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.EventRepeat
@@ -72,6 +73,7 @@ import io.github.h3yk0.cryo.domain.Res
 import io.github.h3yk0.cryo.domain.predict.MonthEnds
 import io.github.h3yk0.cryo.ui.LocalNav
 import io.github.h3yk0.cryo.ui.Routes
+import io.github.h3yk0.cryo.ui.components.keyboardSpace
 import io.github.h3yk0.cryo.ui.components.CardPadding
 import io.github.h3yk0.cryo.ui.components.CryoSection
 import io.github.h3yk0.cryo.ui.components.CryoTile
@@ -144,7 +146,8 @@ fun HomeScreen() {
 
     // RF-INI-16: sem botão flutuante; "Lançar" é o primeiro atalho.
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 24.dp)) {
+        // RNF-ACS-02 (issue #10, ERR-080): a lista acaba em cima do teclado; o "Anotar por frase" sobe para cima dele.
+        LazyColumn(Modifier.fillMaxSize().padding(pad).keyboardSpace(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 // RF-FES-01 a 07 (1.8, LA12): nas datas festivas, os enfeites no cabeçalho e, de vez em quando, o Papai Noel
                 // ou os fogos passando por cima (sem pegar o toque).
@@ -399,7 +402,7 @@ private fun homeTiles(l: Ledger, nav: io.github.h3yk0.cryo.ui.Navigator, hide: B
                 stringResource(R.string.home_debts), m, icon = Icons.Rounded.RequestQuote, iconColor = CryoTheme.colors.expense,
                 subtitle = next?.let { stringResource(R.string.home_tile_debt_next, it.debt.name, Dates.short(it.nextDue!!)) },
                 tone = if (ov.open.any { it.state == DebtState.OVERDUE }) tones.alert else null,
-                onClick = { nav.go(Routes.DEBTS) },
+                onClick = { nav.open(Routes.plan(4)) },
                 valueContent = { MoneyText(ov.total, style = MaterialTheme.typography.titleLarge) },
             )
         }
@@ -409,7 +412,8 @@ private fun homeTiles(l: Ledger, nav: io.github.h3yk0.cryo.ui.Navigator, hide: B
             CryoTile(
                 stringResource(R.string.home_investments), m, icon = Icons.Rounded.Savings, iconColor = CryoTheme.colors.income,
                 subtitle = stringResource(R.string.home_tile_yield, if (hide) Money.HIDDEN else Money.signed(l.totalYield)),
-                onClick = { nav.go(Routes.WALLET) },
+                // RF-PLA-01 (1.9): os investimentos moram em Planejar.
+                onClick = { nav.open(Routes.plan(3)) },
                 valueContent = { MoneyText(l.totalInvestments, style = MaterialTheme.typography.titleLarge) },
             )
         }
@@ -436,6 +440,8 @@ private const val MAX_ROWS = 4
 /** RF-INI-12: as ações mais usadas, na ordem do dia a dia. "Fatura" só aparece com cartão. */
 private fun homeShortcuts(l: Ledger, nav: io.github.h3yk0.cryo.ui.Navigator, onShopping: (() -> Unit)?): List<ShortcutItem> = listOfNotNull(
     ShortcutItem(Res.s(R.string.home_shortcut_new), Icons.Rounded.Add) { nav.go(Routes.txNew()) },
+    // RF-SIM-04: "Simular" logo depois de "Lançar" (pedido do Hanry: a simulação "pode assumir protagonismo na tela inicial").
+    ShortcutItem(Res.s(R.string.home_shortcut_simulate), Icons.Rounded.Calculate) { nav.go(Routes.SIMULATE) },
     ShortcutItem(Res.s(R.string.home_shortcut_import), Icons.Rounded.UploadFile) { nav.go(Routes.import()) },
     ShortcutItem(Res.s(R.string.home_shortcut_transfer), Icons.Rounded.SwapHoriz) { nav.go(Routes.txNew(TxType.TRANSFER)) },
     // RF-AVI-10: "Vou às compras" (o modo compras ao vivo).
@@ -446,7 +452,7 @@ private fun homeShortcuts(l: Ledger, nav: io.github.h3yk0.cryo.ui.Navigator, onS
     ShortcutItem(Res.s(R.string.home_shortcut_bills), Icons.Rounded.EventRepeat) { nav.open(Routes.plan(1)) },
     ShortcutItem(Res.s(R.string.home_shortcut_goals), Icons.Rounded.Savings) { nav.open(Routes.plan(2)) },
     ShortcutItem(Res.s(R.string.home_shortcut_budgets), Icons.Rounded.PieChart) { nav.open(Routes.plan(0)) },
-    ShortcutItem(Res.s(R.string.home_shortcut_debts), Icons.Rounded.RequestQuote) { nav.go(Routes.DEBTS) },
+    ShortcutItem(Res.s(R.string.home_shortcut_debts), Icons.Rounded.RequestQuote) { nav.open(Routes.plan(4)) },
 )
 
 private fun fmt(v: Long, hide: Boolean) = if (hide) Money.HIDDEN else Money.format(v)

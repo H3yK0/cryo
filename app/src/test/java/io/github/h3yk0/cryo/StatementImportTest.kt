@@ -7,8 +7,10 @@ import io.github.h3yk0.cryo.data.db.Account
 import io.github.h3yk0.cryo.data.db.CreditCard
 import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.data.db.TxType
+import io.github.h3yk0.cryo.domain.Res
 import io.github.h3yk0.cryo.domain.Snapshot
 import io.github.h3yk0.cryo.importer.BalanceCheck
+import io.github.h3yk0.cryo.importer.Cell
 import io.github.h3yk0.cryo.importer.Columns
 import io.github.h3yk0.cryo.importer.ImportPlanner
 import io.github.h3yk0.cryo.importer.ImportReport
@@ -224,6 +226,75 @@ class StatementImportTest {
         r as Result.NeedsColumns
         assertEquals("nome", r.table[0][0].text)
         assertEquals(listOf("Coluna 1", "Coluna 2"), Columns.headers(r.table, null))
+    }
+
+    /* ----------------------- RF-IMP-25: arquivo sem movimentações (ERR-082) ----------------------- */
+
+    /**
+     * ERR-082 (LA6 da 1.9, achado pelo Hanry): o CSV do Nubank de um período sem movimentações só tem o nome das colunas,
+     * e o Cryo abria "Escolher colunas", onde nenhuma escolha dava certo. Agora a leitura diz que o arquivo não tem
+     * movimentações e pede para exportar de novo. Arquivos inventados no mesmo formato (o de verdade nunca entra, ERR-010).
+     */
+    @Test fun arquivoSoComONomeDasColunas() {
+        val csvs = listOf(
+            "Data,Valor,Identificador,Descrição\n", // o do Nubank
+            "Data,Valor,Identificador,Descrição", // sem a quebra de linha no fim
+            "\uFEFFData;Valor;Identificador;Descrição\r\n\r\n", // com BOM e linhas em branco
+            "Banco Exemplo\nPeríodo: 01/09/2026 a 30/09/2026\n\nDia;Histórico;Entrou;Saiu\n", // o período tem datas
+            "Päivämäärä;Summa;Kuvaus\n", // colunas que o Cryo não conhece
+        )
+        for (csv in csvs) {
+            val r = read(csv)
+            assertEquals(csv, Result.Empty(StatementFormat.CSV, headerOnly = true), r)
+            assertEquals(Res.s(R.string.importer_so_nome_colunas), (r as Result.Empty).message)
+        }
+        // A planilha também, com o nome do banco e o período antes do cabeçalho.
+        val xlsx = Xlsx.write(
+            listOf(listOf("Banco Teste - Extrato"), listOf("Período: outubro de 2026"), emptyList(), listOf("Data", "Histórico", "Valor (R$)", "Saldo (R$)")),
+        )
+        assertEquals(Result.Empty(StatementFormat.XLSX, headerOnly = true), StatementReader.read(xlsx, today, false) { _, _ -> emptyList() })
+        // E o ".xls" que, por dentro, é uma página com a tabela.
+        assertEquals(
+            Result.Empty(StatementFormat.HTML, headerOnly = true),
+            read("<html><body><table><tr><th>Data</th><th>Histórico</th><th>Valor</th></tr></table></body></html>"),
+        )
+        // A tela "Escolher colunas" usa a mesma regra (aberta com um arquivo assim, ela diz o mesmo).
+        assertEquals(Result.Empty(StatementFormat.CSV, headerOnly = true), StatementReader.emptyTable(listOf(listOf(Cell("Data"), Cell("Valor"))), StatementFormat.CSV, null))
+    }
+
+    @Test fun periodoSemMovimentacoes() {
+        // Só linhas de saldo e de valor zero: o período não teve movimentação.
+        val saldos = read("Data;Descrição;Valor\n01/10/2026;Saldo anterior;1.000,00\n02/10/2026;Tarifa;0,00\n03/10/2026;Saldo do dia;1.000,00\n")
+        assertTrue("veio $saldos", saldos is Result.Empty && !saldos.headerOnly)
+        assertEquals(Res.s(R.string.importer_periodo_sem_movimentacoes), (saldos as Result.Empty).message)
+        // Linhas sem número nenhum também não são movimentação.
+        assertEquals(Result.Empty(StatementFormat.CSV, headerOnly = false), read("nome;cor\nbanana;amarela\nmaçã;vermelha\n"))
+        // O OFX sem nenhum lançamento (o saldo vai junto, para o relatório do modo desenvolvedor).
+        val ofx = read(
+            "OFXHEADER:100\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST><DTSTART>20261001<DTEND>20261003</BANKTRANLIST>" +
+                "<LEDGERBAL><BALAMT>1234.56<DTASOF>20261003</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>",
+        )
+        assertTrue("veio $ofx", ofx is Result.Empty && ofx.format == StatementFormat.OFX && !ofx.headerOnly)
+        assertEquals(123456L, (ofx as Result.Empty).statement?.balance)
+        // O PDF com o mesmo saldo no começo e no fim, sem nenhum lançamento (o resumo do topo não é movimentação).
+        val pdf = "%PDF-1.7".toByteArray()
+        val semMov = "01 DE OUTUBRO DE 2026 a 03 DE OUTUBRO DE 2026\nSaldo inicial 500,00\nTotal de entradas +0,00\n" +
+            "Total de saídas -0,00\nSaldo final do período 500,00\nMovimentações\nNão houve movimentações no período."
+        val rp = StatementReader.read(pdf, today, false) { _, _ -> listOf(semMov) }
+        assertTrue("veio $rp", rp is Result.Empty && rp.format == StatementFormat.PDF && !rp.headerOnly)
+    }
+
+    @Test fun semCertezaDeQueEstaVazioFicaComoAntes() {
+        // Um PDF sem os dois saldos, ou com saldos diferentes, pode ser um que o Cryo não leu direito: continua a mensagem
+        // de sempre ("Não encontrei movimentações"), e o relatório do modo desenvolvedor leva o começo dele (RF-DEV-06).
+        val pdf = "%PDF-1.7".toByteArray()
+        assertTrue(ok(StatementReader.read(pdf, today, false) { _, _ -> listOf("Extrato da conta\nConta corrente\nNada por aqui") }).lines.isEmpty())
+        val diferentes = "01 DE OUTUBRO DE 2026 a 03 DE OUTUBRO DE 2026\nSaldo inicial 500,00\nSaldo final do período 566,55\nMovimentações"
+        assertTrue(ok(StatementReader.read(pdf, today, false) { _, _ -> listOf(diferentes) }).lines.isEmpty())
+        // Valores que o Cryo não entendeu continuam pedindo as colunas: uma data que não é data...
+        assertTrue(read("Data;Valor\nontem;12,50\n") is Result.NeedsColumns)
+        // ... e uma linha deixada de fora por outro motivo não deixa o arquivo passar por vazio.
+        assertTrue(read("Data;Descrição;Valor\n01/10/2026;Saldo anterior;1.000,00\nsem data;Padaria;12,50\n") is Result.NeedsColumns)
     }
 
     @Test fun colunasEscolhidasPelaPessoa() {
@@ -682,6 +753,74 @@ class StatementImportTest {
         assertTrue(full.contains("PADARIA DO JOAO"))
         assertTrue(full.contains("joao-silva.ofx"))
         assertTrue(full.contains("Importadas depois da conferência: 1"))
+    }
+
+    /**
+     * RF-DEV-06 (LA5 da 1.9, ERR-084): quando a leitura falha, pede as colunas ou não acha movimentações, o relatório leva o
+     * começo do arquivo (antes, só o motivo). Na versão anônima, letras e números trocados: nada da pessoa sai dali.
+     */
+    @Test fun relatorioLevaOComecoDoArquivo() {
+        val at = java.time.LocalDateTime.of(2026, 10, 3, 9, 0)
+        val csv = "Banco Exemplo\nDia;Histórico;Entrou;Saiu\n01/10/2026;PIX DA MARIA SOUZA;;12,50\n02/10/2026;SALARIO;3.000,00;\n"
+        val p = StatementReader.preview(csv.toByteArray(), null) { _, _ -> error("não é PDF") }!!
+        assertEquals(StatementFormat.CSV, p.format)
+        assertEquals("UTF-8", p.encoding)
+        assertEquals(4, p.totalLines)
+        assertEquals("01/10/2026;PIX DA MARIA SOUZA;;12,50", p.lines[2])
+        val r = ImportReport.of("extrato maria.csv", csv.length.toLong(), at, null, "O Cryo pediu para escolher as colunas", p)
+        val full = r.text(anonymous = false, appVersion = "1.9")
+        assertTrue(full.contains(Res.s(R.string.report_comeco_arquivo, 4, 4)))
+        assertTrue(full.contains("3 | 01/10/2026;PIX DA MARIA SOUZA;;12,50"))
+        assertTrue(full.contains(Res.s(R.string.report_formato, "CSV")))
+        val anon = r.text(anonymous = true, appVersion = "1.9")
+        listOf("MARIA", "SOUZA", "Exemplo", "12,50", "3.000", "maria").forEach { assertFalse("vazou: $it", anon.contains(it)) }
+        assertTrue(anon.contains("3 | 99/99/9999;PIX DA XXXXX XXXXX;;99,99"))
+        assertTrue(anon.contains("2 | Dia;Histórico;"))
+
+        // O CSV só com o nome das colunas: as colunas aparecem, e os nomes comuns continuam na versão anônima.
+        val header = StatementReader.preview("Data,Valor,Identificador,Descrição\n".toByteArray(), null) { _, _ -> error("x") }!!
+        assertEquals(listOf("Data", "Valor", "Identificador", "Descrição"), header.columns)
+        assertTrue(
+            ImportReport.of("a.csv", 35, at, null, "vazio", header).text(true, "1.9")
+                .contains(Res.s(R.string.report_colunas, "Data | Valor | Identificador | Descrição")),
+        )
+
+        // O PDF: o texto das páginas, linha a linha; sem texto (foto) ou com senha, um começo vazio, sem erro.
+        val pdf = "%PDF-1.7".toByteArray()
+        val pp = StatementReader.preview(pdf, null) { _, _ -> listOf("Extrato da conta\n\n01 OUT 2026 PIX RECEBIDO JOAO 50,00") }!!
+        assertEquals(listOf("Extrato da conta", "01 OUT 2026 PIX RECEBIDO JOAO 50,00"), pp.lines)
+        assertTrue(ImportReport.of("a.pdf", 8, at, null, "x", pp).text(true, "1.9").contains("2 | 99 OUT 9999 PIX RECEBIDO XXXX 99,99"))
+        assertTrue(StatementReader.preview(pdf, null) { _, _ -> listOf("   ") }!!.lines.isEmpty())
+        val locked = StatementReader.preview(pdf, null) { _, _ -> throw PdfText.PasswordNeeded() }!!
+        assertTrue(locked.lines.isEmpty())
+        assertTrue(ImportReport.of("a.pdf", 8, at, null, "x", locked).text(false, "1.9").contains(Res.s(R.string.report_comeco_vazio)))
+
+        // O OFX numa linha só: uma etiqueta por linha; as etiquetas continuam na versão anônima, o conteúdo não.
+        val ofx = "OFXHEADER:100\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<TRNAMT>-12.50" +
+            "<MEMO>PIX MARIA</STMTTRN></BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>"
+        val po = StatementReader.preview(ofx.toByteArray(), null) { _, _ -> error("x") }!!
+        assertEquals(StatementFormat.OFX, po.format)
+        assertTrue(po.lines.containsAll(listOf("<STMTTRN>", "<TRNAMT>-12.50", "<MEMO>PIX MARIA")))
+        val anonOfx = ImportReport.of("a.ofx", 1, at, null, "x", po).text(true, "1.9")
+        assertTrue(anonOfx.contains("<TRNAMT>-99.99"))
+        assertTrue(anonOfx.contains("<MEMO>PIX XXXXX"))
+        assertFalse(anonOfx.contains("MARIA"))
+
+        // A planilha: as células de cada linha, e as colunas.
+        val px = StatementReader.preview(Xlsx.write(listOf(listOf("Data", "Histórico", "Valor"), listOf(d(1), "PADARIA", -12.5))), null) { _, _ -> emptyList() }!!
+        assertEquals(StatementFormat.XLSX, px.format)
+        assertEquals(listOf("Data", "Histórico", "Valor"), px.columns)
+        assertEquals("Data | Histórico | Valor", px.lines[0])
+        assertEquals(2, px.totalLines)
+
+        // Um arquivo grande: só o começo fica guardado, e o relatório diz quantas linhas faltaram.
+        val big = (1..500).joinToString("\n") { "linha $it;texto" }
+        val pb = StatementReader.preview(big.toByteArray(), null) { _, _ -> error("x") }!!
+        assertEquals(500, pb.totalLines)
+        assertEquals(io.github.h3yk0.cryo.importer.FilePreview.MAX_LINES, pb.lines.size)
+        assertTrue(ImportReport.of("a.csv", 1, at, null, "x", pb).text(false, "1.9").contains(Res.s(R.string.report_mais, 440)))
+        // Nada a mostrar de um arquivo vazio.
+        assertNull(StatementReader.preview(ByteArray(0), null) { _, _ -> error("x") })
     }
 
     @Test fun arquivosDeExemploSaoLidosDoJeitoCerto() {

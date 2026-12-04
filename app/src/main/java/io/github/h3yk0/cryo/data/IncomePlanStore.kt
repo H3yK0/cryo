@@ -7,6 +7,7 @@ import io.github.h3yk0.cryo.domain.Bucket
 import io.github.h3yk0.cryo.domain.IncomeGuess
 import io.github.h3yk0.cryo.domain.IncomePlanner
 import io.github.h3yk0.cryo.domain.PlanInputs
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * RF-ORC-07 (1.6): as escolhas da pessoa no orçamento pela renda (PRI-09: o que ela muda fica guardado e as contas seguem).
@@ -15,6 +16,9 @@ import io.github.h3yk0.cryo.domain.PlanInputs
  */
 class IncomePlanStore(ctx: Context, sandbox: Boolean) {
     private val prefs = ctx.getSharedPreferences(if (sandbox) "cryo_income_plan_teste" else "cryo_income_plan", Context.MODE_PRIVATE)
+
+    /** Muda a cada escolha guardada (RNF-EST-02: a tela da renda lê de novo, sem contador próprio). */
+    val version: StateFlow<Int> get() = PrefsWatch.changes(prefs)
 
     /** As escolhas, com o que o Cryo achou no lugar do que ela ainda não informou. A renda variável começa no mês mais fraco. */
     fun inputs(guess: IncomeGuess): PlanInputs = PlanInputs(
@@ -53,7 +57,7 @@ class IncomePlanStore(ctx: Context, sandbox: Boolean) {
         prefs.edit().putStringSet(BUCKETS, (others + "$categoryId:$tag").toSet()).apply()
     }
 
-    fun clear() = prefs.edit().clear().apply()
+    fun clear() = PrefsWatch.clearAll(prefs)
 
     private companion object {
         const val FIXED = "fixed"

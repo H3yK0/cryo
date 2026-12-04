@@ -3,12 +3,9 @@
 package io.github.h3yk0.cryo.data
 
 import android.content.Context
-import android.content.SharedPreferences
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * Modo desenvolvedor: ligado com 7 toques na versão do app (Ajustes › Sobre), como no Android.
@@ -34,16 +31,9 @@ class DevSettings(context: Context) {
             prefs.edit().putBoolean(KEY_SANDBOX, v).commit()
         }
 
-    /** O modo desenvolvedor, acompanhando as mudanças. */
+    /** O modo desenvolvedor, acompanhando as mudanças (pela fonte única dos arquivos de ajustes, RNF-EST-02). */
     val enabledFlow: Flow<Boolean>
-        get() = callbackFlow {
-            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                if (key == KEY_ENABLED || key == null) trySend(enabled)
-            }
-            trySend(enabled)
-            prefs.registerOnSharedPreferenceChangeListener(listener)
-            awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-        }.conflate().distinctUntilChanged()
+        get() = PrefsWatch.changes(prefs).map { enabled }.distinctUntilChanged()
 
     companion object {
         /** Também listado em data_extraction_rules.xml (fica fora do backup do Android). */

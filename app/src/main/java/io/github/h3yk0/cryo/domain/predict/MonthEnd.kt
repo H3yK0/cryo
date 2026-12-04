@@ -61,12 +61,24 @@ object MonthEnds {
     /** Quantos meses seguidos o mesmo dinheiro precisa ter entrado para contar como renda fixa. */
     const val FIXED_MONTHS = 3
 
-    fun of(l: Ledger): MonthEnd {
+    fun of(l: Ledger): MonthEnd = at(l, l.today.ym())
+
+    /**
+     * RF-SIM-02 (1.9): o fim de [month]: este mês (o mesmo número de [of], RF-PRV-10) ou um mês que vem, pelas mesmas regras
+     * e sem estimativa nenhuma. Num mês que vem nada aconteceu ainda: conta o que já está agendado nele (inclusive as
+     * parcelas das compras no cartão), as contas fixas que vencem nele, o que entra todo mês (reconhecido hoje, pelos 3
+     * meses completos antes deste), a parcela de cada dívida daquele mês e o que cada meta com prazo pede por mês. Não há
+     * gasto do dia a dia previsto. Um mês que já passou conta como este.
+     */
+    fun at(l: Ledger, month: YearMonth): MonthEnd {
         val today = l.today
-        val ym = today.ym()
+        val now = today.ym()
+        val ym = if (month.isBefore(now)) now else month
+        val ahead = ym.isAfter(now)
         val monthEnd = ym.atEndOfMonth()
         val txs = l.monthTxs(ym)
-        val monthly = monthlyIncome(l, ym)
+        // O salário e o que mais entra todo mês: sempre reconhecidos pelos meses completos antes do mês de hoje.
+        val monthly = monthlyIncome(l, now)
         val monthlyKeys = monthly.mapTo(HashSet()) { it.key }
 
         var inFixed = 0L; var inFixedPending = 0L; var inOther = 0L; var inOtherPending = 0L
@@ -126,13 +138,14 @@ object MonthEnds {
         // Parcelas de dívidas do mês que ainda faltam (o que já está agendado para elas já entrou acima).
         for (d in l.activeDebts) {
             val info = l.debtInfo(d)
-            val left = (info.pendingThisMonth - (scheduledDebt[d.id] ?: 0L)).coerceAtLeast(0L)
+            val due = if (ahead) debtDueIn(info, ym) else info.pendingThisMonth
+            val left = (due - (scheduledDebt[d.id] ?: 0L)).coerceAtLeast(0L)
             if (left > 0) { debts += left; debtsPending += left }
         }
 
         // Metas com prazo: o que falta guardar neste mês para chegar lá no prazo (o compromisso que a pessoa fez).
         for (g in l.activeGoals) {
-            val left = goalLeftThisMonth(l, g, txs)
+            val left = if (ahead) goalLeftIn(l, g, ym) else goalLeftThisMonth(l, g, txs)
             if (left > 0) { goals += left; goalsPending += left }
         }
 
@@ -148,9 +161,24 @@ object MonthEnds {
         val total = items.sumOf { it.amount }
         val income = items.filter { it.amount > 0 }.sumOf { it.amount }
         val expenses = -items.filter { it.amount < 0 }.sumOf { it.amount }
-        val remaining = ChronoUnit.DAYS.between(today, monthEnd).toInt().coerceAtLeast(0)
+        // Num mês que vem, o "por dia" vale para o mês inteiro.
+        val remaining = if (ahead) ym.lengthOfMonth() - 1 else ChronoUnit.DAYS.between(today, monthEnd).toInt().coerceAtLeast(0)
         val perDay = if (total > 0) total / (remaining + 1) else 0L
         return MonthEnd(ym, items, total, income, expenses, perDay, remaining)
+    }
+
+    /**
+     * RF-SIM-02: a parcela de uma dívida que vence em [ym], um mês que vem: 0 se já foi paga (adiantada) ou se não há
+     * parcela nele; a primeira em aberto, só o que falta dela; a última, só o que sobra da dívida.
+     */
+    private fun debtDueIn(info: io.github.h3yk0.cryo.domain.DebtInfo, ym: YearMonth): Long {
+        val i = io.github.h3yk0.cryo.domain.DebtMath.installmentIn(info, ym) ?: return 0L
+        if (i.paid) return 0L
+        if (i.payable) return info.nextAmount
+        val a = info.debt.installmentAmount
+        // Quantas parcelas inteiras vêm entre a primeira em aberto e esta (a primeira em aberto é a de número pagas + 1).
+        val between = i.number - info.installmentsPaid - 2
+        return (info.remaining - info.nextAmount - between.toLong() * a).coerceIn(0L, a)
     }
 
     /**
@@ -188,21 +216,42 @@ object MonthEnds {
      * guardada a parte do mês.
      */
     fun goalLeftThisMonth(l: Ledger, g: io.github.h3yk0.cryo.data.db.Goal, @Suppress("UNUSED_PARAMETER") monthTxs: List<Tx>): Long {
-        val deadline = g.deadline ?: return 0L
-        val start = l.today.ym().atDay(1)
-        fun net(t: Tx) = when (t.type) {
-            TxType.GOAL_IN -> t.amount
-            TxType.GOAL_OUT -> -t.amount
-            else -> 0L
-        }
-        // O que já estava guardado no começo do mês e o que entrou nela neste mês (o agendado também: ele já conta acima).
-        val history = l.goalHistory(g.id)
-        val savedAtStart = history.filter { it.date.isBefore(start) }.sumOf(::net)
-        val thisMonth = history.filter { !it.date.isBefore(start) && !it.date.isAfter(l.today.ym().atEndOfMonth()) }.sumOf(::net)
-        val missingAtStart = g.target - savedAtStart
-        if (missingAtStart <= 0) return 0L
-        val months = ChronoUnit.MONTHS.between(l.today.ym(), deadline.ym()).coerceAtLeast(0) + 1
-        val plan = (missingAtStart + months - 1) / months
+        val plan = goalPlan(l, g) ?: return 0L
+        val now = l.today.ym()
+        // O que entrou nela neste mês (o agendado também: ele já conta acima).
+        val thisMonth = l.goalHistory(g.id).filter { it.date.ym() == now }.sumOf(::goalNet)
         return (plan - thisMonth).coerceAtLeast(0L)
+    }
+
+    /**
+     * RF-SIM-02: o que a meta com prazo pede em [ym], um mês que vem: o mesmo plano por mês de [goalLeftThisMonth] até o
+     * mês do prazo (depois dele, nada), menos o que já está agendado para ela nesse mês.
+     */
+    private fun goalLeftIn(l: Ledger, g: io.github.h3yk0.cryo.data.db.Goal, ym: YearMonth): Long {
+        val deadline = g.deadline ?: return 0L
+        if (ym.isAfter(deadline.ym())) return 0L
+        val plan = goalPlan(l, g) ?: return 0L
+        val scheduled = l.goalHistory(g.id).filter { it.date.ym() == ym }.sumOf(::goalNet)
+        return (plan - scheduled).coerceAtLeast(0L)
+    }
+
+    /**
+     * O plano por mês de uma meta com prazo: o que faltava no começo deste mês ÷ os meses até o prazo, contando este.
+     * Null sem prazo ou com a meta já cumprida no começo do mês.
+     */
+    private fun goalPlan(l: Ledger, g: io.github.h3yk0.cryo.data.db.Goal): Long? {
+        val deadline = g.deadline ?: return null
+        val start = l.today.ym().atDay(1)
+        val savedAtStart = l.goalHistory(g.id).filter { it.date.isBefore(start) }.sumOf(::goalNet)
+        val missingAtStart = g.target - savedAtStart
+        if (missingAtStart <= 0) return null
+        val months = ChronoUnit.MONTHS.between(l.today.ym(), deadline.ym()).coerceAtLeast(0) + 1
+        return (missingAtStart + months - 1) / months
+    }
+
+    private fun goalNet(t: Tx) = when (t.type) {
+        TxType.GOAL_IN -> t.amount
+        TxType.GOAL_OUT -> -t.amount
+        else -> 0L
     }
 }

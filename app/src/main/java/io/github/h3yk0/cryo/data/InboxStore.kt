@@ -3,7 +3,6 @@
 package io.github.h3yk0.cryo.data
 
 import android.content.Context
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -14,8 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class InboxStore(ctx: Context, sandbox: Boolean, private val hasher: (String) -> String) {
     private val prefs = ctx.getSharedPreferences(if (sandbox) "cryo_inbox_teste" else "cryo_inbox", Context.MODE_PRIVATE)
-    private val _version = MutableStateFlow(0)
-    val version: StateFlow<Int> = _version
+    val version: StateFlow<Int> get() = PrefsWatch.changes(prefs)
 
     /** Os códigos vistos (lidos uma vez por chamada: a lista é pequena). */
     private fun seenCodes(): Map<String, Long> = prefs.getStringSet(SEEN, emptySet()).orEmpty().mapNotNull { e ->
@@ -35,14 +33,10 @@ class InboxStore(ctx: Context, sandbox: Boolean, private val hasher: (String) ->
         val codes = seenCodes().filterValues { today - it <= KEEP_DAYS }.toMutableMap()
         for (k in keys) codes[hasher(PREFIX + k)] = today
         prefs.edit().putStringSet(SEEN, codes.map { (c, d) -> "$c|$d" }.toSet()).apply()
-        _version.value++
     }
 
     /** "Apagar todos os dados" também esquece os avisos vistos. */
-    fun clear() {
-        prefs.edit().clear().apply()
-        _version.value++
-    }
+    fun clear() = PrefsWatch.clearAll(prefs)
 
     private companion object {
         const val SEEN = "seen"

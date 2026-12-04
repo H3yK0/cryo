@@ -2,6 +2,24 @@
 
 [English](../CHANGELOG.md) · **Português**
 
+## 1.9 — as mudanças na hora, simular compras, notas no lançamento e Planejar em cinco partes
+
+**Primeiro as correções** (achadas no teste da 1.8; várias vinham de versões anteriores)
+- **As mudanças aparecem na hora.** Um ajuste, a língua, a moeda ou "Esconder valores": o app inteiro acompanha na mesma hora, sem precisar sair da tela, limpar o cache ou forçar a parada do Cryo. Cada ajuste agora tem uma fonte só, e toda tela aberta fica sabendo da mudança
+- **A língua acompanha você**, trocada no Cryo, no celular ou na página de idioma dos apps do Android 13+: as frases do Cryo, os canais de aviso, o widget e a notificação do modo compras mudam juntos
+- **O teclado não cobre mais o que você escreve** (issue #10): o "Anotar por frase" no fim do Início e toda lista com campo de texto abrem espaço para ele
+- **A carteira de dinheiro nunca fica negativa.** Ela funciona como a carteira do bolso: entrou, soma; saiu, tira. Se saiu mais do que foi anotado, ela mostra zero e o extrato dela marca o que faltou anotar; editar a conta corrige pelo saldo inicial ou com um "Ajuste do saldo" de hoje
+- **Importação**: um arquivo sem movimentações (só com o nome das colunas) agora explica como exportar de novo, em vez de prender você em "Escolher colunas"; "Escolher colunas" mostra o Identificador (opcional); e o relatório da leitura de um arquivo que não deu para ler leva o começo do arquivo (anonimizado na versão anônima), para que um PDF ou OFX que falhe possa ser consertado
+- **O horário do lembrete**: a folha abre com o relógio pronto, as sugestões só mexem no relógio e nada é salvo antes do "Salvar"; qualquer hora e minuto, no relógio de 12 ou de 24 horas, conforme a língua
+- "Esconder valores" agora esconde também os valores das frases do Cryo na central de avisos e no destaque do Início; o primeiro som toca; e o aviso da permissão das notificações some assim que você volta dos Ajustes do Android
+
+**Novidades**
+- **Simular compras**: anote uma ou várias compras que você pensa fazer (no cartão ou na conta, à vista ou parceladas, neste mês ou até dois anos à frente) e veja na hora se elas cabem no fim do mês: "Cabe: no fim de dezembro sobram R$ 200" ou "Não cabe… Em 3 parcelas no cartão, cabe". "Como cheguei nesse número" mostra cada mês com e sem as compras, os orçamentos, as faturas do cartão e quanto o parcelado custa a mais. Nada é gravado; quando você decidir, "Lançar" ou "Virar conta fixa" abre o formulário já preenchido. É o atalho "Simular" do Início, logo depois de "Lançar", e um botão em Planejar › Orçamentos
+- **Notas no lançamento** (issue #12): "Adicionar nota" na folha do lançamento rápido; no Extrato, o lançamento com nota mostra o iconezinho de nota e o começo dela
+- **Botão do meio da barra** (issue #11): em Ajustes › Aparência, escolha Voz (como sempre: tocar fala, segurar escreve) ou Escrever (+): tocar escreve, segurar fala
+- **Transferência entre as suas contas na importação**: a linha que parece ir para (ou vir de) outra conta sua pergunta "Isso foi para a sua conta X?". Com "Sim", ela entra como transferência, que não conta como gasto nem como renda; se o outro lado já estava no Cryo, ele vira essa transferência, sem um lançamento repetido. A resposta vale para os próximos extratos e fica guardada só como uma impressão digital codificada, nunca como o número do documento
+- **Planejar em cinco partes**: Orçamentos · Contas fixas · Metas · Investimentos · Dívidas, numa fileira de caixinhas quadradas de cantos redondos. Investimentos e Dívidas saíram da Carteira, que fica com o Patrimônio, as Contas e os Cartões; as linhas do Patrimônio levam à parte certa, e o Voltar traz de volta
+
 ## 1.8 — as suas cores, datas festivas, um widget com cara nova e o Voltar com memória
 
 **As suas cores**

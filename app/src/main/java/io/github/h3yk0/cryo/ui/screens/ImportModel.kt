@@ -15,15 +15,19 @@ import io.github.h3yk0.cryo.AppContainer
 import io.github.h3yk0.cryo.data.SafFiles
 import io.github.h3yk0.cryo.data.db.CategoryKind
 import io.github.h3yk0.cryo.data.db.CreditCard
+import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.data.db.TxType
 import io.github.h3yk0.cryo.domain.Ledger
 import io.github.h3yk0.cryo.domain.Snapshot
 import io.github.h3yk0.cryo.importer.BalanceCheck
 import io.github.h3yk0.cryo.importer.ColumnMap
 import io.github.h3yk0.cryo.importer.ImportPlanner
+import io.github.h3yk0.cryo.importer.FilePreview
 import io.github.h3yk0.cryo.importer.ImportReport
 import io.github.h3yk0.cryo.importer.ImportRow
 import io.github.h3yk0.cryo.importer.ImportTarget
+import io.github.h3yk0.cryo.importer.OwnHints
+import io.github.h3yk0.cryo.importer.OwnTransfers
 import io.github.h3yk0.cryo.importer.PdfText
 import io.github.h3yk0.cryo.importer.RowFlag
 import io.github.h3yk0.cryo.importer.SampleFiles
@@ -60,6 +64,8 @@ class ImportModel(
             val count: Int, val ids: List<Long>, val target: ImportTarget, val undone: Boolean = false,
             /** RF-IMP-24: quanto o saldo inicial da conta foi acertado por causa desta importação (0 = nada). */
             val shift: Long = 0,
+            /** RF-IMP-27: como estavam os lançamentos que viraram transferência (o outro lado que já estava no Cryo). */
+            val converted: List<Tx> = emptyList(),
         ) : Step
     }
 
@@ -78,6 +84,9 @@ class ImportModel(
         val pairedSet: Boolean = false,
         /** RF-CFX-02: a pessoa disse se a linha é (ou não é) o pagamento da conta fixa sugerida. */
         val payBill: Boolean? = null,
+        /** RF-IMP-27: a pessoa respondeu se é transferência entre as contas dela: a outra conta, ou null = não é. */
+        val ownTo: Long? = null,
+        val ownSet: Boolean = false,
     )
 
     var step: Step by mutableStateOf(Step.Pick)
@@ -104,6 +113,8 @@ class ImportModel(
     private var password: String? = null
     private var columns: ColumnMap? = null
     private var planned: List<ImportRow> = emptyList()
+    /** Os dados da última conferência (RF-IMP-27: para achar o outro lado das transferências entre as contas da pessoa). */
+    private var planSnap: Snapshot? = null
     private val edits = HashMap<Int, RowEdit>()
     private var preset: ImportTarget? = null
 
@@ -172,13 +183,14 @@ class ImportModel(
                     return
                 }
                 if (st.lines.isEmpty()) {
-                    report(st, Res.s(R.string.import_nenhuma_movimentacao_encontrada))
+                    val start = preview(data)
                     if (chosen != null) {
+                        report(st, Res.s(R.string.import_nenhuma_movimentacao_encontrada), preview = start)
                         // Colunas escolhidas pela pessoa que não renderam nada: volta para ela escolher de novo.
                         error = Res.s(R.string.import_com_essas_colunas_nenhuma)
                         step = lastColumns ?: Step.Pick
                     } else {
-                        fail(Res.s(R.string.import_nao_encontrei_movimentacoes_nesse), st)
+                        fail(Res.s(R.string.import_nao_encontrei_movimentacoes_nesse), st, preview = start)
                     }
                     return
                 }
@@ -186,15 +198,24 @@ class ImportModel(
                 startReview(st)
             }
             is StatementReader.Result.NeedsColumns -> {
-                report(null, Res.s(R.string.import_cryo_pediu_para_escolher))
+                report(null, Res.s(R.string.import_cryo_pediu_para_escolher), preview = preview(data))
                 Step.Columns(result.table, result.format, result.guess).also { lastColumns = it; step = it }
             }
             StatementReader.Result.NeedsPassword -> {
                 step = Step.Password(retry = password != null)
             }
-            is StatementReader.Result.Failed -> fail(result.message)
+            // RF-IMP-25 (ERR-082): o arquivo não tem movimentação nenhuma; a mensagem diz o que fazer (exportar de novo).
+            is StatementReader.Result.Empty -> fail(result.message, result.statement, preview = preview(data))
+            is StatementReader.Result.Failed -> fail(result.message, preview = preview(data))
         }
     }
+
+    /**
+     * RF-DEV-06 (LA5 da 1.9, ERR-084): o começo do arquivo para o relatório, quando a leitura não deu certo. Só com o modo
+     * desenvolvedor (o relatório só existe com ele) e fora da linha principal (um PDF ou uma planilha grande demoram).
+     */
+    private suspend fun preview(data: ByteArray): FilePreview? =
+        if (!c.dev.enabled) null else withContext(Dispatchers.Default) { StatementReader.preview(data, password, pdfPages) }
 
     private var lastColumns: Step.Columns? = null
 
@@ -220,26 +241,27 @@ class ImportModel(
         statement = null
         rows = emptyList()
         planned = emptyList()
+        planSnap = null
         edits.clear()
         lastColumns = null
     }
 
-    private fun fail(message: String, st: Statement? = null, size: Long? = null) {
-        report(st, message, size)
+    private fun fail(message: String, st: Statement? = null, size: Long? = null, preview: FilePreview? = null) {
+        report(st, message, size, preview)
         bytes = null
         step = Step.Pick
         error = message
     }
 
     /** Guarda como o arquivo foi lido, para o relatório do modo desenvolvedor (só com ele ligado). */
-    private fun report(st: Statement?, message: String?, size: Long? = null) {
+    private fun report(st: Statement?, message: String?, size: Long? = null, preview: FilePreview? = null) {
         if (!c.dev.enabled) {
             c.lastImport.value = null
             return
         }
         c.lastImport.value = ImportReport.of(
             fileName = fileName, size = size ?: bytes?.size?.toLong() ?: 0, at = LocalDateTime.now(),
-            statement = st, message = message,
+            statement = st, message = message, preview = preview,
         )
     }
 
@@ -281,12 +303,31 @@ class ImportModel(
         target = nt
         invert = inv
         autoInverted = inv
-        val result = withContext(Dispatchers.Default) { Ledger(snap, today()).let { lg -> ImportPlanner.plan(st, nt, snap, lg.learnedCategories, inv, lg.categoryModel, alias = { d -> c.engineStore.billAlias(d) }) } }
+        val hints = ownHints()
+        val result = withContext(Dispatchers.Default) { Ledger(snap, today()).let { lg -> ImportPlanner.plan(st, nt, snap, lg.learnedCategories, inv, lg.categoryModel, alias = { d -> c.engineStore.billAlias(d) }, own = hints) } }
         planned = result
-        rows = result.map(::applyEdit)
+        planSnap = snap
+        show()
         syncBalance(st, nt, snap)
         planning = false
         step = Step.Review
+    }
+
+    /**
+     * RF-IMP-27: o nome do Perfil e o que a pessoa já confirmou para reconhecer as transferências entre as contas dela
+     * (as descrições e os documentos, só como HMAC: o Cryo pergunta "isto já foi confirmado?", nunca guarda o texto).
+     */
+    private suspend fun ownHints(): OwnHints = OwnHints(
+        profileName = c.settings.current().userName,
+        alias = { d -> c.engineStore.ownAlias(d) },
+        isMine = { d -> c.engineStore.isMyDocument(d) },
+    )
+
+    /** As linhas como a pessoa vê: o plano com o que ela mudou e, nas transferências dela, o outro lado que já está no Cryo. */
+    private fun show() {
+        val t = target
+        val all = planned.map(::applyEdit)
+        rows = if (t == null) all else OwnTransfers.pairOthers(all, planSnap?.txs.orEmpty(), t)
     }
 
     /** No cartão: a fatura sugerida e se os sinais precisam virar (faturas que listam as compras como positivas). */
@@ -309,9 +350,11 @@ class ImportModel(
         planning = true
         planJob = viewModelScope.launch {
             val snap = snapshot()
-            val result = withContext(Dispatchers.Default) { Ledger(snap, today()).let { lg -> ImportPlanner.plan(st, t, snap, lg.learnedCategories, inv, lg.categoryModel, alias = { d -> c.engineStore.billAlias(d) }) } }
+            val hints = ownHints()
+            val result = withContext(Dispatchers.Default) { Ledger(snap, today()).let { lg -> ImportPlanner.plan(st, t, snap, lg.learnedCategories, inv, lg.categoryModel, alias = { d -> c.engineStore.billAlias(d) }, own = hints) } }
             planned = result
-            rows = result.map(::applyEdit)
+            planSnap = snap
+            show()
             syncBalance(st, t, snap)
             planning = false
         }
@@ -348,12 +391,23 @@ class ImportModel(
         if (e.pairedSet && r.canBeInvoicePayment) r = r.copy(pairedId = e.paired)
         if (e.selected != null && e.selectedFlag == r.flag) r = r.copy(selected = e.selected)
         if (e.payBill != null && r.bill != null) r = r.copy(payBill = e.payBill)
+        // RF-IMP-27: só numa linha comum do extrato de uma conta, e só para uma conta que ainda existe e não é esta.
+        // Uma conta que deixou de servir (virou o destino da importação, foi arquivada) desfaz a escolha, sem virar um "Não".
+        if (e.ownSet && canBeOwn(r)) {
+            val to = e.ownTo
+            val valid = to == null || to != target?.accountId && planSnap?.accounts?.any { it.id == to && !it.archived } != false
+            if (valid) r = r.copy(ownTo = to, ownNo = to == null)
+        }
         return r
     }
 
+    /** RF-IMP-27: a linha pode ser transferência entre as contas da pessoa (uma entrada ou saída comum no extrato de uma conta). */
+    fun canBeOwn(r: ImportRow): Boolean =
+        target?.isCard == false && r.flag == RowFlag.NONE && !r.canBeInvoicePayment && (r.type == TxType.EXPENSE || r.type == TxType.INCOME)
+
     private fun edit(index: Int, change: (RowEdit) -> RowEdit) {
         edits[index] = change(edits[index] ?: RowEdit())
-        rows = planned.map(::applyEdit)
+        show()
     }
 
     fun toggle(index: Int) {
@@ -365,7 +419,19 @@ class ImportModel(
     fun selectAll(selected: Boolean) {
         if (planning) return
         planned.forEach { r -> edits[r.index] = (edits[r.index] ?: RowEdit()).copy(selected = selected, selectedFlag = r.flag) }
-        rows = planned.map(::applyEdit)
+        show()
+    }
+
+    /**
+     * RF-IMP-27: a resposta à pergunta "Isso foi para a sua conta X?" na própria linha. "Sim" leva a linha para a conta
+     * sugerida (sem conta sugerida, a tela abre a folha para escolher); "Não" tira a pergunta, e a linha entra como antes.
+     */
+    fun answerOwn(index: Int, yes: Boolean) {
+        if (planning) return
+        val row = rows.firstOrNull { it.index == index } ?: return
+        val to = row.own?.accountId
+        if (yes && to == null) return
+        edit(index) { it.copy(ownSet = true, ownTo = if (yes) to else null, selected = true, selectedFlag = row.flag) }
     }
 
     /**
@@ -373,7 +439,12 @@ class ImportModel(
      * [categoryKind]: de que tipo era a lista de categorias na tela (se a linha virou de tipo nesse meio-tempo,
      * a categoria escolhida não vale).
      */
-    fun saveRow(index: Int, description: String, categoryId: Long?, categoryKind: CategoryKind, paired: Long?, selected: Boolean, payBill: Boolean? = null) {
+    fun saveRow(
+        index: Int, description: String, categoryId: Long?, categoryKind: CategoryKind, paired: Long?, selected: Boolean, payBill: Boolean? = null,
+        /** RF-IMP-27: a outra conta escolhida na folha (null = não é transferência); só vale se [ownTouched]. */
+        ownTo: Long? = null,
+        ownTouched: Boolean = false,
+    ) {
         val row = rows.firstOrNull { it.index == index } ?: return
         edit(index) {
             it.copy(
@@ -385,6 +456,8 @@ class ImportModel(
                 paired = paired,
                 pairedSet = row.canBeInvoicePayment,
                 payBill = payBill ?: it.payBill,
+                ownTo = if (ownTouched) ownTo else it.ownTo,
+                ownSet = ownTouched || it.ownSet,
             )
         }
     }
@@ -403,6 +476,9 @@ class ImportModel(
     /** RF-CFX-02: linhas marcadas que são (ou parecem ser) pagamento de conta fixa. */
     val billRows: Int get() = rows.count { it.selected && it.bill != null }
 
+    /** RF-IMP-27: linhas com a pergunta "Isso foi para a sua conta X?" ainda sem resposta. */
+    val ownQuestions: Int get() = rows.count { it.asksOwn }
+
     /* ------------------------------------- importar ------------------------------------ */
 
     fun import() {
@@ -416,19 +492,36 @@ class ImportModel(
                 val cards = snap.cards.associateBy { it.id }
                 val card = t.cardId?.let { cards[it] }
                 val now = System.currentTimeMillis()
-                val txs = chosen.map { ImportPlanner.toTx(it, t, card, now, cards) }
-                val ids = c.repo.importTxs(txs)
+                // RF-IMP-27: a transferência cujo outro lado já está no Cryo (na outra conta, como entrada ou saída comum)
+                // não cria nada novo: o lançamento que já existia vira a transferência, e o desfazer o devolve como era.
+                val others = chosen.mapNotNull { r -> r.ownOther?.takeIf { r.isOwnTransfer }?.let { o -> o to OwnTransfers.convert(r, t, o) } }
+                val txs = chosen.filter { !(it.isOwnTransfer && it.ownOther != null) }.map { ImportPlanner.toTx(it, t, card, now, cards) }
+                val ids = c.repo.importTxs(txs, others.map { it.second })
                 // RF-CFX-04: o nome que o banco usa passa a valer para a conta fixa que a pessoa confirmou.
                 for (r in chosen) {
                     val b = r.bill?.bill ?: continue
                     if (r.payBill && !BillMatcher.sameName(b.name, r.line.description)) c.engineStore.learnBill(r.line.description, b.id)
                 }
-                c.lastImport.value = c.lastImport.value?.copy(imported = ids.size)
+                // RF-IMP-27: a resposta vale para a próxima importação (a descrição e os documentos dela, só como HMAC).
+                // Vale a descrição do banco, não a que a pessoa escreveu na folha: é a do banco que volta no próximo extrato.
+                val bank = planned.associate { it.index to it.line.description }
+                for (r in chosen) {
+                    val desc = bank[r.index] ?: r.line.description
+                    val to = r.ownTo
+                    if (to != null) {
+                        c.engineStore.learnOwn(desc, to)
+                        c.engineStore.learnDocuments(OwnTransfers.documents(desc))
+                    } else if (r.ownNo && r.own != null) {
+                        c.engineStore.learnOwn(desc, OwnTransfers.NOT_OWN)
+                    }
+                }
+                val count = ids.size + others.size
+                c.lastImport.value = c.lastImport.value?.copy(imported = count)
                 // RF-IMP-24: o extrato diz quanto havia na conta antes dele? O Cryo passa a partir do mesmo ponto,
                 // sozinho. A tela final mostra o que foi feito e deixa desfazer (PRI-09).
                 val shift = statement?.let { st -> t.accountId?.let { BalanceCheck.autoShift(st, snap, it) } } ?: 0L
                 if (shift != 0L) c.repo.shiftBalance(t.accountId!!, shift)
-                step = Step.Done(ids.size, ids, t, shift = shift)
+                step = Step.Done(count, ids, t, shift = shift, converted = others.map { it.first })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -483,7 +576,7 @@ class ImportModel(
         busy = true
         viewModelScope.launch {
             try {
-                c.repo.undoImport(d.ids)
+                c.repo.undoImport(d.ids, restore = d.converted)
                 // O acerto de saldo veio com esta importação: sai junto com ela.
                 if (d.shift != 0L) d.target.accountId?.let { c.repo.shiftBalance(it, -d.shift) }
                 c.lastImport.value = c.lastImport.value?.copy(imported = 0)

@@ -31,6 +31,8 @@ data class ImportReport(
     /** Quantas movimentações e linhas de fora o arquivo tinha ao todo. */
     val totalLines: Int = statement?.lines?.size ?: 0,
     val totalSkipped: Int = statement?.skipped?.size ?: 0,
+    /** RF-DEV-06: o começo do arquivo, quando a leitura falhou, pediu as colunas ou não achou movimentações. */
+    val preview: FilePreview? = null,
 ) {
     fun text(anonymous: Boolean, appVersion: String): String = buildString {
         fun a(s: String) = if (anonymous) anonymize(s) else s
@@ -70,6 +72,19 @@ data class ImportReport(
             st.skipped.take(MAX_LINES).forEach { appendLine("  · ${it.reason}: ${a(it.source.take(MAX_SOURCE))}") }
             if (totalSkipped > MAX_LINES) appendLine(Res.s(R.string.report_mais, totalSkipped - MAX_LINES))
         }
+        // RF-DEV-06 (LA5 da 1.9, ERR-084): o começo do arquivo, com a mesma troca de letras e números da versão anônima.
+        preview?.let { p ->
+            appendLine()
+            if (p.lines.isEmpty()) appendLine(Res.s(R.string.report_comeco_vazio))
+            else appendLine(Res.s(R.string.report_comeco_arquivo, p.lines.size, p.totalLines))
+            if (st == null) {
+                p.format?.let { appendLine(Res.s(R.string.report_formato, it.label)) }
+                p.encoding?.let { appendLine(Res.s(R.string.importer_codificacao, it)) }
+            }
+            if (p.columns.isNotEmpty()) appendLine(Res.s(R.string.report_colunas, p.columns.joinToString(" | ") { a(it) }))
+            p.lines.forEachIndexed { i, l -> appendLine("  ${i + 1} | ${a(l)}") }
+            if (p.totalLines > p.lines.size) appendLine(Res.s(R.string.report_mais, p.totalLines - p.lines.size))
+        }
         message?.let {
             appendLine()
             appendLine(Res.s(R.string.report_resultado, it))
@@ -88,13 +103,16 @@ data class ImportReport(
         private val QUOTED = Regex("\"([^\"]*)\"")
 
         /** Monta o relatório guardando só as primeiras linhas do extrato. */
-        fun of(fileName: String, size: Long, at: LocalDateTime, statement: Statement?, message: String?): ImportReport =
+        fun of(
+            fileName: String, size: Long, at: LocalDateTime, statement: Statement?, message: String?, preview: FilePreview? = null,
+        ): ImportReport =
             ImportReport(
                 fileName = fileName, size = size, at = at,
                 statement = statement?.copy(lines = statement.lines.take(MAX_LINES), skipped = statement.skipped.take(MAX_LINES)),
                 message = message,
                 totalLines = statement?.lines?.size ?: 0,
                 totalSkipped = statement?.skipped?.size ?: 0,
+                preview = preview,
             )
 
         /** Extensões que podem aparecer no relatório anônimo (qualquer outra coisa depois do ponto pode ser um nome). */
@@ -112,6 +130,26 @@ data class ImportReport(
             "lancamentos", "documento", "cashback", "anuidade", "seguro", "encargos", "limite", "minimo", "vencimento",
             "automatico", "conta", "agencia", "banco", "extrato", "periodo", "c", "d", "cd", "dc", "id", "title", "amount",
             "date", "description", "brl", "qrcode", "qr", "code", "online", "internacional", "nacional", "tipo", "natureza",
+            // RF-DEV-06: nomes de colunas comuns e as palavras do resumo do PDF (o começo do arquivo vai no relatório).
+            "identificador", "codigo", "transacao", "transacoes", "categoria", "estabelecimento", "moeda", "cotacao",
+            "detalhe", "detalhes", "observacao", "observacoes", "referencia", "numero", "parcelas", "nome", "titular",
+            "portador", "inicial", "movimentacao", "movimentacoes", "liquido", "pagina", "cpf", "cnpj", "credit", "debit",
+            "balance", "reference", "details", "category", "merchant", "currency", "posted", "transaction", "type", "status",
+            "notes", "number",
+            // Os meses (as datas por extenso dos PDFs: "03 NOV 2026", "01 de novembro de 2026"). Os que também são nomes
+            // de gente ("Marco", "April", "May", "June", "August") continuam trocados: o relatório anônimo nunca mostra um nome.
+            "janeiro", "fevereiro", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro",
+            "dezembro", "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez", "january",
+            "february", "march", "july", "september", "october", "november", "december", "feb", "apr", "aug", "sep", "oct",
+            "dec",
+            // As etiquetas do OFX: a estrutura do arquivo, sem nada da pessoa (o que vem depois delas continua trocado).
+            "ofx", "ofxheader", "ofxsgml", "version", "security", "none", "encoding", "usascii", "utf", "charset",
+            "compression", "oldfileuid", "newfileuid", "signonmsgsrsv", "sonrs", "severity", "info", "dtserver", "language",
+            "fi", "org", "fid", "bankmsgsrsv", "stmttrnrs", "trnuid", "stmtrs", "curdef", "bankacctfrom", "bankid",
+            "branchid", "acctid", "accttype", "checking", "savings", "banktranlist", "dtstart", "dtend", "stmttrn",
+            "trntype", "dtposted", "dtuser", "trnamt", "fitid", "checknum", "refnum", "memo", "name", "ledgerbal", "balamt",
+            "dtasof", "availbal", "creditcardmsgsrsv", "ccstmttrnrs", "ccstmtrs", "ccacctfrom", "xfer", "other",
+            "payment", "fee", "srvchg", "dep", "atm", "pos", "cash", "directdep", "directdebit", "repeatpmt", "xml",
         )
 
         /** "PIX ENVIADO JOAO 12,50" -> "PIX ENVIADO XXXX 99,99". */
@@ -149,5 +187,26 @@ data class ImportReport(
             bytes < 1024 * 1024 -> String.format(java.util.Locale.ROOT, "%.1f KB", bytes / 1024.0).replace('.', ',')
             else -> String.format(java.util.Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024)).replace('.', ',')
         }
+    }
+}
+
+/**
+ * RF-DEV-06 (LA5 da 1.9, ERR-084): o começo do arquivo, para o relatório de quando a leitura falha, pede as colunas ou não
+ * acha movimentações (antes ele saía só com o motivo, sem nada do arquivo, e não dava para descobrir o que mudar no
+ * leitor). [lines]: as primeiras linhas como estão no arquivo (no PDF, o texto das páginas; na planilha, as células
+ * separadas por " | "; no OFX, uma etiqueta por linha); [totalLines]: quantas linhas com texto ele tem; [columns]: os nomes
+ * das colunas, quando o Cryo achou o cabeçalho. A versão anônima troca letras e números, como no resto do relatório.
+ */
+data class FilePreview(
+    val format: StatementFormat?,
+    val encoding: String? = null,
+    val totalLines: Int = 0,
+    val columns: List<String> = emptyList(),
+    val lines: List<String> = emptyList(),
+) {
+    companion object {
+        /** Linhas guardadas do começo do arquivo e o tamanho máximo de cada uma. */
+        const val MAX_LINES = 60
+        const val MAX_LINE = 200
     }
 }

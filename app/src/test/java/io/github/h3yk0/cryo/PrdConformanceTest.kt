@@ -283,6 +283,28 @@ class PrdConformanceTest {
         assertTrue("CryoSheet precisa manter a folha abaixo da barra de status", sheet.contains("windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))"))
     }
 
+    /**
+     * RNF-EST-02 (LA13 da 1.9, ERR-073): todo arquivo de ajustes fora do banco avisa as telas pela fonte única
+     * (`PrefsWatch`), para nenhuma tela ficar com uma cópia velha. Fica de fora só o que tem motivo escrito aqui.
+     */
+    @Test fun ajustesForaDoBancoAvisamAsTelas() {
+        val allowed = mapOf(
+            "data/LocaleSettings.kt" to "trocar a língua ou a moeda recria a tela inteira (RF-LNG-12)",
+            "data/Vault.kt" to "só guarda chaves, nenhuma tela mostra",
+            "data/EngineStore.kt" to "uma cópia só por conjunto de dados, com fluxos próprios (options, inflationFlow)",
+            "data/BackupCrypto.kt" to "uma cópia só por conjunto de dados, com fluxo próprio (enabled)",
+            "data/FestiveStore.kt" to "só o sorteio das animações das festas, nenhuma tela mostra",
+            "data/WidgetPrefs.kt" to "a escolha de cada widget: a tela de editar é dela e o widget é atualizado ao salvar",
+            "data/AppIcons.kt" to "só o último ícone comum, nenhuma tela mostra",
+            "notify/Shopping.kt" to "a sessão de compras já é um fluxo do próprio objeto (session)",
+        )
+        val found = kotlinFiles(main).filter { it.readText().contains("getSharedPreferences(") }.map { it.relativeTo(main).path }
+        val missing = found.filter { it !in allowed && !File(main, it).readText().contains("PrefsWatch") }
+        assertEquals("Arquivo de ajustes sem PrefsWatch: as telas não saberiam das mudanças (RNF-EST-02, ERR-073)", emptyList<String>(), missing)
+        // A lista de exceções não pode guardar arquivos que já não existem (ela encolhe junto com o código).
+        assertEquals("Exceção para arquivo que já não lê ajustes", emptyList<String>(), allowed.keys.filter { it !in found })
+    }
+
     @Test fun nadaEmLogs() { // RF-SEG-07
         val bad = kotlinFiles(main).flatMap { f ->
             f.readLines().mapIndexedNotNull { i, line ->

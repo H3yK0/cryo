@@ -92,6 +92,12 @@ object AppLocale {
     /** Casas decimais da moeda (iene e won: 0). */
     val fractionDigits: Int get() = currency.defaultFractionDigits.coerceAtLeast(0)
 
+    /**
+     * RF-LNG-12 (ERR-074): muda quando a língua, o jeito de escrever números e datas ou a moeda mudam. Quem guarda textos
+     * prontos (o motor guarda as percepções já escritas) confere isto antes de reaproveitar.
+     */
+    val signature: String get() = "${language.name}|${locale.toLanguageTag()}|${currency.currencyCode}"
+
     /** Volta ao padrão (português e real): para testes. */
     fun reset() = set(AppLanguage.PT_BR, LocaleBR, "BRL")
 

@@ -56,8 +56,8 @@ object Ofx {
             }.ifBlank { m["TRNTYPE"] ?: Res.s(R.string.importer_movimentacao) }
             // Como nos outros formatos: alguns bancos põem o saldo como se fosse uma movimentação ("SALDO ANTERIOR",
             // "S A L D O"), às vezes com o valor do saldo; isso não é dinheiro entrando nem saindo.
-            if (cents == 0L) { skipped += SkippedLine(source, Res.s(R.string.importer_valor_zero)); return }
-            if (Values.isBalanceOrTotal(description)) { skipped += SkippedLine(source, Res.s(R.string.importer_linha_saldo_ou_total)); return }
+            if (cents == 0L) { skipped += SkippedLine(source, Res.s(R.string.importer_valor_zero), notMovement = true); return }
+            if (Values.isBalanceOrTotal(description)) { skipped += SkippedLine(source, Res.s(R.string.importer_linha_saldo_ou_total), notMovement = true); return }
             lines += StatementLine(date, Values.prettify(description), cents, m["FITID"]?.trim()?.takeIf { it.isNotEmpty() }, source)
         }
 

@@ -2,6 +2,24 @@
 
 **English** · [Português](docs/CHANGELOG.pt-BR.md)
 
+## 1.9 — changes that show up right away, simulate a purchase, notes and Plan in five parts
+
+**Fixes first** (found while testing 1.8; several came from older versions)
+- **Changes show up right away.** A setting, the language, the currency or "Hide amounts": the whole app now follows at once, with no need to leave the screen, clear the cache or force-stop Cryo. Each setting now has a single source, and every open screen hears about the change
+- **The language follows you**, whether you change it in Cryo, on the phone or on the app language page of Android 13+: Cryo's sentences, the notification channels, the widget and the shopping-mode notification change together
+- **The keyboard no longer covers what you type** (issue #10): "Log with a phrase" at the end of Home and every list with a text field make room for it
+- **The cash wallet never goes negative.** It works like the wallet in your pocket: money in adds, money out subtracts. If more went out than was recorded, it shows zero and its statement marks what was not recorded; editing the account fixes it through the starting balance or with a "Balance adjustment" dated today
+- **Importing**: a file with no transactions (only the column names) now explains how to export it again instead of trapping you in "Choose columns"; "Choose columns" now shows the optional ID; and the reading report of a file that could not be read carries the beginning of the file (anonymised in the anonymous version), so a PDF or OFX that fails can be fixed
+- **The reminder time**: the sheet opens with the clock ready, the suggestions only move the clock and nothing is saved before "Save"; any hour and minute, on a 12- or 24-hour clock following your language
+- "Hide amounts" now also hides the amounts in Cryo's sentences in Alerts and in the highlight on Home; the first sound now plays; and the notification permission notice goes away as soon as you come back from Android's settings
+
+**New**
+- **Simulate purchases**: write down one or more purchases you are thinking about (on a card or from an account, in full or in installments, this month or up to two years ahead) and see right away whether they fit in the end of the month: "It fits: at the end of December, $200 is left" or "It doesn't fit… In 3 installments on the card, it fits". "How I got to this number" shows each month with and without the purchases, the budgets, the card bills and how much more the installments cost. Nothing is saved; when you decide, "Add entry" or "Make it a bill" opens the form already filled in. It is the "Simulate" shortcut on Home, right after "Add", and a button in Plan › Budgets
+- **Notes on entries** (issue #12): "Add a note" in the quick entry sheet; in the Activity, an entry with a note shows a small note icon and the start of the note
+- **Middle bar button** (issue #11): in Settings › Appearance, choose Voice (as always: tap to talk, hold to type) or Type (+): tap to type, hold to talk
+- **Transfers between your own accounts when importing**: a line that looks like money going to (or coming from) another of your accounts asks "Did this go to your X account?". With "Yes" it becomes a transfer, which counts neither as spending nor as income; if the other side was already in Cryo, it becomes that transfer instead of a second entry. Your answer is remembered for the next statements, kept only as a coded fingerprint, never as the document number itself
+- **Plan in five parts**: Budgets · Bills · Goals · Investments · Debts, in a row of rounded square boxes. Investments and Debts moved there from the Wallet, which keeps Net worth, Accounts and Cards; the Net worth lines take you to the right part, and Back brings you back
+
 ## 1.8 — your colours, holidays, a widget in a new style and the Back button with memory
 
 **Your colours**

@@ -32,6 +32,8 @@ import io.github.h3yk0.cryo.ui.screens.AlertSettingsScreen
 import io.github.h3yk0.cryo.ui.screens.AutoBackupScreen
 import io.github.h3yk0.cryo.ui.screens.BillEditorScreen
 import io.github.h3yk0.cryo.ui.screens.BudgetIncomeScreen
+import io.github.h3yk0.cryo.domain.SimPurchase
+import io.github.h3yk0.cryo.ui.screens.SimulateScreen
 import io.github.h3yk0.cryo.ui.screens.BudgetMonthScreen
 import io.github.h3yk0.cryo.ui.screens.CardDetailScreen
 import io.github.h3yk0.cryo.ui.screens.CardEditorScreen
@@ -40,7 +42,6 @@ import io.github.h3yk0.cryo.ui.screens.CategoryEditorScreen
 import io.github.h3yk0.cryo.ui.screens.DebtDetailScreen
 import io.github.h3yk0.cryo.ui.screens.DebtEditorScreen
 import io.github.h3yk0.cryo.ui.screens.DebtPlanScreen
-import io.github.h3yk0.cryo.ui.screens.DebtsScreen
 import io.github.h3yk0.cryo.ui.screens.DevScreen
 import io.github.h3yk0.cryo.ui.screens.GoalEditorScreen
 import io.github.h3yk0.cryo.ui.screens.GoalsArchiveScreen
@@ -127,15 +128,37 @@ class CrashSmokeTest {
             "orçamentos" to { PlanScreen(0) },
             "contas fixas" to { PlanScreen(1) },
             "metas" to { PlanScreen(2) },
+            "investimentos" to { PlanScreen(3) },
             "análises" to { InsightsScreen() },
             "carteira" to { WalletScreen() },
             "arquivados da carteira" to { WalletArchiveScreen() },
-            "dívidas" to { DebtsScreen() },
+            "dívidas" to { PlanScreen(4) },
             "plano para quitar" to { DebtPlanScreen() },
             "saúde financeira" to { HealthScreen() },
             "o que se repete" to { RecurringScreen() },
             "painel do mês" to { BudgetMonthScreen() },
             "orçamento pela renda" to { BudgetIncomeScreen() },
+            // RF-SIM (1.9): a simulação vazia e com compras (à vista na conta, parcelada no cartão, carnê num mês que vem,
+            // uma desligada) e os dois formulários que ela abre já preenchidos (com um cartão que pode não existir).
+            "simular compras" to { SimulateScreen() },
+            "simular compras com compras" to {
+                val ym = java.time.YearMonth.now()
+                SimulateScreen(
+                    listOf(
+                        SimPurchase(1, "Fone", 19_990, ym, accountId = account, categoryId = cat),
+                        SimPurchase(2, "Geladeira", 300_000, ym, cardId = card, installments = 10, cashPrice = 270_000),
+                        SimPurchase(3, "", 120_000, ym.plusMonths(2), accountId = account, installments = 6),
+                        SimPurchase(4, "Viagem", 9_000_000, ym, accountId = missing, on = false),
+                    ),
+                )
+            },
+            "lançamento vindo da simulação" to {
+                TxEditorScreen(txId = null, initialType = TxType.EXPENSE, presetAccountId = null, presetCardId = null, onDone = {},
+                    preset = SimPurchase(1, "Geladeira", 300_000, java.time.YearMonth.now(), cardId = card, installments = 10))
+            },
+            "conta fixa vinda da simulação" to {
+                BillEditorScreen(null, CategoryKind.EXPENSE, SimPurchase(1, "Curso", 120_000, java.time.YearMonth.now(), accountId = account, installments = 6))
+            },
             "metas arquivadas" to { GoalsArchiveScreen() },
             "ajustes" to { SettingsScreen() },
             "ajustes da voz" to { VoiceSettingsScreen() },

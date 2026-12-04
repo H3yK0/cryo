@@ -79,8 +79,24 @@ object Sounds {
         runCatching { if (testLog == null) load(ctx) }
     }
 
-    /** Carrega os sons antes (a primeira vez que um som é pedido ele ainda não estaria pronto). */
+    /**
+     * Carrega os sons antes (a primeira vez que um som é pedido ele ainda não estaria pronto). ERR-078: ninguém chamava
+     * isto, então o primeiro som depois de abrir o app, ou de ligar "Sons do Cryo", nunca tocava. Agora o app chama ao
+     * abrir e a chave chama ao ligar.
+     */
     fun warmUp(ctx: Context) {
         runCatching { if (AlertState(ctx).sounds && testLog == null) load(ctx) }
+    }
+
+    /** Os sons já foram mandados carregar (os testes conferem o [warmUp]). */
+    internal val loading: Boolean @Synchronized get() = pool != null
+
+    /** Esquece os sons carregados (só para os testes começarem do zero). */
+    @Synchronized
+    internal fun resetForTests() {
+        runCatching { pool?.release() }
+        pool = null
+        ids.clear()
+        ready.clear()
     }
 }

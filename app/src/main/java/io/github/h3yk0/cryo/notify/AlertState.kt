@@ -4,7 +4,7 @@ package io.github.h3yk0.cryo.notify
 
 import android.content.Context
 import android.content.SharedPreferences
-import kotlinx.coroutines.flow.MutableStateFlow
+import io.github.h3yk0.cryo.data.PrefsWatch
 import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
 
@@ -21,14 +21,14 @@ enum class AlertGroup { BILLS, BUDGET, CARDS, RECURRING, WATCH, GOALS, SUMMARIES
 class AlertState(private val prefs: SharedPreferences) {
     constructor(ctx: Context) : this(ctx.getSharedPreferences("cryo_alerts", Context.MODE_PRIVATE))
 
-    private val changes = MutableStateFlow(0)
-
-    /** Muda a cada ajuste (as telas observam para se redesenhar). */
-    val version: StateFlow<Int> = changes
+    /**
+     * Muda a cada ajuste, venha ele de qualquer cópia desta classe (as telas observam para se redesenhar). Antes era um
+     * contador de cada cópia: o horário salvo pela folha (outra cópia) não chegava à tela aberta (ERR-073, RNF-EST-02).
+     */
+    val version: StateFlow<Int> get() = PrefsWatch.changes(prefs)
 
     private fun edit(block: SharedPreferences.Editor.() -> Unit) {
         prefs.edit().apply(block).apply()
-        changes.value++
     }
 
     var tone: AlertTone

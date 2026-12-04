@@ -90,7 +90,20 @@ data class AppSettings(
     val festiveAnimations: Boolean = true,
     val festiveSounds: Boolean = true,
     val festiveIcon: Boolean = false,
+    /**
+     * RF-ALC-05 (1.9, LA8, issue #11): o botão do meio da barra de baixo. [BAR_VOICE] = a voz (como sempre: tocar fala,
+     * segurar escreve); [BAR_WRITE] = o "+" de escrever (tocar escreve, segurar fala).
+     */
+    val barButton: Int = BAR_VOICE,
 ) {
+    companion object {
+        const val BAR_VOICE = 0
+        const val BAR_WRITE = 1
+    }
+
+    /** RF-ALC-05: o botão do meio abre o campo de escrever no toque (e a voz no toque longo). */
+    val barWrites: Boolean get() = barButton == BAR_WRITE
+
     /** A arrumação de uma tela (a padrão, se a pessoa nunca mexeu). */
     fun layout(screen: String): io.github.h3yk0.cryo.domain.ScreenLayout = io.github.h3yk0.cryo.domain.ScreenLayout.decode(layouts[screen])
 }
@@ -129,6 +142,7 @@ class SettingsRepository(context: Context, sandbox: Boolean = false) {
         val festiveAnimations = booleanPreferencesKey("festive_animations")
         val festiveSounds = booleanPreferencesKey("festive_sounds")
         val festiveIcon = booleanPreferencesKey("festive_icon")
+        val barButton = intPreferencesKey("bar_button")
     }
 
     val flow: Flow<AppSettings> = store.data.map { p ->
@@ -155,6 +169,7 @@ class SettingsRepository(context: Context, sandbox: Boolean = false) {
             festiveAnimations = p[K.festiveAnimations] ?: true,
             festiveSounds = p[K.festiveSounds] ?: true,
             festiveIcon = p[K.festiveIcon] ?: false,
+            barButton = (p[K.barButton] ?: AppSettings.BAR_VOICE).coerceIn(AppSettings.BAR_VOICE, AppSettings.BAR_WRITE),
             layouts = p.asMap().entries
                 .mapNotNull { (k, v) -> if (k.name.startsWith(LAYOUT) && v is String) k.name.removePrefix(LAYOUT) to v else null }
                 .toMap().let { io.github.h3yk0.cryo.domain.Layouts.clean(it) },
@@ -191,6 +206,7 @@ class SettingsRepository(context: Context, sandbox: Boolean = false) {
     suspend fun setFestiveAnimations(v: Boolean) = store.edit { it[K.festiveAnimations] = v }
     suspend fun setFestiveSounds(v: Boolean) = store.edit { it[K.festiveSounds] = v }
     suspend fun setFestiveIcon(v: Boolean) = store.edit { it[K.festiveIcon] = v }
+    suspend fun setBarButton(v: Int) = store.edit { it[K.barButton] = v.coerceIn(AppSettings.BAR_VOICE, AppSettings.BAR_WRITE) }
 
     /** RF-ORG-02: guarda a arrumação de uma tela (a padrão apaga o que estava guardado). */
     suspend fun setLayout(screen: String, layout: io.github.h3yk0.cryo.domain.ScreenLayout) = store.edit {
@@ -295,11 +311,21 @@ class FinanceRepository(private val db: CryoDatabase, scope: CoroutineScope) {
     /** Várias gravações que entram juntas ou não entram (se algo falhar no meio, nada muda). */
     suspend fun <T> inTransaction(block: suspend () -> T): T = db.withTransaction(block)
 
-    /** Grava as movimentações de um extrato importado, todas de uma vez. Devolve os ids (para desfazer). */
-    suspend fun importTxs(txs: List<Tx>): List<Long> = db.withTransaction { txs.map { dao.putTx(it) } }
+    /**
+     * Grava as movimentações de um extrato importado, todas de uma vez. Devolve os ids (para desfazer).
+     * [changed]: lançamentos que já existiam e mudam junto (RF-IMP-27: o outro lado de uma transferência entre as contas da
+     * pessoa, que já estava no Cryo como entrada ou saída comum e vira a transferência).
+     */
+    suspend fun importTxs(txs: List<Tx>, changed: List<Tx> = emptyList()): List<Long> = db.withTransaction {
+        changed.forEach { dao.putTx(it) }
+        txs.map { dao.putTx(it) }
+    }
 
-    /** Desfaz uma importação. */
-    suspend fun undoImport(ids: List<Long>) = db.withTransaction { ids.chunked(500).forEach { dao.deleteTxs(it) } }
+    /** Desfaz uma importação. [restore]: como estavam os lançamentos que ela mudou (RF-IMP-27). */
+    suspend fun undoImport(ids: List<Long>, restore: List<Tx> = emptyList()) = db.withTransaction {
+        ids.chunked(500).forEach { dao.deleteTxs(it) }
+        if (restore.isNotEmpty()) dao.putTxs(restore)
+    }
 
     /** Recoloca uma movimentação apagada (botão "Desfazer"). */
     suspend fun restore(txs: List<Tx>) = dao.putTxs(txs)

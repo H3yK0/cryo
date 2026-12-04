@@ -127,7 +127,8 @@ object Inbox {
             // estourado), para a central não dizer a mesma coisa duas vezes.
             report.insights.filter { it.topic != "month" && !it.topic.startsWith("alert:") }.take(MAX_INSIGHTS).forEachIndexed { i, r ->
                 val (kind, target) = insightTarget(r.topic)
-                out += InboxItem("ins:${r.topic}:${ym.key()}", InboxLevel.INFO, kind, r.text, target, r.positive, order = i.toLong())
+                // ERR-077: com "Esconder valores", a frase com os valores escondidos.
+                out += InboxItem("ins:${r.topic}:${ym.key()}", InboxLevel.INFO, kind, if (hide) r.hidden else r.text, target, r.positive, order = i.toLong())
             }
             // RF-MOT-02: "O que se repete" sempre tem a sua porta de entrada (a tela saiu de Análises).
             if (report.recurrences.isNotEmpty() && out.none { it.target == InboxTarget.Recurring }) out += InboxItem(

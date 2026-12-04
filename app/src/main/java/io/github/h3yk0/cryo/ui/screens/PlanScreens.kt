@@ -2,6 +2,19 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.RequestQuote
+import io.github.h3yk0.cryo.ui.components.noTabSwipe
+import io.github.h3yk0.cryo.ui.components.pressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import io.github.h3yk0.cryo.domain.GeneralBudget
 import io.github.h3yk0.cryo.domain.predict.MonthEnds
 import io.github.h3yk0.cryo.ui.components.Expandable
@@ -11,6 +24,7 @@ import io.github.h3yk0.cryo.ui.components.GroupTitle
 import io.github.h3yk0.cryo.ui.components.CryoTile
 import io.github.h3yk0.cryo.ui.components.ProgressRing
 import io.github.h3yk0.cryo.ui.components.Tiles
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Edit
@@ -74,9 +88,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -98,6 +110,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.h3yk0.cryo.data.Palette
 import io.github.h3yk0.cryo.data.db.Bill
 import io.github.h3yk0.cryo.data.BillTemplates
@@ -116,6 +129,8 @@ import io.github.h3yk0.cryo.domain.BillCycle
 import io.github.h3yk0.cryo.domain.DebtInfo
 import io.github.h3yk0.cryo.domain.DebtMath
 import io.github.h3yk0.cryo.domain.Ledger
+import io.github.h3yk0.cryo.domain.PurchaseSim
+import io.github.h3yk0.cryo.domain.SimPurchase
 import io.github.h3yk0.cryo.domain.Money
 import io.github.h3yk0.cryo.domain.key
 import io.github.h3yk0.cryo.domain.ym
@@ -158,32 +173,178 @@ import io.github.h3yk0.cryo.ui.components.Block
 import io.github.h3yk0.cryo.ui.components.OrganizeButton
 import io.github.h3yk0.cryo.ui.components.arranged
 
+/**
+ * RF-PLA-01 (1.9, LA16): as cinco partes de Planejar, na ordem aprovada pelo Hanry. Investimentos e Dívidas moravam na
+ * Carteira até a 1.8. A posição é o número da rota (`plan?tab=3` = Investimentos, `plan?tab=4` = Dívidas).
+ */
+private val PLAN_PARTS: List<Pair<Int, ImageVector>> = listOf(
+    R.string.home_shortcut_budgets to Icons.Rounded.PieChart,
+    R.string.home_shortcut_bills to Icons.Rounded.EventRepeat,
+    R.string.home_shortcut_goals to Icons.Rounded.Flag,
+    R.string.home_investments to Icons.AutoMirrored.Rounded.TrendingUp,
+    R.string.home_shortcut_debts to Icons.Rounded.RequestQuote,
+)
+
 @Composable
 fun PlanScreen(initialTab: Int) {
     val l = rememberLedger() ?: return LoadingBox()
-    val tabState = rememberSaveable(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
+    val tabState = rememberSaveable(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, PLAN_PARTS.lastIndex)) }
     var tab by tabState
     // RF-GES-02 (1.7, LA7): arrastar para o lado anda entre as partes antes de ir para a aba vizinha.
-    val step = remember(tabState) { { dir: Int -> val t = tabState.intValue + dir; if (t in 0..2) { tabState.intValue = t; true } else false } }
+    val step = remember(tabState) { { dir: Int -> val t = tabState.intValue + dir; if (t in PLAN_PARTS.indices) { tabState.intValue = t; true } else false } }
     io.github.h3yk0.cryo.ui.components.TabSwipeInner(step)
     Scaffold(topBar = { CryoTopBar(Res.s(R.string.tab_plan)) }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            PrimaryTabRow(selectedTabIndex = tab) {
-                listOf(Res.s(R.string.home_shortcut_budgets), Res.s(R.string.home_shortcut_bills), Res.s(R.string.home_shortcut_goals)).forEachIndexed { i, t ->
-                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t, maxLines = 1) })
-                }
-            }
+            PlanParts(tab) { tab = it }
             // DS-MOV-09: a parte nova entra pelo lado do passo (para a frente ou para trás).
             androidx.compose.animation.AnimatedContent(tab, transitionSpec = { with(io.github.h3yk0.cryo.ui.components.Motion) { steps() } }, label = "planTab") { t ->
                 when (t) {
                     0 -> BudgetsTab(l)
                     1 -> BillsTab(l)
-                    else -> GoalsTab(l)
+                    2 -> GoalsTab(l)
+                    3 -> InvestmentsPart(l)
+                    else -> DebtsPart(l)
                 }
             }
         }
     }
 }
+
+/** O canto das caixinhas das partes: o squircle dos blocos (DS-BLOCO) na proporção de uma caixa pequena (o `shapes.medium`). */
+private val PartShape = RoundedCornerShape(16.dp)
+
+/**
+ * RF-PLA-01 (1.9, LA16): a fileira das partes de Planejar, em caixinhas quadradas de cantos redondos, com o ícone e o nome;
+ * a escolhida fica na cor do Cryo. Quando as cinco cabem, elas dividem a largura (as de nome comprido ficam um pouco mais
+ * largas, para o nome caber inteiro numa linha); quando não cabem (tela estreita, fonte grande, um nome comprido em outra
+ * língua), cada uma fica do tamanho do nome e a fileira rola para o lado, sempre com a escolhida inteira à vista.
+ */
+@Composable
+private fun PlanParts(selected: Int, onSelect: (Int) -> Unit) {
+    val scroll = rememberScrollState()
+    // Onde cada caixinha ficou (o começo e o fim, a partir do início da fileira), anotado pela própria fileira ao se arrumar.
+    val spots = remember { IntArray(PLAN_PARTS.size * 2) }
+    var shown by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val viewport = maxWidth
+        val width = constraints.maxWidth
+        val side = with(androidx.compose.ui.platform.LocalDensity.current) { PartsSide.roundToPx() }
+        // A escolhida sempre inteira à vista: na abertura, no lugar (sem animar); depois, quando muda (pelo toque ou pelo
+        // arrasto entre as partes, RF-GES-02), rolando. Enquanto a fileira não se mediu, o máximo da rolagem é Int.MAX_VALUE.
+        LaunchedEffect(selected, scroll.maxValue, width) {
+            if (scroll.maxValue == Int.MAX_VALUE) return@LaunchedEffect
+            val start = spots[selected * 2] - side
+            val end = spots[selected * 2 + 1] + side
+            val target = when {
+                start < scroll.value -> start
+                end > scroll.value + width -> end - width
+                else -> scroll.value
+            }.coerceIn(0, scroll.maxValue)
+            if (target != scroll.value) {
+                if (shown) scroll.animateScrollTo(target) else scroll.scrollTo(target)
+            }
+            shown = true
+        }
+        Box(
+            Modifier.fillMaxWidth()
+                // RF-GES-03: só quando a fileira rola, o arrasto que começa nela é dela (e não troca de parte nem de aba).
+                .then(if (scroll.maxValue > 0) Modifier.noTabSwipe() else Modifier)
+                .horizontalScroll(scroll),
+        ) {
+            PartsRow(viewport, spots, Modifier.selectableGroup()) {
+                PLAN_PARTS.forEachIndexed { i, (label, icon) -> PlanPart(Res.s(label), icon, selected == i) { onSelect(i) } }
+            }
+        }
+    }
+}
+
+/**
+ * A conta do tamanho das caixinhas (RF-PLA-01). Cada uma quer o nome inteiro numa linha (nunca quebrado, para continuar
+ * quase quadrada); se as cinco assim cabem em [viewport], o espaço que sobra vai para as menores até ficarem iguais (as que
+ * precisam de mais ficam com o que precisam). Se não cabem, cada uma fica do tamanho do nome e a fileira passa da tela
+ * (rola). Todas ficam com a altura da mais alta. [spots] recebe o começo e o fim de cada uma (para a escolhida aparecer).
+ */
+@Composable
+private fun PartsRow(viewport: androidx.compose.ui.unit.Dp, spots: IntArray, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { ms, _ ->
+        val side = PartsSide.roundToPx()
+        val gap = PartsGap.roundToPx()
+        val vertical = PartsVertical.roundToPx()
+        val least = MinPart.roundToPx()
+        val avail = viewport.roundToPx() - 2 * side - gap * (ms.size - 1)
+        val oneLine = ms.map { maxOf(least, it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)) }
+        val widths = if (oneLine.sum() <= avail) partWidths(oneLine, avail) else oneLine
+        val h = ms.indices.maxOf { ms[it].maxIntrinsicHeight(widths[it]) }
+        val placed = ms.mapIndexed { i, m -> m.measure(androidx.compose.ui.unit.Constraints.fixed(widths[i], h)) }
+        val total = widths.sum() + gap * (ms.size - 1) + 2 * side
+        layout(total, h + 2 * vertical) {
+            var x = side
+            placed.forEachIndexed { i, p ->
+                if (2 * i + 1 < spots.size) { spots[2 * i] = x; spots[2 * i + 1] = x + p.width }
+                p.placeRelative(x, vertical)
+                x += p.width + gap
+            }
+        }
+    }
+}
+
+// As medidas da fileira (RF-PLA-01): com elas as cinco cabem lado a lado em pt-BR a partir de ~376 dp (e nas outras
+// línguas de escrita latina e cirílica a partir de 360 dp); abaixo disso a fileira rola.
+private val PartsSide = 16.dp
+private val PartsGap = 6.dp
+private val PartsVertical = 8.dp
+private val MinPart = 52.dp
+
+/**
+ * RF-PLA-01: reparte [avail] entre as caixinhas, cada uma com pelo menos o seu mínimo, deixando as outras iguais (a mesma
+ * ideia de encher copos: quem precisa de mais que a parte igual fica com o que precisa, e o resto se divide igual).
+ * Pré-condição: a soma dos mínimos cabe em [avail].
+ */
+internal fun partWidths(mins: List<Int>, avail: Int): List<Int> {
+    val out = mins.toIntArray()
+    val free = mins.indices.toMutableList()
+    var left = avail
+    while (free.isNotEmpty()) {
+        val each = left / free.size
+        val big = free.filter { mins[it] > each }
+        if (big.isEmpty()) {
+            var rest = left - each * free.size
+            free.forEach { out[it] = each + if (rest-- > 0) 1 else 0 }
+            break
+        }
+        big.forEach { left -= mins[it] }
+        free.removeAll(big)
+    }
+    return out.toList()
+}
+
+/** Uma parte de Planejar: a caixinha com o ícone e o nome; para o leitor de tela, uma aba (escolhida ou não). */
+@Composable
+private fun PlanPart(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val bg = if (selected) MaterialTheme.colorScheme.primary else CryoTheme.depth.card
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Column(
+        Modifier.pressScale(interaction, 0.96f)
+            .depthCard(shape = PartShape, color = bg)
+            .selectable(selected, interactionSource = interaction, indication = androidx.compose.material3.ripple(), role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, null, tint = if (selected) fg else MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(6.dp))
+        // RF-ALC-04: como as abas e os atalhos, o nome cresce com a fonte do celular até 1,3x. Um pouco menor que o dos
+        // atalhos e sem o espaço extra entre as letras: é o que deixa as cinco lado a lado num celular comum.
+        io.github.h3yk0.cryo.ui.components.CappedFontScale {
+            Text(
+                label, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = fg,
+                textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 
 /* ============================== Orçamentos ============================== */
 
@@ -202,7 +363,7 @@ private fun BudgetsTab(l: Ledger) {
     // RF-PRV-06: como cada categoria deve fechar o mês (só enquanto o mês não acabou).
     val forecasts = if (l.today.dayOfMonth < ym.lengthOfMonth()) engine?.categories?.associateBy { it.categoryId }.orEmpty() else emptyMap()
     // RF-ORC-09 (1.6): as contas fixas que não cabem no orçamento (o "Agora não" vale até elas mudarem).
-    val bbVersion by c.budgetBillsVersion.collectAsState()
+    val bbVersion by c.budgetBills.version.collectAsState()
     val billSuggestions = remember(l, bbVersion) { BudgetBills.suggestions(l, ym, c.budgetBills.dismissed()) }
     var seeingBills by remember { mutableStateOf<BudgetBills.Suggestion?>(null) }
 
@@ -231,7 +392,7 @@ private fun BudgetsTab(l: Ledger) {
                             BudgetBillItem(
                                 l, sg, hide,
                                 onApply = { c.launch { applyBudgetBills(c, sg); c.message(Res.s(R.string.bb_done, l.category[sg.categoryId]?.name.orEmpty())) } },
-                                onNotNow = { c.budgetBills.dismiss(sg.categoryId, sg.signature); c.budgetBillsVersion.value++ },
+                                onNotNow = { c.budgetBills.dismiss(sg.categoryId, sg.signature) },
                                 onSee = { seeingBills = sg },
                             )
                         }
@@ -248,6 +409,10 @@ private fun BudgetsTab(l: Ledger) {
                     TileButton(Res.s(R.string.moment_panel), Icons.Rounded.Dashboard, m, subtitle = Res.s(R.string.budget_panel_short), stacked = true) { nav.go(Routes.BUDGET_MONTH) }
                 },
             )
+        }
+        // RF-SIM-04: simular uma compra antes de fazer (TELA-SIMULAR); o mesmo atalho fica em destaque no Início.
+        item(key = "simular") {
+            TileButton(Res.s(R.string.sim_tile_title), Icons.Rounded.Calculate, subtitle = Res.s(R.string.sim_tile_sub)) { nav.go(Routes.SIMULATE) }
         } },
 
         Block("categorias", Res.s(R.string.budget_by_category)) {
@@ -1160,30 +1325,35 @@ private fun BillCycleFields(
 }
 
 @Composable
-fun BillEditorScreen(id: Long?, kindArg: CategoryKind) {
+fun BillEditorScreen(id: Long?, kindArg: CategoryKind, preset: SimPurchase? = null) {
     val l = rememberLedger() ?: return LoadingBox()
     val c = LocalContainer.current
-    val hideNow = LocalSettings.current.hideValues
+    val settings = LocalSettings.current
+    val hideNow = settings.hideValues
     val nav = LocalNav.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val existing = id?.let { l.bill[it] }
+    // RF-SIM-03: a compra simulada chega como uma conta fixa já preenchida (nada é salvo antes do "Salvar").
+    val seed = existing ?: remember(preset) {
+        preset?.let { PurchaseSim.billOf(it, l.today, settings.defaultAccountId?.takeIf { a -> l.account[a]?.archived == false } ?: l.activeAccounts.firstOrNull()?.id) }
+    }
     var kind by rememberSaveable { mutableStateOf(existing?.kind ?: kindArg) }
-    var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
-    var amount by rememberSaveable { mutableLongStateOf(existing?.amount ?: 0L) }
-    var day by rememberSaveable { mutableIntStateOf(existing?.dueDay ?: l.today.dayOfMonth.coerceAtMost(28)) }
-    var cat by rememberSaveable { mutableStateOf(existing?.categoryId) }
+    var name by rememberSaveable { mutableStateOf(seed?.name ?: "") }
+    var amount by rememberSaveable { mutableLongStateOf(seed?.amount ?: 0L) }
+    var day by rememberSaveable { mutableIntStateOf(seed?.dueDay ?: l.today.dayOfMonth.coerceAtMost(28)) }
+    var cat by rememberSaveable { mutableStateOf(seed?.categoryId) }
     var source by remember {
-        mutableStateOf<Source?>(existing?.cardId?.let { Source.Card(it) } ?: (existing?.accountId ?: l.activeAccounts.firstOrNull()?.id)?.let { Source.Acc(it) })
+        mutableStateOf<Source?>(seed?.cardId?.let { Source.Card(it) } ?: (seed?.accountId ?: l.activeAccounts.firstOrNull()?.id)?.let { Source.Acc(it) })
     }
     var remind by rememberSaveable { mutableStateOf(existing?.remind ?: (kindArg == CategoryKind.EXPENSE)) }
     var before by rememberSaveable { mutableIntStateOf(existing?.remindDaysBefore ?: 1) }
     var active by rememberSaveable { mutableStateOf(existing?.active ?: true) }
     // RF-CFX-09..11: ritmo, parcelas, preço à vista e prazo.
-    var every by rememberSaveable { mutableIntStateOf(existing?.every ?: 1) }
-    var parts by rememberSaveable { mutableIntStateOf(existing?.installments ?: 1) }
-    var cash by rememberSaveable { mutableLongStateOf(existing?.cashAmount ?: 0L) }
-    var startKey by rememberSaveable { mutableIntStateOf(existing?.startYm ?: l.today.ym().key()) }
-    var endKey by rememberSaveable { mutableIntStateOf(existing?.endYm ?: 0) }
+    var every by rememberSaveable { mutableIntStateOf(seed?.every ?: 1) }
+    var parts by rememberSaveable { mutableIntStateOf(seed?.installments ?: 1) }
+    var cash by rememberSaveable { mutableLongStateOf(seed?.cashAmount ?: 0L) }
+    var startKey by rememberSaveable { mutableIntStateOf(seed?.startYm ?: l.today.ym().key()) }
+    var endKey by rememberSaveable { mutableIntStateOf(seed?.endYm ?: 0) }
     var alreadyPaid by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }

@@ -106,7 +106,10 @@ class TabSwipeTest {
         assertTrue(tabSelected("Início"))
     }
 
-    /** RF-GES-02: em Planejar, o arrasto passa por Orçamentos › Contas fixas › Metas e só depois vai para Análises. */
+    /**
+     * RF-GES-02 e RF-PLA-01 (1.9): em Planejar, o arrasto passa pelas cinco partes (Orçamentos › Contas fixas › Metas ›
+     * Investimentos › Dívidas) e só depois vai para Análises. (Até a 1.8 eram três partes; o requisito mudou na LA16.)
+     */
     @Test fun planejarPassaPelasPartes() {
         rule.onNode(hasText("Planejar") and isSelectable()).performClick()
         waitTab("Planejar")
@@ -121,12 +124,18 @@ class TabSwipeTest {
         rule.onRoot().drag(0.8f, 0.2f, y = 0.5f)
         part("Metas")
         rule.onRoot().drag(0.8f, 0.2f, y = 0.5f)
+        part("Investimentos")
+        rule.onRoot().drag(0.8f, 0.2f, y = 0.5f)
+        part("Dívidas")
+        assertTrue(tabSelected("Planejar"))
+        rule.onRoot().drag(0.8f, 0.2f, y = 0.5f)
         waitTab("Análises")
-        // E de volta: Análises › Planejar (na parte em que estava, Metas) › Contas fixas.
+        // E de volta: Análises › Planejar (na parte em que estava, Dívidas) › Investimentos.
         rule.onRoot().drag(0.2f, 0.8f, y = 0.5f)
         waitTab("Planejar")
+        part("Dívidas")
         rule.onRoot().drag(0.2f, 0.8f, y = 0.5f)
-        part("Contas fixas")
+        part("Investimentos")
     }
 
     /** RF-GES-03: arrastar o gráfico do ano mexe no gráfico, não troca de aba. */

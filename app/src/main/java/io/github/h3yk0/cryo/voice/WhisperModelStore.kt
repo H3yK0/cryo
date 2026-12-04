@@ -5,6 +5,8 @@ package io.github.h3yk0.cryo.voice
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import io.github.h3yk0.cryo.data.PrefsWatch
+import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -51,6 +53,9 @@ class WhisperModelStore(
 ) {
     private val app = ctx.applicationContext
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Muda quando o modelo entra, sai ou é dado por estragado (o mesmo arquivo da [VoiceSettings]; RNF-EST-02). */
+    val version: StateFlow<Int> get() = PrefsWatch.changes(prefs)
 
     /** A pasta do modelo (fora do backup do Android). */
     val dir: File = File(app.noBackupFilesDir, "whisper")

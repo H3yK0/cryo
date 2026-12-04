@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.components
 
+import io.github.h3yk0.cryo.domain.AppLocale
 import io.github.h3yk0.cryo.domain.engine.EngineRunner
 import io.github.h3yk0.cryo.domain.engine.EngineReport
 import kotlinx.coroutines.withContext
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.StickyNote2
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Bolt
@@ -191,8 +193,10 @@ fun rememberEngine(): EngineReport? {
     val today = rememberToday()
     val options by c.engineStore.options.collectAsStateWithLifecycle()
     val s = snap ?: return null
-    if (EngineRunner.inline) return remember(s, today, options) { c.engine.runBlocking(s, today, options) }
-    val report by produceState(c.engine.cached(s, today, options) ?: c.engine.latest, s, today, options) {
+    // ERR-074: a língua e a moeda também mandam (o resultado traz as percepções já escritas); trocar refaz a conta.
+    val locale = AppLocale.signature
+    if (EngineRunner.inline) return remember(s, today, options, locale) { c.engine.runBlocking(s, today, options) }
+    val report by produceState(c.engine.cached(s, today, options, locale) ?: c.engine.latest, s, today, options, locale) {
         value = withContext(Dispatchers.Default) { c.engine.run(s, today, options) }
     }
     return report
@@ -397,15 +401,28 @@ fun TxLeadingBadge(t: Tx, l: Ledger, size: Dp = 40.dp) {
     }
 }
 
+/** RF-LAN-11 e RF-EXT-13: o ícone da nota, o mesmo no campo do lançamento e na linha do Extrato. */
+val NoteIcon: ImageVector get() = Icons.AutoMirrored.Rounded.StickyNote2
+
+/**
+ * RF-EXT-13: o começo da nota para a linha do Extrato: as linhas e os espaços seguidos viram um espaço só. A classe
+ * escrita por extenso (e não um `\s` com a opção de Unicode) vale igual na JVM e no Android, inclusive com os
+ * separadores de linha incomuns (ERR-069).
+ */
+fun noteStart(note: String): String = note.replace(NOTE_BLANKS, " ").trim()
+
+private val NOTE_BLANKS = Regex("[\\s\\u00A0\\u0085\\u2028\\u2029]+")
+
 /**
  * Linha de uma movimentação. [showDate]: põe a data no começo (listas sem cabeçalho de dia, como históricos).
  * [showSource]: mostra a conta ou o cartão com a bolinha da cor dela (RF-EXT-08); no extrato de uma conta só, não precisa.
  * [balanceAfter]: o saldo da conta depois deste lançamento (RF-CON-08, extrato da conta).
+ * [missing]: na carteira de dinheiro, quanto deste gasto passou do dinheiro anotado (RF-CON-10, ERR-081; 0 = coube).
  */
 @Composable
 fun TxRow(
     t: Tx, l: Ledger, onClick: () -> Unit, modifier: Modifier = Modifier, showDate: Boolean = false,
-    showSource: Boolean = true, balanceAfter: Long? = null,
+    showSource: Boolean = true, balanceAfter: Long? = null, missing: Long = 0,
 ) {
     val signed = txSignedAmount(t)
     val future = t.date.isAfter(l.today)
@@ -458,6 +475,29 @@ fun TxRow(
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 inlineContent = dots,
             )
+            if (t.note.isNotBlank()) {
+                // RF-EXT-13 (pedido do Hanry): as duas coisas, o iconezinho de nota e o começo dela, numa linha só.
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                    Icon(NoteIcon, Res.s(R.string.tx_nota), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        noteStart(t.note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (missing > 0) {
+                // RF-CON-10: a carteira ficou em zero; o que passou foi dinheiro que não estava anotado no Cryo.
+                val hide = LocalSettings.current.hideValues
+                Text(
+                    Res.s(R.string.acc_cash_missing, if (hide) Money.HIDDEN else Money.format(missing)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
@@ -576,9 +616,11 @@ fun MonthSelector(
     label: String, onPrev: () -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier, nextEnabled: Boolean = true,
     /** O que as setas dizem ao leitor de tela (RF-EXT-07: na busca por ano elas andam de ano em ano). */
     prevLabel: String = Res.s(R.string.common_mes_anterior), nextLabel: String = Res.s(R.string.common_proximo_mes),
+    /** RF-SIM-01: a simulação não volta para antes do mês de hoje. */
+    prevEnabled: Boolean = true,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        IconButton(onClick = onPrev) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, prevLabel) }
+        IconButton(onClick = onPrev, enabled = prevEnabled) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, prevLabel) }
         Text(
             label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f, fill = false).padding(horizontal = 8.dp),

@@ -125,9 +125,10 @@ class Screens18Test {
     }
 
     @Config(qualifiers = "+w393dp-h1400dp-xxhdpi")
-    @Test fun carteiraComAProjecao() {
-        show { WalletScreen() }
+    // RF-PLA-01 (1.9): os investimentos moram em Planejar (até a 1.8, na Carteira).
+    @Test fun investimentosComAProjecao() {
+        show { PlanScreen(3) }
         waitText("sua carteira fica perto de")
-        captureScreenRoboImage("screenshots/85_carteira_projecao.png")
+        captureScreenRoboImage("screenshots/85_investimentos_projecao.png")
     }
 }

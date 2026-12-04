@@ -65,8 +65,22 @@ data class ImportRow(
     val bill: BillMatch? = null,
     /** Entra já ligada à conta fixa. Com certeza vem marcado; quando só parece, a pessoa decide. */
     val payBill: Boolean = bill?.level == MatchLevel.CERTAIN,
+    /** RF-IMP-27: parece transferência para (ou de) outra conta da pessoa. */
+    val own: OwnTransfer? = null,
+    /** RF-IMP-27: a outra conta, quando a pessoa confirmou (agora ou antes) que é transferência entre as contas dela. */
+    val ownTo: Long? = null,
+    /** RF-IMP-27: a pessoa disse que não é transferência entre as contas dela (a pergunta some). */
+    val ownNo: Boolean = false,
+    /** RF-IMP-27: o outro lado que já está no Cryo, na outra conta: vira esta transferência ao importar. */
+    val ownOther: Tx? = null,
 ) {
     val signed: Long get() = if (type == TxType.INCOME) amount else -amount
+
+    /** RF-IMP-27: a pergunta "Isso foi para a sua conta X?" ainda espera a resposta. */
+    val asksOwn: Boolean get() = own != null && ownTo == null && !ownNo
+
+    /** RF-IMP-27: entra como transferência entre as contas da pessoa (não conta como gasto nem como renda). */
+    val isOwnTransfer: Boolean get() = ownTo != null
 
     /** Pode virar pagamento de fatura (saída na conta ou crédito no cartão). */
     val canBeInvoicePayment: Boolean get() = flag == RowFlag.INVOICE_PAYMENT || flag == RowFlag.CARD_CREDIT
@@ -220,6 +234,8 @@ object ImportPlanner {
         learned: Map<String, Long>,
         invert: Boolean,
         model: CategoryModel? = null,
+        /** RF-IMP-27: o que o Cryo sabe para reconhecer as transferências entre as contas da pessoa. */
+        own: OwnHints = OwnHints(),
         /** RF-CFX-04: a conta fixa que a pessoa já confirmou para uma descrição (só o código dela fica guardado). */
         alias: (String) -> Long? = { null },
     ): List<ImportRow> {
@@ -291,7 +307,7 @@ object ImportPlanner {
             }
             ImportRow(i, line, type, abs(signed), category, key, flag, before ?: similar)
         }
-        return withBills(rows, snapshot, alias)
+        return OwnTransfers.mark(withBills(rows, snapshot, alias), target, snapshot.accounts, own)
     }
 
     /**
@@ -352,6 +368,11 @@ object ImportPlanner {
             type = row.type, amount = row.amount, date = row.line.date, description = row.line.description.take(120),
             categoryId = row.categoryId, importKey = row.key, createdAt = now,
         )
+        // RF-IMP-27: transferência entre as contas da pessoa: sai de uma e entra na outra, sem categoria e sem conta fixa.
+        if (row.ownTo != null && target.accountId != null) {
+            val (from, to) = OwnTransfers.ends(row, target)
+            return base.copy(type = TxType.TRANSFER, categoryId = null, accountId = from, toAccountId = to)
+        }
         val paired = row.pairedId?.takeIf { row.canBeInvoicePayment }
         val tx = when {
             // Crédito na fatura que é o pagamento dela: sai da conta escolhida e entra no cartão.

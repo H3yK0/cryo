@@ -77,15 +77,27 @@ fun TxEditorScreen(
     presetCardId: Long?,
     /** RF-CAR-12: a fatura que a pessoa estava vendo na tela do cartão (AAAAMM). */
     presetInvoiceYm: Int? = null,
+    /** RF-SIM-03: a compra simulada que o formulário começa preenchendo (nada é salvo antes do "Salvar"). */
+    preset: io.github.h3yk0.cryo.domain.SimPurchase? = null,
     onDone: () -> Unit,
 ) {
     val l = rememberLedger() ?: return LoadingBox()
     val c = LocalContainer.current
     val settings = LocalSettings.current
-    val draft = remember(txId) {
+    val draft = remember(txId, preset) {
         val o = txId?.let { id -> l.s.txs.firstOrNull { it.id == id } }
         if (o != null) {
             TxDraft.fromTx(o)
+        } else if (preset != null) {
+            val card = preset.cardId?.takeIf { l.card[it]?.archived == false }
+            val acc = preset.accountId?.takeIf { l.account[it]?.archived == false }
+                ?: settings.defaultAccountId?.takeIf { l.account[it]?.archived == false } ?: l.activeAccounts.firstOrNull()?.id
+            TxDraft(
+                type = TxType.EXPENSE, amount = preset.amount, description = preset.name.trim(), categoryId = preset.categoryId,
+                source = card?.let { Source.Card(it) } ?: acc?.let { Source.Acc(it) },
+                installments = if (card != null) preset.parts else 1,
+                date = io.github.h3yk0.cryo.domain.PurchaseSim.dateOf(l.today, preset.month),
+            )
         } else {
             val acc = presetAccountId ?: settings.defaultAccountId?.takeIf { l.account[it]?.archived == false }
                 ?: l.activeAccounts.firstOrNull()?.id

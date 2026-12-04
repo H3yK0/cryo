@@ -197,7 +197,8 @@ fun Ledger.lastMonths(n: Int = 6, end: YearMonth = today.ym()): List<MonthBar> =
  * [topic] marca as percepções que repetem um aviso (conta vencida, orçamento estourado): a central de avisos (RF-INI-19) já
  * mostra esses avisos no grupo deles e deixa a percepção de fora para não dizer a mesma coisa duas vezes.
  */
-data class Insight(val text: String, val positive: Boolean?, val topic: String? = null)
+/** Uma frase percebida. [hidden] = a mesma frase com os valores escondidos ("Esconder valores", ERR-077). */
+data class Insight(val text: String, val positive: Boolean?, val topic: String? = null, val hidden: String = text)
 
 /** Frases curtas que o app "percebe" sozinho, comparando com o mesmo período do mês anterior. */
 fun Ledger.insights(): List<Insight> {
@@ -235,7 +236,10 @@ fun Ledger.insights(): List<Insight> {
     }
 
     budgetUsages(ym).firstOrNull { it.ratio >= 1f }?.let {
-        out += Insight(Res.s(R.string.analytics_orcamento_ja_passou_limite, it.category.name, Money.format(-it.remaining)), false, "alert:budget:${it.category.id}")
+        out += Insight(
+            Res.s(R.string.analytics_orcamento_ja_passou_limite, it.category.name, Money.format(-it.remaining)), false, "alert:budget:${it.category.id}",
+            Res.s(R.string.analytics_orcamento_ja_passou_limite, it.category.name, Money.HIDDEN),
+        )
     }
     val overdue = billStatuses(ym).count { it.state == BillState.OVERDUE }
     if (overdue > 0) out += Insight(Res.p(R.plurals.insight_bills_overdue, overdue, overdue), false, "alert:bills")

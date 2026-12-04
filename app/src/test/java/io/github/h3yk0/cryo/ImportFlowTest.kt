@@ -18,7 +18,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -31,6 +34,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.hasScrollAction
 import androidx.core.app.ActivityOptionsCompat
 import androidx.navigation.compose.rememberNavController
@@ -45,6 +50,7 @@ import io.github.h3yk0.cryo.data.db.CreditCard
 import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.data.db.TxType
 import io.github.h3yk0.cryo.domain.Ledger
+import io.github.h3yk0.cryo.domain.Res
 import io.github.h3yk0.cryo.importer.BalanceCheck
 import io.github.h3yk0.cryo.importer.ImportPlanner
 import io.github.h3yk0.cryo.importer.PdfText
@@ -425,12 +431,71 @@ class ImportFlowTest {
         rule.waitForIdle()
         chip("Entrou", 2).performScrollTo().performClick()
         chip("Saiu", 3).performScrollTo().performClick()
+        // A prévia ("Como vai ficar") fica depois do Identificador (RF-IMP-26): rolar até ela.
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(Res.s(R.string.import_como_vai_ficar)))
         waitFor(5_000) { exists("Mercado") }
         captureScreenRoboImage("screenshots/41_importar_colunas.png")
 
         rule.onNodeWithText("Continuar").performClick()
         waitFor(10_000) { vm.step == ImportModel.Step.Review }
         assertEquals(listOf(-1250L, 5000L, -8000L), vm.rows.map { it.signed })
+    }
+
+    /**
+     * RF-IMP-26 (LA3 da 1.9, ERR-083): "Escolher colunas" mostra o Identificador. A coluna que o Cryo achou vem escolhida e
+     * ganha o rótulo no "Começo do arquivo"; "Nenhuma" tira a escolha. Antes ela ficava escondida: a pessoa não via, não
+     * trocava nem tirava a coluna.
+     */
+    @Test fun identificadorAchadoVemEscolhidoEDaParaTirar() {
+        // Colunas conhecidas, mas o Cryo não leu nenhuma data ("ontem"): ele pergunta, com o que achou já escolhido.
+        val csv = "Data;Valor;Código da transação;Descrição\nontem;12,50;abc-1;Padaria\nontem;30,00;abc-2;Mercado\n"
+        show()
+        answer = file(SampleFiles.Sample("estranho.csv", "text/csv", "CSV", csv.toByteArray()))
+        rule.onNodeWithText("Escolher arquivo").performClick()
+        waitFor(10_000) { vm.step is ImportModel.Step.Columns }
+        rule.waitForIdle()
+        assertEquals(2, (vm.step as ImportModel.Step.Columns).guess?.id)
+        val label = Res.s(R.string.import_identificador)
+        fun labels(): Int {
+            rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0) // o "Começo do arquivo" fica no alto
+            rule.waitForIdle()
+            assertTrue(exists(Res.s(R.string.import_comeco_arquivo)))
+            return rule.onAllNodesWithText(label).fetchSemanticsNodes().size
+        }
+        // O rótulo da coluna no "Começo do arquivo" e a coluna escolhida na linha do Identificador (o último grupo).
+        assertEquals(1, labels())
+        rule.onNodeWithText(Res.s(R.string.import_identificador_opcional)).performScrollTo()
+        rule.onAllNodes(hasText("Código da transação", substring = true) and hasClickAction()).onLast().assertIsSelected()
+        rule.onNodeWithText(Res.s(R.string.tx_nenhuma)).assertIsNotSelected()
+        // "Nenhuma" tira a escolha (e o rótulo).
+        rule.onNodeWithText(Res.s(R.string.tx_nenhuma)).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(Res.s(R.string.tx_nenhuma)).assertIsSelected()
+        assertEquals(0, labels())
+    }
+
+    @Test fun identificadorEscolhidoPelaPessoaVaiParaAImportacao() {
+        // Nomes que o Cryo não conhece: nada vem escolhido no Identificador ("Nenhuma"); a pessoa escolhe a coluna.
+        val csv = "Dia;Histórico;Entrou;Saiu;Protocolo\n01/10/2026;PADARIA;;12,50;P-1\n02/10/2026;PIX DA ANA;50,00;;P-2\n"
+        show()
+        answer = file(SampleFiles.Sample("estranho.csv", "text/csv", "CSV", csv.toByteArray()))
+        rule.onNodeWithText("Escolher arquivo").performClick()
+        waitFor(10_000) { vm.step is ImportModel.Step.Columns }
+        rule.waitForIdle()
+        fun chip(text: String, group: Int) = rule.onAllNodes(hasText(text, substring = true) and hasClickAction())[group]
+        chip("Dia", 0).performClick()
+        chip("Histórico", 1).performClick()
+        rule.onNodeWithText("Entradas e saídas").performClick()
+        rule.waitForIdle()
+        chip("Entrou", 2).performScrollTo().performClick()
+        chip("Saiu", 3).performScrollTo().performClick()
+        rule.onNodeWithText(Res.s(R.string.tx_nenhuma)).performScrollTo().assertIsSelected()
+        rule.onAllNodes(hasText("Protocolo", substring = true) and hasClickAction()).onLast().performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(Res.s(R.string.tx_nenhuma)).assertIsNotSelected()
+        rule.onNodeWithText("Continuar").performClick()
+        waitFor(10_000) { vm.step == ImportModel.Step.Review }
+        assertEquals(listOf("P-1", "P-2"), vm.statement!!.lines.map { it.id })
     }
 
     @Test fun pdfComSenhaPedeASenhaAteAcertar() {
@@ -460,6 +525,62 @@ class ImportFlowTest {
         // O relatório (modo desenvolvedor) guarda o motivo.
         assertNotNull(c.lastImport.value?.message)
         c.dev.enabled = false
+    }
+
+    /**
+     * RF-IMP-25 (LA6 da 1.9, ERR-082): o CSV de um período sem movimentações (só o nome das colunas, como o do Nubank) não
+     * abre mais "Escolher colunas", onde nenhuma escolha dava certo: a mensagem diz o que fazer, na tela de escolher o
+     * arquivo. O PDF que diz o mesmo saldo no começo e no fim, sem lançamentos, também.
+     */
+    @Test fun arquivoSemMovimentacoesExplicaOQueFazer() {
+        show()
+        answer = file(SampleFiles.Sample("extrato-vazio.csv", "text/csv", "CSV", "Data,Valor,Identificador,Descrição\n".toByteArray()))
+        rule.onNodeWithText("Escolher arquivo").performClick()
+        waitFor(10_000) { vm.error != null }
+        assertEquals(ImportModel.Step.Pick, vm.step)
+        assertEquals(Res.s(R.string.importer_so_nome_colunas), vm.error)
+        assertTrue(exists(Res.s(R.string.importer_so_nome_colunas)))
+
+        pdfText = "01 DE OUTUBRO DE 2026 a 03 DE OUTUBRO DE 2026\nSaldo inicial 500,00\nSaldo final do período 500,00\n" +
+            "Movimentações\nNão houve movimentações no período."
+        answer = file(SampleFiles.Sample("extrato.pdf", "application/pdf", "PDF", "%PDF-1.7 de teste".toByteArray()))
+        rule.onNodeWithText("Escolher arquivo").performClick()
+        waitFor(10_000) { vm.error == Res.s(R.string.importer_periodo_sem_movimentacoes) }
+        assertEquals(ImportModel.Step.Pick, vm.step)
+        waitFor(5_000) { exists(Res.s(R.string.importer_periodo_sem_movimentacoes)) }
+    }
+
+    /**
+     * RF-DEV-06 (LA5 da 1.9, ERR-084): com o modo desenvolvedor, o relatório de uma leitura que não deu certo leva o começo
+     * do arquivo (antes, só o motivo); o botão do relatório aparece na mensagem de erro e em "Escolher colunas".
+     */
+    @Test fun relatorioDaLeituraQueNaoDeuCertoLevaOComecoDoArquivo() {
+        c.dev.enabled = true // o relatório da leitura só existe com o modo desenvolvedor ligado
+        try {
+            show()
+            // O arquivo sem movimentações.
+            answer = file(SampleFiles.Sample("extrato-vazio.csv", "text/csv", "CSV", "Data,Valor,Identificador,Descrição\n".toByteArray()))
+            rule.onNodeWithText("Escolher arquivo").performClick()
+            waitFor(10_000) { vm.error != null && c.lastImport.value?.preview != null }
+            val empty = c.lastImport.value!!
+            assertEquals(listOf("Data,Valor,Identificador,Descrição"), empty.preview!!.lines)
+            assertEquals(listOf("Data", "Valor", "Identificador", "Descrição"), empty.preview!!.columns)
+            assertTrue(empty.text(anonymous = true, appVersion = "1.9").contains("1 | Data,Valor,Identificador,Descrição"))
+            waitFor(5_000) { exists(Res.s(R.string.import_ver_relatorio_leitura)) }
+
+            // O arquivo que pede as colunas: o relatório leva o começo dele, e o botão aparece em "Escolher colunas".
+            val csv = "Banco Exemplo\nDia;Histórico;Entrou;Saiu\n01/10/2026;PIX DA MARIA;;12,50\n"
+            answer = file(SampleFiles.Sample("estranho.csv", "text/csv", "CSV", csv.toByteArray()))
+            rule.onNodeWithText("Escolher arquivo").performClick()
+            waitFor(10_000) { vm.step is ImportModel.Step.Columns && c.lastImport.value?.preview?.totalLines == 3 }
+            val anon = c.lastImport.value!!.text(anonymous = true, appVersion = "1.9")
+            assertTrue(anon.contains("3 | 99/99/9999;PIX DA XXXXX;;99,99"))
+            assertFalse(anon.contains("MARIA"))
+            rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(Res.s(R.string.import_ver_relatorio_leitura)))
+            assertTrue(exists(Res.s(R.string.import_ver_relatorio_leitura)))
+        } finally {
+            c.dev.enabled = false
+        }
     }
 
     @Test fun jsonDeTesteEExemplosSoNoModoDeTeste() {

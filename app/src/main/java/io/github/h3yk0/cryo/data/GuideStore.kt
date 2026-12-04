@@ -8,7 +8,6 @@ import io.github.h3yk0.cryo.domain.GuideLog
 import io.github.h3yk0.cryo.domain.GuidePlanner
 import io.github.h3yk0.cryo.domain.Lesson
 import io.github.h3yk0.cryo.domain.LessonLog
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
 
@@ -19,15 +18,13 @@ import java.time.LocalDate
 class GuideStore(private val prefs: SharedPreferences) {
     constructor(ctx: Context) : this(ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE))
 
-    private val changes = MutableStateFlow(0)
-
-    /** Muda a cada escrita (as telas observam para se redesenhar). */
-    val version: StateFlow<Int> = changes
+    /** Muda a cada escrita, de qualquer cópia (as telas observam para se redesenhar; RNF-EST-02). */
+    val version: StateFlow<Int> get() = PrefsWatch.changes(prefs)
 
     /** A chave "Dicas do Cryo" (RF-GUI-03): ligada no começo. */
     var enabled: Boolean
         get() = prefs.getBoolean("enabled", true)
-        set(v) { prefs.edit().putBoolean("enabled", v).apply(); changes.value++ }
+        set(v) { prefs.edit().putBoolean("enabled", v).apply() }
 
     /** Minutos desde a primeira vez que o app abriu (a primeira leitura marca a hora). */
     fun minutesSinceFirstOpen(now: Long = System.currentTimeMillis()): Long {
@@ -65,7 +62,6 @@ class GuideStore(private val prefs: SharedPreferences) {
         e.putString("tips", g.tipDays.joinToString(","))
         e.putInt("streak", g.laterStreak).putLong("paused", g.pausedUntil).putLong("moment", g.momentDay)
         e.apply()
-        changes.value++
     }
 
     fun markShown(l: Lesson, today: LocalDate) = save(GuidePlanner.shown(log(), l, today))

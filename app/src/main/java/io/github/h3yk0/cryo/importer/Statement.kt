@@ -40,8 +40,11 @@ data class StatementLine(
     val source: String = "",
 )
 
-/** Um pedaço do arquivo que não virou movimentação, e por quê (para o relatório). */
-data class SkippedLine(val source: String, val reason: String)
+/**
+ * Um pedaço do arquivo que não virou movimentação, e por quê (para o relatório). [notMovement]: a linha não é uma
+ * movimentação por natureza (saldo, total, valor zero): deixá-la de fora não é uma falha da leitura (RF-IMP-25).
+ */
+data class SkippedLine(val source: String, val reason: String, val notMovement: Boolean = false)
 
 data class Statement(
     val format: StatementFormat,

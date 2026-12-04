@@ -6,6 +6,7 @@ import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
+import io.github.h3yk0.cryo.ui.components.keyboardSpace
 import io.github.h3yk0.cryo.ui.components.LocalContainer
 import io.github.h3yk0.cryo.ui.components.LocalSettings
 import io.github.h3yk0.cryo.domain.Money
@@ -171,7 +172,7 @@ fun TransactionsScreen(categoryFilter: Long?, initialMonth: Int? = null, onlyOut
     ) { pad ->
         // RF-TEM-05: os itens só deslizam com as animações do app ligadas.
         val anim = io.github.h3yk0.cryo.ui.components.animationsOn()
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 96.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(pad).keyboardSpace(), contentPadding = PaddingValues(bottom = 96.dp)) {
             if (searching) {
                 item {
                     OutlinedTextField(
