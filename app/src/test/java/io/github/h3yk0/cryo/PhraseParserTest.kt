@@ -76,7 +76,8 @@ class PhraseParserTest {
         assertEquals(2390L, r.amount)
         assertEquals(1L, r.accountId)
         assertNull(r.cardId)
-        assertEquals(cat("Transporte"), r.categoryId)
+        // Desde a 2.0 (RF-AJU-15), o Uber é da categoria sugerida "App de transporte e táxi".
+        assertEquals(cat("App de transporte e táxi"), r.categoryId)
         assertEquals("Uber", r.description)
     }
 
@@ -121,7 +122,7 @@ class PhraseParserTest {
     @Test fun ontemFarmacia() {
         val r = p("gastei 50 com farmácia ontem")
         assertEquals(5000L, r.amount)
-        assertEquals(cat("Saúde"), r.categoryId)
+        assertEquals(cat("Farmácia"), r.categoryId) // a categoria sugerida da 2.0 (RF-AJU-15)
         assertEquals(today.minusDays(1), r.date)
         assertEquals("Farmácia", r.description)
     }
@@ -178,7 +179,7 @@ class PhraseParserTest {
         assertEquals("2 pizzas", r.description)
         val r2 = p("uber 99 25")
         assertEquals(2500L, r2.amount)
-        assertEquals(cat("Transporte"), r2.categoryId)
+        assertEquals(cat("App de transporte e táxi"), r2.categoryId)
     }
 
     @Test fun datas() {
@@ -281,10 +282,10 @@ class PhraseParserTest {
         val r = pd("gasolina da moto 50")
         assertEquals(TxType.EXPENSE, r.type)
         assertNull(r.debtId)
-        assertEquals(cat("Transporte"), r.categoryId)
+        assertEquals(cat("Combustível"), r.categoryId) // a categoria sugerida da 2.0 (RF-AJU-15)
         val r2 = pd("paguei a gasolina da moto 50")
         assertNull(r2.debtId)
-        assertEquals(cat("Transporte"), r2.categoryId)
+        assertEquals(cat("Combustível"), r2.categoryId)
         assertEquals(5_000L, r2.amount)
         // compra parcelada no cartão continua sendo compra no cartão
         val r3 = pd("comprei uma tv em 10 parcelas no cartão 2000")

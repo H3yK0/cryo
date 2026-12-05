@@ -34,12 +34,34 @@ class Vault(private val ctx: Context, private val name: String) {
     /** O cofre do aparelho está funcionando. */
     val hardware: Boolean get() = keyStore != null && hardwareHmacKey() != null
 
-    /** Código HMAC-SHA256 (em hexadecimal) de [text]. O mesmo texto dá o mesmo código neste aparelho; em outro, outro. */
+    /**
+     * RNF-EST-03 (ERR-088): preparar um Mac com a chave do cofre também é uma conversa com o cofre do Android, então o Cryo
+     * prepara um só e o reaproveita (o `doFinal` o deixa pronto para a próxima conta, com a mesma chave). O código é o mesmo
+     * de antes. Um Mac não aguenta duas threads ao mesmo tempo: uma conta de cada vez.
+     */
+    private val macLock = Any()
+    private var mac: Mac? = null
+
+    /**
+     * Código HMAC-SHA256 (em hexadecimal) de [text]. O mesmo texto dá o mesmo código neste aparelho; em outro, outro.
+     * Cada chamada vai ao cofre: nunca na linha principal enquanto uma tela se desenha (RNF-EST-03).
+     */
     fun hmac(text: String): String {
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(hmacKey)
-        return mac.doFinal(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        onHmac?.invoke()
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        val out = synchronized(macLock) {
+            try {
+                (mac ?: newMac().also { mac = it }).doFinal(bytes)
+            } catch (e: Exception) {
+                // Um Mac que falhou pode ter ficado num estado ruim: um novo, uma vez (como antes, quando cada conta tinha o seu).
+                mac = null
+                newMac().also { mac = it }.doFinal(bytes)
+            }
+        }
+        return out.joinToString("") { "%02x".format(it) }
     }
+
+    private fun newMac(): Mac = Mac.getInstance("HmacSHA256").apply { init(hmacKey) }
 
     /** Tranca [secret] com a chave AES do cofre. Null se o cofre do aparelho não funciona (e nada é guardado). */
     fun wrap(secret: ByteArray): String? = runCatching {
@@ -111,5 +133,8 @@ class Vault(private val ctx: Context, private val name: String) {
 
         /** Nos testes (Robolectric não tem o cofre do Android), o [wrap] usa uma chave da área privada. */
         @VisibleForTesting @Volatile var softwareWrapForTests: Boolean = false
+
+        /** Só nos testes (RNF-EST-03, ERR-088): avisado a cada ida ao cofre para um [hmac], para contar quantas e em que thread. */
+        @VisibleForTesting @Volatile var onHmac: (() -> Unit)? = null
     }
 }

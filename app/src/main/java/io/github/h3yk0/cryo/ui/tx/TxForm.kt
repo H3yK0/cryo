@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.tx
 
+import io.github.h3yk0.cryo.ui.components.CategoryBadge
 import io.github.h3yk0.cryo.R
 import io.github.h3yk0.cryo.domain.Res
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.AssistChip
@@ -59,6 +61,7 @@ import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.data.db.TxType
 import io.github.h3yk0.cryo.domain.CardMath
 import io.github.h3yk0.cryo.domain.Dates
+import io.github.h3yk0.cryo.domain.DebtMath
 import io.github.h3yk0.cryo.domain.Ledger
 import io.github.h3yk0.cryo.domain.Money
 import io.github.h3yk0.cryo.domain.ParsedEntry
@@ -72,7 +75,6 @@ import io.github.h3yk0.cryo.ui.components.AmountField
 import io.github.h3yk0.cryo.ui.components.CategoryGrid
 import io.github.h3yk0.cryo.ui.components.DateChooser
 import io.github.h3yk0.cryo.ui.components.FieldLabel
-import io.github.h3yk0.cryo.ui.components.IconBadge
 import io.github.h3yk0.cryo.ui.components.Segmented
 import io.github.h3yk0.cryo.ui.components.groupedRow
 import io.github.h3yk0.cryo.ui.components.MoneyText
@@ -80,11 +82,11 @@ import io.github.h3yk0.cryo.ui.components.NoteIcon
 import io.github.h3yk0.cryo.ui.components.Source
 import io.github.h3yk0.cryo.ui.components.SourceChips
 import io.github.h3yk0.cryo.ui.components.Stepper
-import io.github.h3yk0.cryo.ui.components.categoryIcon
 import io.github.h3yk0.cryo.ui.components.typeLabel
 import io.github.h3yk0.cryo.ui.theme.CryoTheme
 import java.time.LocalDate
 import io.github.h3yk0.cryo.ui.components.CryoSheet
+import io.github.h3yk0.cryo.ui.screens.receiptMessage
 
 /** Rascunho de lançamento: tudo o que o formulário edita, antes de salvar. */
 @Stable
@@ -154,9 +156,12 @@ class TxDraft(
         (type == TxType.INVEST_IN || type == TxType.INVEST_OUT) && investmentId == null -> Res.s(R.string.tx_escolha_investimento)
         (type == TxType.GOAL_IN || type == TxType.GOAL_OUT) && goalId == null -> Res.s(R.string.tx_escolha_meta)
         type == TxType.DEBT_IN && debtId == null -> Res.s(R.string.tx_escolha_divida)
+        // RF-DIV-12 (2.0): "Emprestei" e "Recebi de volta" sempre ligados a quem deve, numa conta.
+        (type == TxType.LEND_OUT || type == TxType.LEND_IN) && debtId == null -> Res.s(R.string.tx_escolha_quem_deve)
         type == TxType.EXPENSE && debtId != null && source !is Source.Acc -> Res.s(R.string.tx_pagamentos_dividas_saem_conta)
         (type == TxType.INVEST_IN || type == TxType.INVEST_OUT || type == TxType.GOAL_IN || type == TxType.GOAL_OUT ||
-            type == TxType.CARD_PAYMENT || type == TxType.DEBT_IN) && source !is Source.Acc -> Res.s(R.string.tx_escolha_conta)
+            type == TxType.CARD_PAYMENT || type == TxType.DEBT_IN || type == TxType.LEND_OUT || type == TxType.LEND_IN) &&
+            source !is Source.Acc -> Res.s(R.string.tx_escolha_conta)
         else -> null
     }
 
@@ -275,7 +280,7 @@ suspend fun saveDraft(d: TxDraft, repo: FinanceRepository, l: Ledger): SaveResul
         investmentId = if (d.type == TxType.INVEST_IN || d.type == TxType.INVEST_OUT) d.investmentId else null,
         goalId = if (d.type == TxType.GOAL_IN || d.type == TxType.GOAL_OUT) d.goalId else null,
         debtId = when {
-            d.type == TxType.DEBT_IN -> d.debtId
+            d.type == TxType.DEBT_IN || d.type == TxType.LEND_OUT || d.type == TxType.LEND_IN -> d.debtId
             d.type == TxType.EXPENSE && d.source is Source.Acc -> d.debtId
             else -> null
         },
@@ -323,10 +328,20 @@ suspend fun saveDraft(d: TxDraft, repo: FinanceRepository, l: Ledger): SaveResul
         TxType.INCOME -> Res.s(R.string.wallet_receita)
         else -> typeLabel(d.type)
     }
+    // ERR-098: o "Recebi de volta" novo, ou o lançamento que vira um (o crédito do extrato), diz o mesmo que a folha "Recebi".
+    val receipt = if (d.type == TxType.LEND_IN && o?.type != TxType.LEND_IN) {
+        d.debtId?.let { l.debt[it] }?.let { debt ->
+            val r = DebtMath.receiptOf(debt, l.s.txs.filter { it.id != saved.id } + saved, l.s.debtAdjustments, saved, l.today)
+            receiptMessage(r.interest, r.left, d.amount, debt.name, future = saved.date.isAfter(l.today))
+        }
+    } else null
     val summary = when {
+        receipt != null -> receipt
         o != null -> Res.s(R.string.tx_alteracoes_salvas)
         saved.debtId != null && d.type == TxType.EXPENSE -> Res.s(R.string.tx_pagamento_divida_registrado, Money.format(d.amount))
         d.type == TxType.DEBT_IN -> Res.s(R.string.debt_somados_divida, Money.format(d.amount))
+        d.type == TxType.LEND_OUT -> Res.s(R.string.lend_out_saved, Money.format(d.amount), d.debtId?.let { l.debt[it]?.name }.orEmpty())
+        d.type == TxType.LEND_IN -> Res.s(R.string.lend_in_saved, Money.format(d.amount), d.debtId?.let { l.debt[it]?.name }.orEmpty())
         else -> Res.s(R.string.tx_registrada, what, Money.format(d.amount))
     }
     val moment = runCatching {
@@ -447,7 +462,13 @@ fun TxForm(d: TxDraft, l: Ledger, compact: Boolean, modifier: Modifier = Modifie
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
                 Text(typeLabel(d.type), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (d.original == null) {
+                // RF-DIV-12 e PRI-09 (2.0): "Emprestei" e "Recebi de volta" voltam a ser despesa e receita, também ao editar.
+                val back = lendBack(d.type)
+                if (back != null) {
+                    TextButton(onClick = { d.type = back; d.debtId = null }) {
+                        Text(Res.s(if (back == TxType.EXPENSE) R.string.tx_voltar_despesa else R.string.tx_voltar_receita))
+                    }
+                } else if (d.original == null) {
                     TextButton(onClick = {
                         d.type = TxType.EXPENSE
                         if (d.source !is Source.Acc) l.activeAccounts.firstOrNull()?.let { d.source = Source.Acc(it.id) }
@@ -509,6 +530,16 @@ fun TxForm(d: TxDraft, l: Ledger, compact: Boolean, modifier: Modifier = Modifie
                     selected = d.source,
                     onSelect = { d.source = it },
                 )
+                // RF-DIV-12 (2.0): uma saída que já existe (um Pix que veio do extrato) vira "Emprestei"; uma entrada, "Recebi de
+                // volta". Só no lançamento completo, saindo ou entrando numa conta, fora de conta fixa, parcela e dívida.
+                if (!compact && d.source is Source.Acc && d.debtId == null && (d.original == null || (d.original.billId == null && d.original.installmentTotal <= 1))) {
+                    val lend = if (d.type == TxType.EXPENSE) TxType.LEND_OUT else TxType.LEND_IN
+                    TextButton(onClick = { d.type = lend; d.categoryId = null; d.debtId = null }, modifier = Modifier.padding(top = 4.dp)) {
+                        Icon(Icons.Rounded.Handshake, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(Res.s(if (lend == TxType.LEND_OUT) R.string.tx_foi_emprestimo_para_alguem else R.string.tx_foi_emprestimo_que_voltou))
+                    }
+                }
                 val card = (d.source as? Source.Card)?.let { l.card[it.id] }
                 if (card != null) {
                     if (d.type == TxType.EXPENSE && d.original == null) {
@@ -585,6 +616,7 @@ fun TxForm(d: TxDraft, l: Ledger, compact: Boolean, modifier: Modifier = Modifie
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
+            TxType.LEND_OUT, TxType.LEND_IN -> LendSection(d, l)
             TxType.CARD_PAYMENT -> {
                 FieldLabel(Res.s(R.string.debt_pago_com_conta))
                 AccountChips(l.activeAccounts, (d.source as? Source.Acc)?.id, { d.source = Source.Acc(it) })
@@ -646,6 +678,44 @@ private fun NoItemsText(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+/** RF-DIV-12 (2.0): o tipo comum para onde "Emprestei" e "Recebi de volta" voltam (null nos outros tipos). */
+internal fun lendBack(t: TxType): TxType? = when (t) {
+    TxType.LEND_OUT -> TxType.EXPENSE
+    TxType.LEND_IN -> TxType.INCOME
+    else -> null
+}
+
+/**
+ * RF-DIV-12 e 13 (2.0): "Emprestei" (para quem, saindo de qual conta) e "Recebi de volta" (de quem, entrando em qual conta).
+ * Para emprestar de novo, servem também os que já pagaram tudo e ainda não foram arquivados; para receber, só quem ainda
+ * deve. O já escolhido sempre aparece (ao editar um lançamento antigo).
+ */
+@Composable
+private fun LendSection(d: TxDraft, l: Ledger) {
+    val out = d.type == TxType.LEND_OUT
+    val people = l.s.debts.filter {
+        it.side == io.github.h3yk0.cryo.data.db.DebtSide.OWED_TO_ME &&
+            (it.id == d.debtId || (!it.archived && (out || !l.debtInfo(it).isPaidOff)))
+    }
+    FieldLabel(Res.s(if (out) R.string.tx_para_quem else R.string.tx_de_quem))
+    if (people.isEmpty()) {
+        NoItemsText(Res.s(R.string.tx_anote_quem_deve_primeiro))
+    } else {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            people.forEach { p ->
+                FilterChip(selected = d.debtId == p.id, onClick = { d.debtId = p.id }, label = { Text(p.name) })
+            }
+        }
+    }
+    FieldLabel(if (out) Res.s(R.string.wallet_sai_conta) else Res.s(R.string.wallet_entra_conta))
+    AccountChips(l.activeAccounts, (d.source as? Source.Acc)?.id, { d.source = Source.Acc(it) })
+    Text(
+        Res.s(if (out) R.string.tx_emprestar_nao_e_gasto else R.string.tx_receber_nao_e_renda),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 6.dp),
+    )
+}
+
 @Composable
 private fun CategorySection(d: TxDraft, l: Ledger, compact: Boolean) {
     val kind = if (d.type == TxType.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
@@ -655,7 +725,7 @@ private fun CategorySection(d: TxDraft, l: Ledger, compact: Boolean) {
     if (!expanded && sel != null) {
         FieldLabel(Res.s(R.string.plan_categoria))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(categoryIcon(sel.icon), Color(sel.color), 40.dp)
+            CategoryBadge(sel.icon, Color(sel.color), 40.dp)
             Spacer(Modifier.width(12.dp))
             Text(sel.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             TextButton(onClick = { expanded = true }) { Text(Res.s(R.string.onboarding_trocar)) }

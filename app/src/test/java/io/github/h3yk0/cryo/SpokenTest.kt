@@ -72,7 +72,7 @@ class SpokenTest {
         assertEquals(2, r.size)
         assertEquals(3000L, r[0].amount)
         assertEquals(1500L, r[1].amount)
-        assertEquals(cat("Transporte"), r[1].categoryId)
+        assertEquals(cat("App de transporte e táxi"), r[1].categoryId) // a categoria sugerida da 2.0 (RF-AJU-15)
         // A forma de pagamento dita no fim vale para as duas.
         val c = Spoken.entries("mercado 120 e farmácia 30 no cartão roxo", ctx)
         assertEquals(listOf(1L, 1L), c.map { it.cardId })

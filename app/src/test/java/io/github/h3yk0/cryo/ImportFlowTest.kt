@@ -334,6 +334,51 @@ class ImportFlowTest {
         assertTrue(exists("Importação desfeita"))
     }
 
+    /**
+     * ERR-093: os lançamentos do extrato e o acerto do saldo entram de uma vez só. Uma falha de verdade do banco no meio
+     * (a conta não aceita ser gravada, na hora do acerto) não deixa nada pela metade: nada entra e a pessoa pode tentar
+     * de novo sem nada em dobro. O desfazer também tira os dois juntos, ou nenhum.
+     */
+    @Test fun importacaoEDesfazerGravamTudoOuNada() {
+        pdfText = pdfComSaldo
+        fun conta() = runBlocking { c.repo.loadOnce().accounts.single { it.id == nubank } }
+        val inicialAntes = conta().initialBalance
+        val sql = c.db.openHelper.writableDatabase
+        fun quebrarAConta() = sql.execSQL("CREATE TRIGGER falha_simulada BEFORE INSERT ON accounts BEGIN SELECT RAISE(ABORT, 'falha simulada'); END")
+        fun consertarAConta() = sql.execSQL("DROP TRIGGER falha_simulada")
+        show()
+        pickPdf()
+
+        quebrarAConta()
+        rule.onNodeWithText("Importar 2 movimentações").performClick()
+        waitFor(10_000) { !vm.busy }
+        assertEquals("o acerto falhou: nenhum lançamento pode ficar", 0, imported().size)
+        assertEquals(inicialAntes, conta().initialBalance)
+        assertEquals(ImportModel.Step.Review, vm.step)
+
+        consertarAConta()
+        rule.onNodeWithText("Importar 2 movimentações").performClick()
+        waitFor(10_000) { vm.step is ImportModel.Step.Done }
+        val shift = (vm.step as ImportModel.Step.Done).shift
+        assertTrue("o exemplo precisa ter acerto para o teste valer", shift != 0L)
+        assertEquals("nada em dobro", 2, imported().size)
+        assertEquals(inicialAntes + shift, conta().initialBalance)
+
+        // O desfazer que falha no meio não tira só um pedaço.
+        quebrarAConta()
+        vm.undo()
+        waitFor(10_000) { !vm.busy }
+        assertFalse((vm.step as ImportModel.Step.Done).undone)
+        assertEquals("o desfazer falhou: os lançamentos continuam", 2, imported().size)
+        assertEquals("e o acerto também", inicialAntes + shift, conta().initialBalance)
+
+        consertarAConta()
+        vm.undo()
+        waitFor(10_000) { (vm.step as? ImportModel.Step.Done)?.undone == true }
+        assertEquals(0, imported().size)
+        assertEquals(inicialAntes, conta().initialBalance)
+    }
+
     @Test fun faturaDoCartaoViraOsSinaisESeparaPagamentoDeEstorno() {
         show()
         pick(SampleFiles.csvCard(today))

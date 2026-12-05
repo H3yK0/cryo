@@ -21,6 +21,11 @@ enum class EndLine {
     OUT_BILLS,
     /** Metas e investimentos: o guardado e o aplicado no mês (menos o resgatado) e o que falta guardar para as metas com prazo. */
     OUT_GOALS,
+    /**
+     * RF-DIV-13 (2.0): o que a pessoa emprestou no mês menos o que voltou ("Me devem"). Não é gasto nem renda, mas o dinheiro
+     * saiu (ou voltou) do bolso dela. Só o que já aconteceu ou está agendado: a volta combinada não é contada antes de chegar.
+     */
+    LENT,
     /** Dívidas e parcelas: as parcelas de dívidas (pagas e a pagar) e as parcelas de compras no cartão do mês. */
     OUT_DEBTS,
     /** Despesas variáveis: o que já saiu e não é fixo (inclusive no cartão). */
@@ -84,6 +89,7 @@ object MonthEnds {
         var inFixed = 0L; var inFixedPending = 0L; var inOther = 0L; var inOtherPending = 0L
         var bills = 0L; var billsPending = 0L
         var goals = 0L; var goalsPending = 0L
+        var lent = 0L; var lentPending = 0L
         var debts = 0L; var debtsPending = 0L
         var variable = 0L; var scheduled = 0L
         val scheduledDebt = HashMap<Long, Long>()
@@ -117,6 +123,8 @@ object MonthEnds {
                 }
                 TxType.GOAL_IN, TxType.INVEST_IN -> { goals += t.amount; if (future) goalsPending += t.amount }
                 TxType.GOAL_OUT, TxType.INVEST_OUT -> { goals -= t.amount; if (future) goalsPending -= t.amount }
+                TxType.LEND_OUT -> { lent += t.amount; if (future) lentPending += t.amount }
+                TxType.LEND_IN -> { lent -= t.amount; if (future) lentPending -= t.amount }
                 // Transferência entre contas, pagamento de fatura (as compras já contaram) e empréstimo que entrou: fora.
                 TxType.TRANSFER, TxType.CARD_PAYMENT, TxType.DEBT_IN -> Unit
             }
@@ -154,6 +162,7 @@ object MonthEnds {
             EndItem(EndLine.IN_OTHER, inOther, inOtherPending),
             EndItem(EndLine.OUT_BILLS, -bills, -billsPending),
             EndItem(EndLine.OUT_GOALS, -goals, -goalsPending),
+            EndItem(EndLine.LENT, -lent, -lentPending),
             EndItem(EndLine.OUT_DEBTS, -debts, -debtsPending),
             EndItem(EndLine.OUT_VARIABLE, -variable),
             EndItem(EndLine.OUT_SCHEDULED, -scheduled, -scheduled),

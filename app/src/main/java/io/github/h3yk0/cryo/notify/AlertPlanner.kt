@@ -30,6 +30,8 @@ import kotlin.math.roundToInt
 enum class AlertKind(val group: AlertGroup, val urgent: Boolean = false, val importance: Double = 0.5) {
     BILL_DUE(AlertGroup.BILLS, urgent = true),
     DEBT_DUE(AlertGroup.BILLS, urgent = true),
+    /** RF-DIV-14 (2.0): o dia combinado com quem me deve (o lembrete de cobrar). */
+    RECEIVABLE_DUE(AlertGroup.BILLS, urgent = true),
     BUDGET_OVER(AlertGroup.BUDGET, importance = 0.95),
     NEGATIVE(AlertGroup.WATCH, importance = 0.9),
     BUDGET_PACE(AlertGroup.BUDGET, importance = 0.85),
@@ -133,6 +135,11 @@ class AlertPlanner(private val l: Ledger, private val report: EngineReport?, pri
             val key = "debt:${r.info.debt.id}:${r.due}:${r.daysUntil}"
             if (state.shown(key)) continue
             out += Alert(AlertKind.DEBT_DUE, key, debtReminderTitle(r, today), debtReminderText(r), open = "debts")
+        }
+        for (r in receivableReminders(l)) {
+            val key = "lend:${r.info.debt.id}:${r.due}:${r.daysUntil}"
+            if (state.shown(key)) continue
+            out += Alert(AlertKind.RECEIVABLE_DUE, key, receivableReminderTitle(r, today), receivableReminderText(r), open = "receivables")
         }
         return out
     }

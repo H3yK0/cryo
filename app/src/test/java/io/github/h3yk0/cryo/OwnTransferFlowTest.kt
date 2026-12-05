@@ -33,6 +33,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.h3yk0.cryo.data.AppSettings
 import io.github.h3yk0.cryo.data.Palette
 import io.github.h3yk0.cryo.data.ThemeMode
+import io.github.h3yk0.cryo.data.Vault
 import io.github.h3yk0.cryo.data.db.Account
 import io.github.h3yk0.cryo.data.db.AccountType
 import io.github.h3yk0.cryo.data.db.CategoryKind
@@ -251,6 +252,34 @@ class OwnTransferFlowTest {
         assertEquals(itau, again.ownTo)
         assertTrue(rowOf("TED").asksOwn)
         assertEquals(1, vm.ownQuestions)
+    }
+
+    /**
+     * ERR-093: aprender a resposta (o HMAC passa pelo cofre do Android) vem depois de gravar. Se o cofre falha nessa
+     * hora, a importação continua gravada e a tela diz isso, com o desfazer. Antes ela dizia "não consegui importar nada"
+     * e um segundo toque em "Importar" punha tudo em dobro.
+     */
+    @Test fun falhaAoAprenderNaoEscondeAImportacao() {
+        show()
+        pick("nubank.ofx", ln("N1", 10, "-500.00", pix), ln("N2", 11, "-12.50", "PADARIA CENTRAL"))
+        rule.onNodeWithText(Res.s(R.string.import_own_yes)).performClick()
+        chooseInSheet("Itaú")
+        waitFor { rowOf("PIX ENVIADO").isOwnTransfer }
+        val count = txs().size
+        Vault.onHmac = { throw IllegalStateException("cofre fora do ar") }
+        try {
+            rule.onNodeWithText(Res.p(R.plurals.import_button, 2, 2)).performClick()
+            waitFor { !vm.busy }
+        } finally {
+            Vault.onHmac = null
+        }
+        assertTrue("a importação gravada aparece como feita", vm.step is ImportModel.Step.Done)
+        assertEquals(count + 2, txs().size)
+        rule.waitForIdle()
+        assertTrue(exists("2 movimentações importadas"))
+        rule.onNodeWithText("Desfazer importação").performScrollTo().performClick()
+        waitFor { (vm.step as? ImportModel.Step.Done)?.undone == true }
+        assertEquals(count, txs().size)
     }
 
     /** "Não": a linha entra como antes, a resposta fica guardada (só o HMAC) e a pergunta não volta no próximo extrato. */

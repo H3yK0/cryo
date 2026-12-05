@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import io.github.h3yk0.cryo.ui.components.CategoryBadge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +69,6 @@ import io.github.h3yk0.cryo.ui.components.DonutChart
 import io.github.h3yk0.cryo.ui.components.Expandable
 import io.github.h3yk0.cryo.ui.components.FlatItem
 import io.github.h3yk0.cryo.ui.components.HeatmapCalendar
-import io.github.h3yk0.cryo.ui.components.IconBadge
 import io.github.h3yk0.cryo.ui.components.LegendDot
 import io.github.h3yk0.cryo.ui.components.LocalContainer
 import io.github.h3yk0.cryo.ui.components.LocalSettings
@@ -78,7 +78,6 @@ import io.github.h3yk0.cryo.ui.components.MonthSelector
 import io.github.h3yk0.cryo.ui.components.SectionTitle
 import io.github.h3yk0.cryo.ui.components.Segmented
 import io.github.h3yk0.cryo.ui.components.UsageBar
-import io.github.h3yk0.cryo.ui.components.categoryIcon
 import io.github.h3yk0.cryo.ui.components.depthCard
 import io.github.h3yk0.cryo.ui.components.rememberEngine
 import io.github.h3yk0.cryo.ui.components.rememberLedger
@@ -311,6 +310,7 @@ private fun endLineLabel(line: EndLine): String = Res.s(
         EndLine.IN_OTHER -> R.string.end_in_other
         EndLine.OUT_BILLS -> R.string.end_out_bills
         EndLine.OUT_GOALS -> R.string.end_out_goals
+        EndLine.LENT -> R.string.end_lent
         EndLine.OUT_DEBTS -> R.string.end_out_debts
         EndLine.OUT_VARIABLE -> R.string.end_out_variable
         EndLine.OUT_SCHEDULED -> R.string.end_out_scheduled
@@ -344,11 +344,12 @@ private fun HealthPlaceholder() {
 
 /**
  * RF-ANA-10 (1.7): para onde cada parte do fluxo leva. Uma categoria abre o Extrato do mês filtrado por ela (RF-EXT-12);
- * investimentos, metas e o dinheiro emprestado abrem as telas deles; "Outras categorias" abre o Extrato do mês só nas saídas.
+ * investimentos, metas e o dinheiro emprestado abrem as telas deles (o que eu emprestei e o que voltou, desde a 2.0, abrem
+ * Planejar › Dívidas › Me devem, RF-DIV-13); "Outras categorias" abre o Extrato do mês só nas saídas.
  * "Sobrou" e "Do saldo que você já tinha" não são movimentações: não levam a lugar nenhum. Tudo abre **por cima** de Análises
  * (RF-GES-04, 1.8, ERR-071): o Voltar volta para cá, e não para o Início.
  */
-private fun flowTarget(node: FlowNode): Boolean = node.categoryId != null || node.kind in setOf(FlowKind.INVEST, FlowKind.GOALS, FlowKind.BORROWED, FlowKind.OTHERS)
+private fun flowTarget(node: FlowNode): Boolean = node.categoryId != null || node.kind in setOf(FlowKind.INVEST, FlowKind.GOALS, FlowKind.BORROWED, FlowKind.OTHERS, FlowKind.LENT, FlowKind.RETURNED)
 
 private fun openFlowNode(nav: io.github.h3yk0.cryo.ui.Navigator, node: FlowNode, ym: java.time.YearMonth) {
     when {
@@ -356,6 +357,7 @@ private fun openFlowNode(nav: io.github.h3yk0.cryo.ui.Navigator, node: FlowNode,
         node.kind == FlowKind.INVEST -> nav.go(Routes.plan(3))
         node.kind == FlowKind.GOALS -> nav.go(Routes.plan(2))
         node.kind == FlowKind.BORROWED -> nav.go(Routes.plan(4))
+        node.kind == FlowKind.LENT || node.kind == FlowKind.RETURNED -> nav.go(Routes.plan(4, owed = true))
         node.kind == FlowKind.OTHERS -> nav.go(Routes.txs(0, ym.key(), out = true))
     }
 }
@@ -499,7 +501,7 @@ private fun CategoryLine(ct: io.github.h3yk0.cryo.domain.CategoryTotal, total: L
         Modifier.fillMaxWidth().clickable(enabled = cat != null) { cat?.let { onOpen(it.id) } }.padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (cat != null) IconBadge(categoryIcon(cat.icon), Color(cat.color), 32.dp)
+        if (cat != null) CategoryBadge(cat.icon, Color(cat.color), 32.dp)
         Spacer(Modifier.width(10.dp))
         Text(cat?.name ?: Res.s(R.string.insights_sem_categoria), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(Num.percent((ct.total * 100 / total.coerceAtLeast(1)).toInt()) + "  ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

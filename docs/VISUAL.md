@@ -112,6 +112,11 @@ chama o olho). A profundidade continua (sombra e fio de luz).
 Elas aparecem em **bolinhas com ícone** (`IconBadge`): fundo da cor com 16% de opacidade (28% no escuro) e o ícone na cor um
 pouco mais escura (mais clara no escuro).
 
+**Ícone da categoria (2.0).** Sempre pelo `CategoryBadge`: um dos 84 ícones do Cryo (10 grupos na folha "Escolher o
+ícone") ou um **emoji do teclado no filtro B**: as partes escuras com a cor inteira e as claras mais transparentes
+(transparência = 1 − 0,62 × a claridade), recortado rente e do tamanho e do peso dos outros ícones, na cor da categoria.
+Assim um emoji nunca fica colorido no meio dos ícones do app. Sem desenho possível, o ícone padrão (três pontinhos).
+
 ### 2.5 Marca
 
 - Gradiente da marca: `#0A4F66` → `#29B6D6` (diagonal). Usado no ícone e na imagem de destaque da loja.
@@ -266,7 +271,10 @@ Estão em `ui/components/` (Common.kt, Inputs.kt, Charts.kt, Sections.kt, Motion
 | `HealthCard`, `ProjectionCard`, `RecurringCard`, `AnomaliesCard` | Cartões do motor em Análises (1.5) | Em `ui/screens/EngineScreens.kt`; cada um com "Como cheguei" em texto pequeno |
 | `CryoTopBar` | Barra de título | Voltar + título + ações |
 | `ConfirmDialog` | Confirmar algo importante | Pergunta, consequência, verbo |
-| `AmountField` | Digitar valor | Estilo caixa eletrônico: só números, centavos se ajustam sozinhos (1 → R$ 0,01) |
+| `AmountField` | Digitar valor | Estilo caixa eletrônico: só números, centavos se ajustam sozinhos (1 → R$ 0,01); no canto, o botão da calculadora (2.0) |
+| `CalculatorSheet` | Fazer uma conta no campo de valor (2.0) | Folha com a conta digitada e o resultado ao vivo; teclado de 4 colunas (os números, a vírgula ou o ponto da língua, + − × ÷, %, apagar, limpar), sempre da esquerda para a direita, também em árabe e hebraico; "Usar R$ X" só acende quando o resultado serve, com o porquê numa linha |
+| `CategoryBadge` | Ícone da categoria em todo o app (2.0) | O `IconBadge` de sempre; com um emoji, o molde no filtro B em 46% do círculo, na cor do ícone |
+| `IconPickerSheet` | Escolher o ícone da categoria (2.0) | `CryoSheet` com o título; no alto, o cartão "Usar um emoji" (campo, prévia de 56 dp e `CryoButton` "Usar este emoji"); depois os 10 grupos, cada um com o título e os ícones em círculos de 42 dp, o escolhido com o anel de 2 dp |
 | `CategoryGrid` | Escolher categoria | Grade de 4 colunas, bolinha 44 dp, anel `primary` na escolhida |
 | `SourceChips` / `AccountChips` | Escolher conta ou cartão | `FilterChip` com ✓ na escolhida |
 | `DateChooser` | Escolher data | Chips "Hoje", "Ontem", "Outra data" (calendário) |
@@ -328,6 +336,17 @@ A folha de voz (`ui/tx/VoiceSheet.kt`, RF-VOZ-08) segue o protótipo aprovado pe
   valor, "Decidiu comprar?" com "Lançar" e "Virar conta fixa" (botões de contorno). O atalho **"Simular"** (a calculadora)
   fica logo depois de "Lançar" no Início, e o bloco-botão "Simular uma compra" em Planejar › Orçamentos. Imagens 159–161
   (`SimulateFlowTest`).
+- **"Me devem"** (2.0, RF-DIV-10..14, `ui/screens/ReceivableScreens.kt`): no alto de Planejar › Dívidas, o `Segmented`
+  "Eu devo | Me devem". Em "Me devem", o total **"A receber"** como o "Você deve" (o número grande, sem fundo colorido: o
+  assunto é calmo) e, quando algo já voltou, a barra verde com "Já voltou R$ X (N%)". Cada pessoa num bloco (`FlatItem`): o
+  ícone do aperto de mão na cor dela, o nome, o combinado numa linha ("Quando puder", "Combinado para 20/12", "R$ 100 por
+  mês, no dia 10"), quanto falta receber à direita, a barra na cor dela e, embaixo, a pílula de como está (passou do dia no
+  tom de **atenção**, perto do dia combinado no tom de **informação**, a parcela do mês que voltou na cor de entrada, em
+  dia no neutro) e o botão "Recebi" (`FilledTonalButton`). Os recebidos e arquivados ficam fechados num "Recebidos e
+  arquivados (n)", em linhas apagadas. O cadastro pergunta o dinheiro com o `Segmented` "Emprestei agora | É de antes" e o
+  combinado com "Quando puder | Parcelas fixas"; na tela de cada pessoa, "Recebi" é o `CryoButton` e "Emprestei mais" e
+  "Atualizar saldo" são botões tonais. No formulário de lançamento, a saída que vira "Emprestei" troca a categoria pelas
+  fichas "Para quem" e uma linha de explicação, com o "Voltar a ser despesa" no alto. Imagens 170–174 (`ReceivablesFlowTest`).
 - Imagens: 115–125 (`ScreensVisualTest`).
 
 ### 6.2b Organizar a tela, Ajustes do bloqueio e o widget (1.7)

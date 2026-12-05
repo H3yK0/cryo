@@ -147,7 +147,8 @@ fun Ledger.forecast(): MonthForecast {
 
 /* ======================== Fluxo do dinheiro ======================== */
 
-enum class FlowKind { CATEGORY, SURPLUS, FROM_BALANCE, BORROWED, INVEST, GOALS, OTHERS }
+/** [LENT] e [RETURNED] (2.0, RF-DIV-13): o que a pessoa emprestou (um destino) e o que voltou de quem devia (uma origem). */
+enum class FlowKind { CATEGORY, SURPLUS, FROM_BALANCE, BORROWED, INVEST, GOALS, OTHERS, LENT, RETURNED }
 
 /** Uma parte do fluxo. [categoryId] = a categoria dela (RF-ANA-10: o toque abre o Extrato filtrado); null nas que não são categoria. */
 data class FlowNode(val label: String, val value: Long, val color: Int, val kind: FlowKind = FlowKind.CATEGORY, val categoryId: Long? = null)
@@ -171,8 +172,11 @@ fun Ledger.moneyFlow(ym: YearMonth, maxDestinations: Int = 6): MoneyFlow {
 
     val summary = monthSummary(ym, until)
     if (summary.borrowed > 0) sources += FlowNode(Res.s(R.string.analytics_dinheiro_emprestado), summary.borrowed, 0xFFB23A48.toInt(), FlowKind.BORROWED)
+    // RF-DIV-13: o que voltou de quem devia é uma origem, e o que a pessoa emprestou, um destino (nenhum dos dois é renda ou gasto).
+    if (summary.returned > 0) sources += FlowNode(Res.s(R.string.analytics_recebido_de_volta), summary.returned, 0xFF00ACC1.toInt(), FlowKind.RETURNED)
     if (summary.invested > 0) dest += FlowNode(Res.s(R.string.home_investments), summary.invested, 0xFF3F51B5.toInt(), FlowKind.INVEST)
     if (summary.saved > 0) dest += FlowNode(Res.s(R.string.home_goals), summary.saved, 0xFF00897B.toInt(), FlowKind.GOALS)
+    if (summary.lent > 0) dest += FlowNode(Res.s(R.string.analytics_emprestado), summary.lent, 0xFFF57C00.toInt(), FlowKind.LENT)
 
     val totalIn = sources.sumOf { it.value }
     val totalOut = dest.sumOf { it.value }

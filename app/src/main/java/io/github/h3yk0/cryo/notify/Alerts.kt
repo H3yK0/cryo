@@ -70,7 +70,7 @@ object Alerts {
 
     /** A ilustração de cada situação (RF-ILU-02). */
     fun artOf(kind: AlertKind): Art = when (kind) {
-        AlertKind.BILL_DUE, AlertKind.DEBT_DUE -> Art.BILL
+        AlertKind.BILL_DUE, AlertKind.DEBT_DUE, AlertKind.RECEIVABLE_DUE -> Art.BILL
         AlertKind.BUDGET_OVER -> Art.LIMIT
         AlertKind.BUDGET_80, AlertKind.BUDGET_PACE -> Art.BUDGET
         AlertKind.NEGATIVE -> Art.NEGATIVE

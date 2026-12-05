@@ -14,6 +14,7 @@ import io.github.h3yk0.cryo.data.db.CategoryKind
 import io.github.h3yk0.cryo.data.db.CreditCard
 import io.github.h3yk0.cryo.data.db.Debt
 import io.github.h3yk0.cryo.data.db.DebtAdjustment
+import io.github.h3yk0.cryo.data.db.DebtSide
 import io.github.h3yk0.cryo.data.db.Goal
 import io.github.h3yk0.cryo.data.db.Investment
 import io.github.h3yk0.cryo.data.db.InvestmentYield
@@ -149,6 +150,10 @@ data class MonthSummary(
     val saved: Long,
     /** Dinheiro emprestado que entrou (não é receita). */
     val borrowed: Long = 0,
+    /** RF-DIV-13 (2.0): o que a pessoa emprestou a alguém no mês ("Emprestei"; não é gasto). */
+    val lent: Long = 0,
+    /** RF-DIV-13 (2.0): o que voltou de quem devia a ela ("Recebi de volta"; não é renda). */
+    val returned: Long = 0,
 ) {
     val result: Long get() = income - expense
 }
@@ -170,7 +175,11 @@ class Ledger(val s: Snapshot, val today: LocalDate) {
     val activeCards get() = s.cards.filter { !it.archived }
     val activeInvestments get() = s.investments.filter { !it.archived }
     val activeGoals get() = s.goals.filter { !it.archived }
-    val activeDebts get() = s.debts.filter { !it.archived }
+    /** As dívidas da pessoa ("Eu devo"). O que os outros devem a ela fica em [activeReceivables] (DAD-18). */
+    val activeDebts get() = s.debts.filter { !it.archived && it.side == DebtSide.I_OWE }
+
+    /** RF-DIV-10 (2.0): "Me devem", o que outras pessoas devem à pessoa (não arquivado). */
+    val activeReceivables get() = s.debts.filter { !it.archived && it.side == DebtSide.OWED_TO_ME }
     fun categories(kind: CategoryKind) = s.categories.filter { it.kind == kind && !it.archived }
 
     /* ------------------------------ contas ------------------------------ */
@@ -185,8 +194,9 @@ class Ledger(val s: Snapshot, val today: LocalDate) {
                 TxType.EXPENSE -> add(t.accountId, -t.amount)
                 TxType.INCOME -> add(t.accountId, t.amount)
                 TxType.TRANSFER -> { add(t.accountId, -t.amount); add(t.toAccountId, t.amount) }
-                TxType.CARD_PAYMENT, TxType.INVEST_IN, TxType.GOAL_IN -> add(t.accountId, -t.amount)
-                TxType.INVEST_OUT, TxType.GOAL_OUT, TxType.DEBT_IN -> add(t.accountId, t.amount)
+                // RF-DIV-13: emprestar tira da conta e receber de volta põe (não são gasto nem renda, mas o dinheiro se mexe).
+                TxType.CARD_PAYMENT, TxType.INVEST_IN, TxType.GOAL_IN, TxType.LEND_OUT -> add(t.accountId, -t.amount)
+                TxType.INVEST_OUT, TxType.GOAL_OUT, TxType.DEBT_IN, TxType.LEND_IN -> add(t.accountId, t.amount)
             }
         }
         // RF-CON-10 (LA14 da 1.9, ERR-081): a carteira de dinheiro, na ordem do tempo, nunca fica abaixo de zero. Só ela
@@ -306,11 +316,16 @@ class Ledger(val s: Snapshot, val today: LocalDate) {
             when (it) { is Tx -> it.date; is DebtAdjustment -> it.date; else -> LocalDate.MIN }
         }
 
-    val debtOverview: DebtOverview by lazy {
-        val infos = activeDebts.map { debtInfo(it) }
+    val debtOverview: DebtOverview by lazy { overviewOf(activeDebts) }
+
+    /** RF-DIV-10 (2.0): o resumo de "Me devem" (o total a receber, quem está atrasado, os em aberto na ordem da tela). */
+    val receivableOverview: DebtOverview by lazy { overviewOf(activeReceivables) }
+
+    private fun overviewOf(list: List<Debt>): DebtOverview {
+        val infos = list.map { debtInfo(it) }
         val open = infos.filter { !it.isPaidOff }
         val ends = open.map { it.payoffYm }
-        DebtOverview(
+        return DebtOverview(
             total = open.sumOf { it.remaining },
             paidAll = open.sumOf { it.paidAll },
             monthlyInstallments = open.filter { it.hasInstallments }.sumOf { it.debt.installmentAmount },
@@ -323,15 +338,21 @@ class Ledger(val s: Snapshot, val today: LocalDate) {
 
     val totalDebts: Long get() = debtOverview.total
 
+    /** RF-DIV-10 (2.0): "A receber", o que falta voltar de tudo o que me devem. */
+    val totalReceivables: Long get() = receivableOverview.total
+
     /** Média do que entrou por mês nos últimos 3 meses completos (ou neste mês, se ainda não há histórico). */
     val averageIncome: Long by lazy {
         val months = (1..3).map { monthSummary(today.ym().minusMonths(it.toLong())).income }.filter { it > 0 }
         if (months.isEmpty()) monthSummary(today.ym()).income else months.sum() / months.size
     }
 
-    /** Patrimônio: contas + investimentos + caixinhas − cartões − dívidas. */
+    /**
+     * Patrimônio: contas + investimentos + caixinhas + a receber − cartões − dívidas. O que me devem continua sendo meu,
+     * só está com outra pessoa (RF-DIV-13).
+     */
     val netWorth: Long by lazy {
-        totalBalance + totalInvestments + totalGoals - s.cards.sumOf { cardOutstanding(it.id) } - totalDebts
+        totalBalance + totalInvestments + totalGoals + totalReceivables - s.cards.sumOf { cardOutstanding(it.id) } - totalDebts
     }
 
     /* --------------------------- totais do mês -------------------------- */
@@ -345,7 +366,7 @@ class Ledger(val s: Snapshot, val today: LocalDate) {
     }
 
     fun monthSummary(ym: YearMonth, untilDay: Int? = null): MonthSummary {
-        var inc = 0L; var exp = 0L; var inv = 0L; var sav = 0L; var bor = 0L
+        var inc = 0L; var exp = 0L; var inv = 0L; var sav = 0L; var bor = 0L; var lent = 0L; var ret = 0L
         for (t in monthTxs(ym)) {
             if (untilDay != null && t.date.dayOfMonth > untilDay) continue
             when (t.type) {
@@ -356,10 +377,12 @@ class Ledger(val s: Snapshot, val today: LocalDate) {
                 TxType.GOAL_IN -> sav += t.amount
                 TxType.GOAL_OUT -> sav -= t.amount
                 TxType.DEBT_IN -> bor += t.amount
+                TxType.LEND_OUT -> lent += t.amount
+                TxType.LEND_IN -> ret += t.amount
                 else -> {}
             }
         }
-        return MonthSummary(inc, exp, inv, sav, bor)
+        return MonthSummary(inc, exp, inv, sav, bor, lent, ret)
     }
 
     fun byCategory(ym: YearMonth, kind: CategoryKind, untilDay: Int? = null): List<CategoryTotal> {

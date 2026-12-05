@@ -150,12 +150,67 @@ class BillFlowTest {
         val doubled = BillReconciler.suggestions(c.repo.loadOnce(), today).single()
         assertEquals(manualId, doubled.duplicateOf!!.id)
         assertEquals(2L, doubled.tx.id)
-        c.repo.mergeBillPayment(doubled.tx.id, doubled.duplicateOf!!)
+        assertEquals(doubled.duplicateOf, c.repo.mergeBillPayment(doubled.tx, doubled.duplicateOf!!))
         val merged = c.repo.loadOnce()
         assertEquals(2, merged.txs.size)
         assertEquals(2L, merged.txs.single { it.billId == 1L }.id)
         c.repo.unlinkBillPayment(2, never = false); c.repo.restore(listOf(doubled.duplicateOf!!))
         assertEquals(manualId, c.repo.loadOnce().txs.single { it.billId == 1L }.id)
+    }
+
+    /**
+     * ERR-091: a folha das sugestões pode estar com a procura anterior enquanto a nova roda (ela vai ao cofre, fora da linha
+     * principal). Se o valor ou a data mudam nesse intervalo, "É este", "Não é" e "Juntar" conferem de novo, junto com a
+     * gravação, e não fazem nada; e a sugestão sai da lista antiga na hora.
+     */
+    @Test fun sugestaoQueMudouNaoLigaNemJunta() = runBlocking {
+        val c = container()
+        val imported = Tx(1, TxType.EXPENSE, 5999, LocalDate.of(2026, 11, 12), "NETFLIX.COM", accountId = 1, importKey = "a1|ofx.id:a")
+        c.repo.replaceAll(Snapshot(accounts = listOf(account), bills = listOf(netflix), txs = listOf(imported)))
+        val shown = BillReconciler.suggestions(c.repo.loadOnce(), today).single()
+
+        // Enquanto a lista recalcula, a data muda (a pessoa editou o lançamento) e a pessoa confirma o que tinha visto.
+        c.repo.saveTx(c.repo.loadOnce().txs.single().copy(date = LocalDate.of(2026, 11, 14)))
+        assertTrue(BillReconciler.stillOpen(listOf(shown), c.repo.loadOnce()).isEmpty())
+        assertFalse(c.repo.linkBillPayment(shown.tx.id, shown.bill, shown.ym, shown = shown.tx))
+        assertFalse(c.repo.rejectBillSuggestion(shown.tx))
+        c.repo.loadOnce().txs.single().let { assertNull(it.billId); assertNull(it.billYm) }
+
+        // Com a procura nova (o lançamento como ele está), ligar funciona.
+        val fresh = BillReconciler.suggestions(c.repo.loadOnce(), today).single()
+        assertTrue(c.repo.linkBillPayment(fresh.tx.id, fresh.bill, fresh.ym, shown = fresh.tx))
+        assertEquals(202611, c.repo.loadOnce().txs.single().billYm)
+
+        // Pago em dobro: o "Já paguei" e a mesma coisa vinda do extrato.
+        c.repo.unlinkBillPayment(1, never = false)
+        val manualId = c.repo.markBillPaid(netflix, nov, 5999, LocalDate.of(2026, 11, 13), 1, null)
+        val doubled = BillReconciler.suggestions(c.repo.loadOnce(), today).single()
+        assertEquals(manualId, doubled.duplicateOf!!.id)
+        val twin = c.repo.loadOnce().txs.single { it.id == doubled.tx.id }
+        val manual = c.repo.loadOnce().txs.single { it.id == manualId }
+
+        // O valor do lançamento do extrato muda no intervalo: "Juntar" não apaga nem liga nada.
+        c.repo.saveTx(twin.copy(amount = 6099))
+        assertTrue(BillReconciler.stillOpen(listOf(doubled), c.repo.loadOnce()).isEmpty())
+        assertNull(c.repo.mergeBillPayment(doubled.tx, doubled.duplicateOf!!))
+        assertEquals(2, c.repo.loadOnce().txs.size)
+        c.repo.saveTx(twin)
+
+        // A marcada à mão passou para outro mês no intervalo: também não apaga nem liga nada.
+        c.repo.saveTx(manual.copy(billYm = 202612))
+        assertTrue(BillReconciler.stillOpen(listOf(doubled), c.repo.loadOnce()).isEmpty())
+        assertNull(c.repo.mergeBillPayment(doubled.tx, doubled.duplicateOf!!))
+        c.repo.loadOnce().let { s ->
+            assertEquals(2, s.txs.size)
+            assertEquals(202612, s.txs.single { it.id == manualId }.billYm)
+            assertNull(s.txs.single { it.id == doubled.tx.id }.billId)
+        }
+
+        // Sem mudança nenhuma, a sugestão continua na lista antiga e "Juntar" funciona.
+        c.repo.saveTx(manual)
+        assertEquals(listOf(doubled), BillReconciler.stillOpen(listOf(doubled), c.repo.loadOnce()))
+        assertEquals(manual, c.repo.mergeBillPayment(doubled.tx, doubled.duplicateOf!!))
+        assertEquals(listOf(doubled.tx.id), c.repo.loadOnce().txs.map { it.id })
     }
 
     /** RF-CFX-08: a conta fixa criada depois encontra os pagamentos que já estavam no app, mês a mês. */

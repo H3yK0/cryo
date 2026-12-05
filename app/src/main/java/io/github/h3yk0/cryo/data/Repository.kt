@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.data
 
+import io.github.h3yk0.cryo.domain.DebtMath
+import io.github.h3yk0.cryo.domain.CategorySuggestions
 import io.github.h3yk0.cryo.R
 import io.github.h3yk0.cryo.domain.Res
 import android.content.Context
@@ -28,6 +30,7 @@ import io.github.h3yk0.cryo.data.db.Investment
 import io.github.h3yk0.cryo.data.db.InvestmentYield
 import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.data.db.TxType
+import io.github.h3yk0.cryo.domain.BillMatcher
 import io.github.h3yk0.cryo.domain.CardMath
 import io.github.h3yk0.cryo.domain.Money
 import io.github.h3yk0.cryo.domain.Snapshot
@@ -315,17 +318,29 @@ class FinanceRepository(private val db: CryoDatabase, scope: CoroutineScope) {
      * Grava as movimentações de um extrato importado, todas de uma vez. Devolve os ids (para desfazer).
      * [changed]: lançamentos que já existiam e mudam junto (RF-IMP-27: o outro lado de uma transferência entre as contas da
      * pessoa, que já estava no Cryo como entrada ou saída comum e vira a transferência).
+     * [shiftAccount] e [shift]: o acerto do saldo inicial que vem com o extrato (RF-IMP-24). ERR-093: ele entra na mesma
+     * transação dos lançamentos. Se algo falhar no meio, nada fica gravado e a pessoa pode tentar de novo sem nada em
+     * dobro (antes, os lançamentos ficavam e a tela dizia que não tinha conseguido importar nada).
      */
-    suspend fun importTxs(txs: List<Tx>, changed: List<Tx> = emptyList()): List<Long> = db.withTransaction {
-        changed.forEach { dao.putTx(it) }
-        txs.map { dao.putTx(it) }
-    }
+    suspend fun importTxs(txs: List<Tx>, changed: List<Tx> = emptyList(), shiftAccount: Long? = null, shift: Long = 0L): List<Long> =
+        db.withTransaction {
+            changed.forEach { dao.putTx(it) }
+            val ids = txs.map { dao.putTx(it) }
+            if (shiftAccount != null && shift != 0L) shiftInitial(shiftAccount, shift)
+            ids
+        }
 
-    /** Desfaz uma importação. [restore]: como estavam os lançamentos que ela mudou (RF-IMP-27). */
-    suspend fun undoImport(ids: List<Long>, restore: List<Tx> = emptyList()) = db.withTransaction {
-        ids.chunked(500).forEach { dao.deleteTxs(it) }
-        if (restore.isNotEmpty()) dao.putTxs(restore)
-    }
+    /**
+     * Desfaz uma importação. [restore]: como estavam os lançamentos que ela mudou (RF-IMP-27). [shift]: o que somar ao
+     * saldo inicial de [shiftAccount] para tirar o acerto que veio com ela (o contrário do acerto); na mesma transação,
+     * então sai tudo ou nada (ERR-093).
+     */
+    suspend fun undoImport(ids: List<Long>, restore: List<Tx> = emptyList(), shiftAccount: Long? = null, shift: Long = 0L) =
+        db.withTransaction {
+            ids.chunked(500).forEach { dao.deleteTxs(it) }
+            if (restore.isNotEmpty()) dao.putTxs(restore)
+            if (shiftAccount != null && shift != 0L) shiftInitial(shiftAccount, shift)
+        }
 
     /** Recoloca uma movimentação apagada (botão "Desfazer"). */
     suspend fun restore(txs: List<Tx>) = dao.putTxs(txs)
@@ -365,10 +380,13 @@ class FinanceRepository(private val db: CryoDatabase, scope: CoroutineScope) {
      * lançamento). Não cria movimentação: o acerto não vira receita nem gasto de mês nenhum, e a previsão não o vê.
      * Devolve a conta como estava, para o desfazer; null se a conta não existe mais.
      */
-    suspend fun shiftBalance(accountId: Long, delta: Long): Account? = db.withTransaction {
-        val before = dao.accountsOnce().firstOrNull { it.id == accountId } ?: return@withTransaction null
+    suspend fun shiftBalance(accountId: Long, delta: Long): Account? = db.withTransaction { shiftInitial(accountId, delta) }
+
+    /** O acerto em si, para rodar dentro de uma transação já aberta (a importação e o desfazer dela, ERR-093). */
+    private suspend fun shiftInitial(accountId: Long, delta: Long): Account? {
+        val before = dao.accountsOnce().firstOrNull { it.id == accountId } ?: return null
         dao.putAccount(before.copy(initialBalance = before.initialBalance + delta))
-        before
+        return before
     }
 
     /** Só apaga se a conta não tiver movimentações (senão o histórico ficaria quebrado). */
@@ -415,6 +433,17 @@ class FinanceRepository(private val db: CryoDatabase, scope: CoroutineScope) {
     /* ----------------------------- categorias ---------------------------- */
 
     suspend fun saveCategory(c: Category): Long = dao.putCategory(c)
+
+    /**
+     * RF-AJU-15: põe uma categoria sugerida, se a pessoa ainda não a tem, no lugar certo. Numa transação: dois toques
+     * seguidos no + nunca a põem duas vezes. Devolve a categoria posta (com o número dela), ou null.
+     */
+    suspend fun addSuggestedCategory(s: SuggestedCategory): Category? = db.withTransaction {
+        val all = dao.categoriesOnce()
+        if (CategorySuggestions.missing(all, s.kind).none { it === s }) return@withTransaction null
+        val cat = CategorySuggestions.categoryFor(s, all)
+        cat.copy(id = dao.putCategory(cat))
+    }
 
     /** Se a categoria já foi usada, ela é arquivada (some das listas, mas o histórico continua certo). */
     suspend fun deleteCategory(c: Category): Boolean = db.withTransaction {
@@ -498,19 +527,50 @@ class FinanceRepository(private val db: CryoDatabase, scope: CoroutineScope) {
     /**
      * RF-CFX: liga uma movimentação que já existe (veio do extrato ou foi digitada) como o pagamento da conta fixa no mês.
      * Nada é criado nem muda de conta. Conferido e gravado juntos: se o mês já tem pagamento, não liga outro.
+     * ERR-091: com [shown] (a movimentação como a pessoa a viu na sugestão, RF-CFX-05), também confere, na mesma transação,
+     * que ela continua igual e livre e que a conta fixa continua a mesma; se algo mudou, nada é gravado (false).
      */
-    suspend fun linkBillPayment(txId: Long, bill: Bill, ym: YearMonth): Boolean = db.withTransaction {
+    suspend fun linkBillPayment(txId: Long, bill: Bill, ym: YearMonth, shown: Tx? = null): Boolean = db.withTransaction {
+        if (shown != null) {
+            val now = dao.txById(txId)
+            if (now == null || now.id != shown.id || !BillMatcher.sameAsShown(shown, now) || !BillMatcher.eligible(now)) return@withTransaction false
+            val billNow = dao.billById(bill.id)
+            if (billNow == null || billNow != bill || !billNow.active) return@withTransaction false
+        }
         if (dao.billPaymentId(bill.id, ym.key()) != null) false else { dao.setBill(txId, bill.id, ym.key()); true }
     }
 
     /** Desfaz a ligação e deixa a movimentação onde está. [never]: a pessoa disse que ela não é pagamento de conta fixa. */
     suspend fun unlinkBillPayment(txId: Long, never: Boolean) =
-        dao.setBill(txId, null, if (never) io.github.h3yk0.cryo.domain.BillMatcher.NOT_A_BILL else null)
+        dao.setBill(txId, null, if (never) BillMatcher.NOT_A_BILL else null)
 
-    /** RF-CFX-05, paga em dobro: fica a movimentação do extrato ([keepId]) como o pagamento e sai a marcada à mão. */
-    suspend fun mergeBillPayment(keepId: Long, manual: Tx) = db.withTransaction {
-        dao.deleteTxs(listOf(manual.id))
-        dao.setBill(keepId, manual.billId, manual.billYm)
+    /**
+     * RF-CFX-05, "Não é": a pessoa disse que a movimentação da sugestão ([shown]) não é pagamento de conta fixa.
+     * ERR-091: só se ela continua exatamente como apareceu e livre (conferido junto com a gravação); senão, false.
+     */
+    suspend fun rejectBillSuggestion(shown: Tx): Boolean = db.withTransaction {
+        val now = dao.txById(shown.id)
+        if (now == null || !BillMatcher.sameAsShown(shown, now) || !BillMatcher.eligible(now)) false
+        else { dao.setBill(now.id, null, BillMatcher.NOT_A_BILL); true }
+    }
+
+    /**
+     * RF-CFX-05, paga em dobro: fica a movimentação do extrato ([keep]) como o pagamento e sai a marcada à mão ([manual]).
+     * ERR-091: as duas são conferidas de novo na hora de gravar, na mesma transação: se alguma mudou desde que a sugestão
+     * apareceu (o valor, a data, a conta fixa ou o mês da marcada à mão), nada é apagado nem ligado e a resposta é null.
+     * Devolve a marcada à mão que saiu, como estava (para o desfazer).
+     */
+    suspend fun mergeBillPayment(keep: Tx, manual: Tx): Tx? = db.withTransaction {
+        val keepNow = dao.txById(keep.id)
+        val manualNow = dao.txById(manual.id)
+        if (keep.id == manual.id || keepNow == null || manualNow == null) return@withTransaction null
+        if (!BillMatcher.sameAsShown(keep, keepNow) || !BillMatcher.eligible(keepNow)) return@withTransaction null
+        val billId = manualNow.billId
+        val billYm = manualNow.billYm
+        if (!BillMatcher.sameAsShown(manual, manualNow) || billId == null || billYm == null) return@withTransaction null
+        dao.deleteTxs(listOf(manualNow.id))
+        dao.setBill(keepNow.id, billId, billYm)
+        manualNow
     }
 
     /* ----------------------------- orçamentos ---------------------------- */
@@ -640,6 +700,55 @@ class FinanceRepository(private val db: CryoDatabase, scope: CoroutineScope) {
     }
 
     suspend fun deleteDebtAdjustment(a: DebtAdjustment) = dao.deleteDebtAdjustment(a.id)
+
+    /* ------------------------------ me devem (2.0) ------------------------------ */
+
+    /**
+     * RF-DIV-11 (DAD-18): anota quem me deve. Com "Emprestei agora", [lent] saiu de [accountId] hoje: o Cryo lança a saída
+     * ("Emprestei", que não é gasto, RF-DIV-13) ligada a ele, e o resto do saldo é o que já era de antes. Sem a conta, é
+     * um empréstimo de antes: só o saldo, sem mexer em conta nenhuma.
+     */
+    suspend fun createReceivable(d: Debt, lent: Long, accountId: Long?, date: LocalDate): Long = db.withTransaction {
+        val id = dao.putDebt(d.copy(side = io.github.h3yk0.cryo.data.db.DebtSide.OWED_TO_ME))
+        if (lent > 0 && accountId != null) {
+            dao.putTx(
+                Tx(
+                    type = TxType.LEND_OUT, amount = lent, date = date, description = Res.s(R.string.recv_desc_out, d.name),
+                    accountId = accountId, debtId = id,
+                ),
+            )
+        }
+        id
+    }
+
+    /** O que o "Recebi" gravou: o desfazer, os juros combinados que vieram nele e quanto ainda faltava depois dele. */
+    data class Receipt(val undo: Undo, val interest: Long, val left: Long)
+
+    /**
+     * RF-DIV-12: "Recebi" (tudo ou só uma parte): entra na conta e baixa o que falta receber; não é renda (RF-DIV-13).
+     * ERR-098 (auditoria do backup 6): só o "Recebi de volta" é gravado. O que veio a mais do que faltava naquele dia são
+     * juros combinados, pela mesma conta de sempre ([DebtMath.receivableTimeline]), feita aqui com o que está no banco
+     * na mesma transação e na data do recebimento; o formulário "Recebi de volta" (e o crédito do extrato que vira um)
+     * cai na mesma conta, e editar, apagar ou desfazer acerta os juros sozinho.
+     */
+    suspend fun receiveBack(d: Debt, amount: Long, accountId: Long, date: LocalDate, today: LocalDate = LocalDate.now()): Receipt = db.withTransaction {
+        val t = Tx(
+            type = TxType.LEND_IN, amount = amount, date = date, description = Res.s(R.string.recv_desc_in, d.name),
+            accountId = accountId, debtId = d.id,
+        )
+        val saved = t.copy(id = dao.putTx(t))
+        val r = DebtMath.receiptOf(dao.debtById(d.id) ?: d, dao.txsOfDebt(d.id), dao.adjustmentsOfDebt(d.id), saved, today)
+        Receipt(Undo(txs = listOf(saved)), r.interest, r.left)
+    }
+
+    /** RF-DIV-12: "Emprestei mais": sai da conta e aumenta o que falta receber; não é gasto (RF-DIV-13). */
+    suspend fun lendMore(d: Debt, amount: Long, accountId: Long, date: LocalDate): Undo {
+        val t = Tx(
+            type = TxType.LEND_OUT, amount = amount, date = date, description = Res.s(R.string.recv_desc_out, d.name),
+            accountId = accountId, debtId = d.id,
+        )
+        return Undo(txs = listOf(t.copy(id = dao.putTx(t))))
+    }
 
     suspend fun undo(u: Undo) = db.withTransaction {
         u.txs.forEach { dao.deleteTx(it.id) }

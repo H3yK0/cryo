@@ -3,6 +3,7 @@
 package io.github.h3yk0.cryo
 
 import android.content.Context
+import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.test.core.app.ApplicationProvider
 import io.github.h3yk0.cryo.data.AutoBackupRunner
@@ -11,15 +12,21 @@ import io.github.h3yk0.cryo.data.BackupErrors
 import io.github.h3yk0.cryo.data.BackupFrequency
 import io.github.h3yk0.cryo.data.BackupPlaces
 import io.github.h3yk0.cryo.data.BackupPolicy
+import io.github.h3yk0.cryo.data.BackupProtection
+import io.github.h3yk0.cryo.data.BackupRecovery
+import io.github.h3yk0.cryo.data.BackupStorage
+import io.github.h3yk0.cryo.data.BackupCrypto
 import io.github.h3yk0.cryo.data.BackupStatus
 import io.github.h3yk0.cryo.data.BackupTarget
 import io.github.h3yk0.cryo.data.FolderMode
 import io.github.h3yk0.cryo.data.FolderPlan
 import io.github.h3yk0.cryo.data.PlaceCheck
 import io.github.h3yk0.cryo.data.SafBackupStorage
+import io.github.h3yk0.cryo.data.Vault
 import io.github.h3yk0.cryo.data.db.Account
 import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.data.db.TxType
+import io.github.h3yk0.cryo.domain.Layouts
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -27,12 +34,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -45,6 +54,8 @@ class AutoBackupTest {
     private lateinit var c: AppContainer
     private lateinit var dir: File
     private lateinit var runner: AutoBackupRunner
+    private lateinit var recoveryDir: File
+    private lateinit var recovery: BackupRecovery
     private val zone = ZoneId.of("America/Sao_Paulo")
     private var now = LocalDateTime.of(2026, 10, 2, 22, 0).atZone(zone).toInstant().toEpochMilli()
     private val hour = 3_600_000L
@@ -57,8 +68,16 @@ class AutoBackupTest {
         dir = File(ctx.cacheDir, "docs-${System.nanoTime()}")
         TestDocsProvider.install(dir)
         c.autoBackup.clear()
-        runner = AutoBackupRunner(c.repo, c.autoBackup, SafBackupStorage(ctx), clock = { now }, zone = { zone })
+        recoveryDir = File(ctx.cacheDir, "rec-${System.nanoTime()}")
+        recovery = BackupRecovery(recoveryDir)
+        runner = AutoBackupRunner(c.repo, c.autoBackup, SafBackupStorage(ctx), recovery, clock = { now }, zone = { zone })
     }
+
+    @After fun tearDown() { Vault.softwareWrapForTests = false }
+
+    /** Um runner novo sobre os mesmos ajustes e a mesma pasta de cópias: é o que acontece quando o app abre de novo. */
+    private fun restart(storage: BackupStorage = SafBackupStorage(ctx), protection: BackupProtection? = null) =
+        AutoBackupRunner(c.repo, c.autoBackup, storage, BackupRecovery(recoveryDir), clock = { now }, zone = { zone }, protection = protection)
 
     private suspend fun addExpense(cents: Long, day: Int = 1): Long {
         val acc = c.repo.loadOnce().accounts.firstOrNull()?.id ?: c.repo.saveAccount(Account(name = "Conta", initialBalance = 100_000, color = 0))
@@ -89,6 +108,33 @@ class AutoBackupTest {
         )
         assertEquals(listOf("cryo-backup-2026-09-30-030000.json"), BackupPolicy.toPrune(names, 2))
         assertTrue(BackupPolicy.toPrune(names, 0).isEmpty())
+    }
+
+    /**
+     * ERR-096: a arrumação das telas vai no backup (RF-ORG-04). Mudar só ela também faz o backup automático gravar na
+     * próxima vez, e o arquivo sai com a arrumação nova (antes a impressão digital só via os dados e respondia "nada
+     * mudou"). Sem mudança nenhuma, continua sem gravar cópia igual.
+     */
+    @Test fun mudarSoAArrumacaoTambemGrava() = runBlocking {
+        addExpense(1_000)
+        var arrangement = mapOf(Layouts.INSIGHTS to "fluxo,-calendario")
+        val withLayouts = AutoBackupRunner(c.repo, c.autoBackup, SafBackupStorage(ctx), recovery, clock = { now }, zone = { zone }, layouts = { arrangement })
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setEnabled(true)
+        c.autoBackup.setFolderMode(FolderMode.REPLACE)
+        fun saved() = Backup.import(File(dir, BackupPolicy.SINGLE_NAME).readText()).layouts
+
+        assertEquals(BackupStatus.WRITTEN, withLayouts.run(force = false).single().status)
+        assertEquals(arrangement, saved())
+        now += 25 * hour
+        assertEquals("nada mudou", BackupStatus.UNCHANGED, withLayouts.run(force = false).single().status)
+
+        arrangement = mapOf(Layouts.INSIGHTS to "calendario,fluxo", Layouts.HOME_TILES to "metas")
+        now += 25 * hour
+        assertEquals("só a arrumação mudou", BackupStatus.WRITTEN, withLayouts.run(force = false).single().status)
+        assertEquals(arrangement, saved())
+        now += 25 * hour
+        assertEquals(BackupStatus.UNCHANGED, withLayouts.run(force = false).single().status)
     }
 
     @Test fun pastaComVariasCopias() = runBlocking {
@@ -329,6 +375,422 @@ class AutoBackupTest {
         assertNotNull(good)
     }
 
+    /**
+     * ERR-090: "substituir sempre o mesmo arquivo" apagava a cópia anterior antes de gravar a nova (o "wt" esvazia o
+     * arquivo); se a gravação caísse no meio (disco cheio, o app de arquivos fechou), a pasta ficava sem backup nenhum.
+     */
+    @Test fun substituirNuncaDeixaAPastaSemCopia() = runBlocking {
+        addExpense(1_000)
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setEnabled(true)
+        c.autoBackup.setFolderMode(FolderMode.REPLACE)
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        val old = File(dir, BackupPolicy.SINGLE_NAME).readText()
+
+        // 1. Nada consegue gravar: o backup anterior fica inteiro e nada novo sobra na pasta.
+        addExpense(2_000)
+        now += 25 * hour
+        TestDocsProvider.truncateFails = 99
+        assertEquals(BackupStatus.FAILED, runner.run(force = false).single().status)
+        TestDocsProvider.truncateFails = 0
+        assertEquals(old, File(dir, BackupPolicy.SINGLE_NAME).readText())
+        assertEquals(listOf(BackupPolicy.SINGLE_NAME), names())
+
+        // 2. Só a substituição do arquivo de sempre cai no meio, depois de esvaziá-lo: o novo, inteiro, ficou ao lado.
+        now += hour
+        TestDocsProvider.truncateFails = 1
+        TestDocsProvider.truncateFailsOnly = BackupPolicy.SINGLE_NAME
+        assertEquals(BackupStatus.FAILED, runner.run(force = false).single().status)
+        val side = names().filter { it != BackupPolicy.SINGLE_NAME }
+        assertEquals(1, side.size)
+        assertTrue(side.single(), BackupPolicy.isSide(side.single()))
+        assertFalse(BackupPolicy.isCopy(side.single()))
+        assertEquals(2, Backup.import(File(dir, side.single()).readText()).snapshot.txs.size)
+
+        // 3. A próxima conferência grava e arruma a pasta: só o arquivo de sempre, com os dados novos.
+        TestDocsProvider.truncateFailsOnly = null
+        now += hour
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        assertEquals(listOf(BackupPolicy.SINGLE_NAME), names())
+        assertEquals(2, Backup.import(File(dir, BackupPolicy.SINGLE_NAME).readText()).snapshot.txs.size)
+        assertFalse(c.autoBackup.current().folder.owned.any(BackupPolicy::isSide))
+    }
+
+    /** ERR-090: na nuvem só existe o arquivo escolhido; se a gravação cai depois de esvaziá-lo, a cópia anterior volta. */
+    @Test fun nuvemDevolveACopiaAnteriorSeAGravacaoFalha() = runBlocking {
+        addExpense(1_000)
+        File(dir, "nuvem.json").writeText("")
+        val doc = DocumentsContract.buildDocumentUri(TestDocsProvider.AUTHORITY, "root/nuvem.json")
+        c.autoBackup.setTarget(BackupTarget.CLOUD, doc.toString(), "nuvem.json")
+        c.autoBackup.setEnabled(true)
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        val old = File(dir, "nuvem.json").readText()
+
+        addExpense(2_000)
+        now += 25 * hour
+        TestDocsProvider.truncateFails = 1
+        assertEquals(BackupStatus.FAILED, runner.run(force = false).single().status)
+        assertEquals(old, File(dir, "nuvem.json").readText())
+        assertEquals(1, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+
+        // a próxima conferência grava os dados novos (o arquivo continua sendo deste celular)
+        now += hour
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        assertEquals(2, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+    }
+
+    /* ============ ERR-097 (auditoria do backup 6): a cópia de recuperação da nuvem e a cópia ao lado na pasta ============ */
+
+    /** O app fechou no meio da gravação (um erro que ninguém pega, como o processo morrendo ali). */
+    private class Killed : Error("o app foi fechado no meio")
+
+    /**
+     * Um "app de arquivos" com defeitos de propósito, por cima do de mentira: a leitura inteira que falha, a gravação que
+     * grava só a metade sem avisar, o app fechado no meio de uma gravação.
+     */
+    private class Faulty(private val inner: BackupStorage) : BackupStorage by inner {
+        /** A leitura do arquivo inteiro falha (o começo, que só confere a data, continua lendo). */
+        var failReads = false
+        /** Nem o começo do arquivo dá para ler (é o que faz a pessoa decidir "substituir o que estiver lá"). */
+        var failReadStart = false
+        var partialWrites = 0
+        var killOnWrite = false
+        var writes = 0
+        override fun read(uri: Uri): String? = if (failReads) throw IOException("leitura falhou") else inner.read(uri)
+        override fun readStart(uri: Uri): String? = if (failReadStart) throw IOException("leitura falhou") else inner.readStart(uri)
+        override fun readBytes(uri: Uri): ByteArray? = if (failReads) throw IOException("leitura falhou") else inner.readBytes(uri)
+        override fun overwrite(uri: Uri, json: String) {
+            writes++
+            when {
+                killOnWrite -> {
+                    killOnWrite = false
+                    inner.overwrite(uri, json.take(json.length / 2))
+                    throw Killed()
+                }
+                partialWrites > 0 -> {
+                    partialWrites--
+                    inner.overwrite(uri, json.take(json.length / 2))
+                }
+                else -> inner.overwrite(uri, json)
+            }
+        }
+        override fun overwriteBytes(uri: Uri, bytes: ByteArray) {
+            writes++
+            if (partialWrites > 0) {
+                partialWrites--
+                inner.overwriteBytes(uri, bytes.copyOf(bytes.size / 2))
+            } else inner.overwriteBytes(uri, bytes)
+        }
+        override fun create(treeUri: Uri, name: String, json: String): Uri =
+            if (partialWrites > 0) {
+                partialWrites--
+                inner.create(treeUri, name, json.take(json.length / 2))
+            } else inner.create(treeUri, name, json)
+    }
+
+    /** A nuvem com um backup deste celular gravado (o que tem que sobreviver). */
+    private suspend fun cloudWithBackup(r: AutoBackupRunner = runner): Uri {
+        addExpense(1_000)
+        File(dir, "nuvem.json").writeText("")
+        val doc = DocumentsContract.buildDocumentUri(TestDocsProvider.AUTHORITY, "root/nuvem.json")
+        c.autoBackup.setTarget(BackupTarget.CLOUD, doc.toString(), "nuvem.json")
+        c.autoBackup.setEnabled(true)
+        assertEquals(BackupStatus.WRITTEN, r.run(force = false).single().status)
+        addExpense(2_000)
+        now += 25 * hour
+        return doc
+    }
+
+    private fun cloudBytes() = File(dir, "nuvem.json").readBytes()
+
+    /**
+     * ERR-097 (auditoria do backup 6): a nuvem que esvazia o arquivo e falha em toda gravação (inclusive na hora de
+     * devolver a cópia). Antes a cópia anterior ficava só na memória: a nuvem ficava vazia e nada sobrava. Agora ela fica
+     * inteira neste celular, sobrevive a reabrir o app, aparece em Ajustes e só sai depois de um backup novo conferido.
+     */
+    @Test fun nuvemGuardaACopiaNoCelularAntesDeSubstituir() = runBlocking {
+        val doc = cloudWithBackup()
+        val old = cloudBytes()
+
+        TestDocsProvider.truncateFails = 99
+        val r = runner.run(force = false).single()
+        TestDocsProvider.truncateFails = 0
+        assertEquals(BackupStatus.FAILED, r.status)
+        assertEquals(BackupErrors.KEPT_ON_PHONE, r.message)
+        assertEquals("a nuvem ficou vazia (é o pior caso)", 0, cloudBytes().size)
+        val kept = recovery.find(doc.toString())
+        assertNotNull("a cópia anterior ficou guardada neste celular", kept)
+        assertTrue(old.contentEquals(recovery.bytes(kept!!)))
+        assertEquals(1, Backup.import(String(recovery.bytes(kept)!!)).snapshot.txs.size)
+
+        // O app foi fechado e aberto de novo: a cópia continua lá, conferida, e é oferecida (sem precisar da nuvem).
+        val reopened = BackupRecovery(recoveryDir)
+        assertEquals(listOf(doc.toString()), reopened.offered().map { it.uri })
+        assertTrue(old.contentEquals(reopened.bytes(reopened.find(doc.toString())!!)))
+
+        // A próxima conferência grava os dados novos e só então a cópia sai.
+        now += hour
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertEquals(2, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
+        assertTrue(BackupRecovery(recoveryDir).all().isEmpty())
+    }
+
+    /** ERR-097 (auditoria do backup 6): sem conseguir ler o backup que está na nuvem, nada é gravado (antes, gravava assim mesmo). */
+    @Test fun nuvemNaoMexeSeNaoDerParaLerOBackupAnterior() = runBlocking {
+        val doc = cloudWithBackup()
+        val old = cloudBytes()
+        val faulty = Faulty(SafBackupStorage(ctx)).apply { failReads = true }
+        TestDocsProvider.truncateFails = 99 // se tentasse gravar, a nuvem ficaria vazia
+        val r = restart(faulty).run(force = false).single()
+        TestDocsProvider.truncateFails = 0
+        assertEquals(BackupStatus.FAILED, r.status)
+        assertEquals(BackupErrors.CANT_CHECK, r.message)
+        assertEquals(0, faulty.writes)
+        assertTrue("o backup da nuvem continua inteiro", old.contentEquals(cloudBytes()))
+        assertNull(recovery.find(doc.toString()))
+    }
+
+    /** ERR-097 (auditoria do backup 6): sem conseguir guardar a cópia neste celular (sem espaço), a nuvem não é tocada. */
+    @Test fun nuvemNaoMexeSeNaoDerParaGuardarACopia() = runBlocking {
+        cloudWithBackup()
+        val old = cloudBytes()
+        recoveryDir.deleteRecursively()
+        recoveryDir.writeText("um arquivo no lugar da pasta: nada pode ser guardado ali")
+        val faulty = Faulty(SafBackupStorage(ctx))
+        val r = restart(faulty).run(force = false).single()
+        assertEquals(BackupStatus.FAILED, r.status)
+        assertEquals(BackupErrors.CANT_PRESERVE, r.message)
+        assertEquals(0, faulty.writes)
+        assertTrue(old.contentEquals(cloudBytes()))
+    }
+
+    /**
+     * ERR-097 (auditoria do backup 6): o app fechado no meio da gravação (a nuvem com a metade do arquivo novo). Ao abrir de
+     * novo, a cópia guardada é a que vale (nunca a metade que ficou na nuvem): se a próxima gravação também cair, é ela que
+     * volta para a nuvem.
+     */
+    @Test fun nuvemAppFechadoNoMeioGuardaACopia() = runBlocking {
+        val doc = cloudWithBackup()
+        val old = cloudBytes()
+        val faulty = Faulty(SafBackupStorage(ctx)).apply { killOnWrite = true }
+        try {
+            restart(faulty).run(force = false)
+            throw AssertionError("o app devia ter sido fechado no meio")
+        } catch (_: Killed) {
+        }
+        val half = cloudBytes()
+        assertTrue("a nuvem ficou com a metade do backup novo", half.isNotEmpty() && !half.contentEquals(old))
+        val reopened = BackupRecovery(recoveryDir)
+        assertTrue(old.contentEquals(reopened.bytes(reopened.find(doc.toString())!!)))
+        assertEquals(1, reopened.offered().size)
+
+        // Reaberto: a gravação cai de novo depois de esvaziar o arquivo, e a cópia de antes (não a metade) volta à nuvem.
+        now += hour
+        TestDocsProvider.truncateFails = 1
+        assertEquals(BackupStatus.FAILED, restart().run(force = false).single().status)
+        TestDocsProvider.truncateFails = 0
+        assertTrue("a nuvem voltou a ter o backup inteiro de antes", old.contentEquals(cloudBytes()))
+        assertNull("a nuvem tem a cópia inteira de novo: a do celular saiu", BackupRecovery(recoveryDir).find(doc.toString()))
+
+        now += hour
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertEquals(2, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+    }
+
+    /**
+     * ERR-097 (auditoria do backup 6): a nuvem que grava só a metade e não avisa. Antes o Cryo dava por gravado; agora lê
+     * de volta, devolve a cópia anterior e, se nem isso ficar inteiro, guarda a cópia neste celular.
+     */
+    @Test fun nuvemGravacaoPelaMetadeSemErro() = runBlocking {
+        val doc = cloudWithBackup()
+        val old = cloudBytes()
+        val faulty = Faulty(SafBackupStorage(ctx)).apply { partialWrites = 1 }
+        assertEquals(BackupStatus.FAILED, restart(faulty).run(force = false).single().status)
+        assertTrue("a cópia anterior voltou inteira", old.contentEquals(cloudBytes()))
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
+
+        now += hour
+        faulty.partialWrites = 2 // o novo e a devolução da cópia, os dois pela metade
+        val r = restart(faulty).run(force = false).single()
+        assertEquals(BackupStatus.FAILED, r.status)
+        assertEquals(BackupErrors.KEPT_ON_PHONE, r.message)
+        val kept = BackupRecovery(recoveryDir).let { it.bytes(it.find(doc.toString())!!) }
+        assertTrue(old.contentEquals(kept))
+
+        now += hour
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertEquals(2, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+    }
+
+    /**
+     * ERR-097 (auditoria do backup 6): com a cópia guardada esperando, outro celular grava um backup na nuvem. O Cryo
+     * não substitui (nem com o botão): a versão do outro fica, e a cópia deste celular também.
+     */
+    @Test fun nuvemMudadaPorOutroCelularNaoESubstituidaSozinha() = runBlocking {
+        val doc = cloudWithBackup()
+        TestDocsProvider.truncateFails = 99
+        assertEquals(BackupErrors.KEPT_ON_PHONE, runner.run(force = false).single().message)
+        TestDocsProvider.truncateFails = 0
+        val other = Backup.export(c.repo.loadOnce(), exportedAt = now + 5 * hour)
+        File(dir, "nuvem.json").writeText(other)
+
+        now += hour
+        val r = restart().run(force = false).single()
+        assertEquals(BackupStatus.HELD, r.status)
+        assertEquals(BackupErrors.CHANGED_CLOUD, r.message)
+        assertEquals(BackupStatus.HELD, restart().run(force = true).single().status)
+        assertEquals(other, File(dir, "nuvem.json").readText())
+        assertNotNull(BackupRecovery(recoveryDir).find(doc.toString()))
+    }
+
+    /** ERR-097 (auditoria do backup 6): um backup trancado com a senha é guardado trancado (nada é aberto para virar cópia). */
+    @Test fun nuvemCopiaDeBackupTrancadoContinuaTrancada() = runBlocking {
+        Vault.softwareWrapForTests = true
+        ctx.getSharedPreferences("cryo_backup_lock_teste", 0).edit().clear().commit()
+        val protection = BackupProtection(ctx, sandbox = true, vault = Vault(ctx, "cryo-auditoria-090"))
+        assertTrue(protection.enable("senha forte".toCharArray(), iterations = 1_000))
+        val locked = AutoBackupRunner(c.repo, c.autoBackup, SafBackupStorage(ctx), recovery, clock = { now }, zone = { zone }, protection = protection)
+        val doc = cloudWithBackup(locked)
+        val old = cloudBytes()
+        assertTrue(BackupCrypto.isEncrypted(String(old)))
+
+        TestDocsProvider.truncateFails = 99
+        assertEquals(BackupErrors.KEPT_ON_PHONE, locked.run(force = false).single().message)
+        TestDocsProvider.truncateFails = 0
+        val kept = recovery.bytes(recovery.find(doc.toString())!!)!!
+        assertTrue("exatamente os bytes trancados de antes", old.contentEquals(kept))
+        recoveryDir.listFiles()!!.forEach { f -> assertFalse("${f.name} tem dado aberto", f.readText().contains("Gasto 1000")) }
+    }
+
+    /**
+     * ERR-097 (auditoria do backup 6): uma cópia que sobrou de uma substituição que já terminou (o app fechou entre conferir
+     * o backup novo e apagar a cópia) não volta para a nuvem no lugar do backup mais novo.
+     */
+    @Test fun nuvemCopiaVelhaNaoVoltaNoLugarDaNova() = runBlocking {
+        val doc = cloudWithBackup()
+        val newer = cloudBytes()
+        val st = c.autoBackup.current().cloud
+        recovery.save(doc.toString(), "nuvem.json", "{\"app\":\"Cryo\",\"velho\":true}".toByteArray(), at = now - 50 * hour, base = (st.singleAt ?: 0) - 1)
+
+        TestDocsProvider.truncateFails = 1
+        assertEquals(BackupStatus.FAILED, runner.run(force = false).single().status)
+        TestDocsProvider.truncateFails = 0
+        assertTrue("o backup conferido por último voltou, não a cópia velha", newer.contentEquals(cloudBytes()))
+        assertNull(recovery.find(doc.toString()))
+    }
+
+    /**
+     * ERR-097 (auditoria do backup 6): o cryo-backup.json da pasta danificado (a substituição caiu no meio ou o app fechou),
+     * com o backup novo inteiro ao lado. Antes, escolher a pasta só dizia "está danificado" e oferecia substituir; agora o
+     * backup ao lado é oferecido para restaurar.
+     */
+    @Test fun pastaOfereceOBackupInteiroAoLadoDoArquivoDanificado() = runBlocking {
+        addExpense(1_000)
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setEnabled(true)
+        c.autoBackup.setFolderMode(FolderMode.REPLACE)
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        addExpense(2_000)
+        now += 25 * hour
+        TestDocsProvider.truncateFails = 1
+        TestDocsProvider.truncateFailsOnly = BackupPolicy.SINGLE_NAME
+        assertEquals(BackupStatus.FAILED, runner.run(force = false).single().status)
+        TestDocsProvider.truncateFailsOnly = null
+        val side = names().single(BackupPolicy::isSide)
+
+        // Celular novo (ou dados apagados): o cryo-backup.json está vazio, e o backup inteiro está ao lado.
+        c.repo.eraseAll()
+        c.repo.saveAccount(Account(name = "Conta principal", initialBalance = 0, color = 0))
+        val empty = runner.inspect(BackupTarget.FOLDER, tree, FolderMode.REPLACE) as PlaceCheck.HasBackup
+        assertEquals(side, empty.side)
+        assertEquals(2, empty.found.txs)
+        assertFalse("restaurar ou usar a pasta não apaga o backup ao lado", empty.atRisk)
+
+        // O app fechou no meio: o cryo-backup.json ficou com o começo de um backup (não abre).
+        val full = File(dir, side).readText()
+        File(dir, BackupPolicy.SINGLE_NAME).writeText(full.take(full.length / 3))
+        val broken = runner.inspect(BackupTarget.FOLDER, tree, FolderMode.REPLACE) as PlaceCheck.HasBackup
+        assertEquals(side, broken.side)
+        assertEquals(2, broken.found.txs)
+
+        // Sem o backup ao lado, continua pedindo confirmação para substituir o danificado.
+        File(dir, side).delete()
+        assertEquals(PlaceCheck.CantRead(BackupErrors.DAMAGED), runner.inspect(BackupTarget.FOLDER, tree, FolderMode.REPLACE))
+    }
+
+    /**
+     * ERR-097 (auditoria do backup 6): as cópias ao lado (e as antigas) só saem depois que o arquivo novo é lido de volta
+     * inteiro. Antes, um cryo-backup.json novo gravado pela metade sem erro apagava o único backup inteiro (o do lado).
+     */
+    @Test fun pastaSoArrumaDepoisDeConferirOArquivoNovo() = runBlocking {
+        addExpense(1_000)
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setEnabled(true)
+        c.autoBackup.setFolderMode(FolderMode.REPLACE)
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        addExpense(2_000)
+        now += 25 * hour
+        TestDocsProvider.truncateFails = 1
+        TestDocsProvider.truncateFailsOnly = BackupPolicy.SINGLE_NAME
+        assertEquals(BackupStatus.FAILED, runner.run(force = false).single().status)
+        TestDocsProvider.truncateFailsOnly = null
+        val side = names().single(BackupPolicy::isSide)
+        val whole = File(dir, side).readText()
+        File(dir, BackupPolicy.SINGLE_NAME).delete() // o vazio sumiu (apagado à mão, ou pelo app de arquivos)
+
+        // O cryo-backup.json novo sai pela metade, sem erro: o Cryo confere, apaga o pedaço e não toca no do lado.
+        val faulty = Faulty(SafBackupStorage(ctx)).apply { partialWrites = 1 }
+        now += hour
+        assertEquals(BackupStatus.FAILED, restart(faulty).run(force = false).single().status)
+        assertEquals(listOf(side), names())
+        assertEquals(whole, File(dir, side).readText())
+
+        // Inteiro, aí sim a pasta é arrumada.
+        now += hour
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertEquals(listOf(BackupPolicy.SINGLE_NAME), names())
+        assertEquals(2, Backup.import(File(dir, BackupPolicy.SINGLE_NAME).readText()).snapshot.txs.size)
+
+        // Guardando várias cópias: uma cópia nova pela metade não empurra as antigas para fora.
+        c.autoBackup.setFolderMode(FolderMode.COPIES)
+        c.autoBackup.setKeep(1)
+        now += 25 * hour
+        addExpense(3_000)
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        val firstCopy = copies().single()
+        faulty.partialWrites = 1
+        now += 25 * hour
+        addExpense(4_000)
+        assertEquals(BackupStatus.FAILED, restart(faulty).run(force = false).single().status)
+        assertEquals(listOf(firstCopy), copies())
+    }
+
+    /**
+     * ERR-097 (auditoria do backup 6): o cryo-backup.json não abriu e a pessoa decidiu substituir o que estivesse lá. Isso
+     * vale só para ele: o backup que outro celular deixou ao lado (com outros dados) não é apagado na arrumação. Antes, a
+     * marca de "substituir o que estiver lá" também fazia o do lado parecer deste celular.
+     */
+    @Test fun pastaNaoApagaOBackupQueOutroCelularDeixouAoLado() = runBlocking {
+        addExpense(1_000)
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setEnabled(true)
+        c.autoBackup.setFolderMode(FolderMode.REPLACE)
+        val theirs = Backup.export(c.repo.loadOnce(), exportedAt = now - 200 * hour)
+        File(dir, BackupPolicy.SINGLE_NAME).writeText("{\"app\":\"Cryo\" ... não abre")
+        val side = "cryo-backup-2026-09-20-101010-new.json"
+        File(dir, side).writeText(theirs)
+
+        val faulty = Faulty(SafBackupStorage(ctx)).apply { failReadStart = true }
+        restart(faulty).adopt(BackupTarget.FOLDER, tree, FolderMode.REPLACE)
+        assertEquals(BackupPolicy.ANY, c.autoBackup.current().folder.adoptHead)
+        faulty.failReadStart = false
+
+        assertEquals(BackupStatus.WRITTEN, restart(faulty).run(force = false).single().status)
+        assertEquals(1, Backup.import(File(dir, BackupPolicy.SINGLE_NAME).readText()).snapshot.txs.size)
+        assertEquals("o backup do outro celular continua ao lado", theirs, File(dir, side).readText())
+    }
+
     @Test fun arquivoAlteradoPorOutroCelularNaoESubstituido() = runBlocking {
         addExpense(100)
         File(dir, "nuvem.json").writeText("")
@@ -449,7 +911,7 @@ class AutoBackupTest {
         assertEquals(PlaceCheck.Clear, cloud("novo.json", ""))
         assertEquals(PlaceCheck.Clear, cloud("outro.json", """{"nome":"planilha"}"""))
         // backup do Cryo que não dá para ler: não substitui sem a pessoa confirmar
-        assertEquals(PlaceCheck.CantRead(BackupErrors.NEWER), cloud("novo-cryo.json", oldPhone.replace("\"version\": 2", "\"version\": 99")))
+        assertEquals(PlaceCheck.CantRead(BackupErrors.NEWER), cloud("novo-cryo.json", oldPhone.replace("\"version\": ${Backup.VERSION}", "\"version\": 99")))
         assertEquals(PlaceCheck.CantRead(BackupErrors.DAMAGED), cloud("estragado.json", oldPhone.take(120)))
     }
 

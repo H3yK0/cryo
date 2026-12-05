@@ -126,7 +126,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 object Routes {
     const val HOME = "home"
     const val TXS = "txs?category={category}&month={month}&out={out}"
-    const val PLAN = "plan?tab={tab}"
+    /** [side] (2.0, RF-DIV-10): na parte Dívidas (tab 4), 1 abre direto em "Me devem". */
+    const val PLAN = "plan?tab={tab}&side={side}"
     const val WALLET = "wallet"
     const val INSIGHTS = "insights"
     const val TX_NEW = "tx/new?type={type}&account={account}&card={card}&invoice={invoice}&preset={preset}"
@@ -141,7 +142,8 @@ object Routes {
     const val GOALS_ARCHIVE = "goals/archive"
     const val BILL_EDIT = "bill/edit/{id}?kind={kind}&preset={preset}"
     const val DEBT = "debt/{id}"
-    const val DEBT_EDIT = "debt/edit/{id}"
+    /** [side] (2.0): 1 = cadastrar quem me deve ("Me devem", RF-DIV-11); a edição segue o lado da própria dívida. */
+    const val DEBT_EDIT = "debt/edit/{id}?side={side}"
     const val WALLET_ARCHIVE = "wallet/archive"
     const val SETTINGS = "settings"
     const val AUTO_BACKUP = "settings/backup"
@@ -174,7 +176,7 @@ object Routes {
 
     /** RF-EXT-12: [month] em AAAAMM (0 = o mês de hoje). */
     fun txs(category: Long = 0, month: Int = 0, out: Boolean = false) = "txs?category=$category&month=$month&out=$out"
-    fun plan(tab: Int = 0) = "plan?tab=$tab"
+    fun plan(tab: Int = 0, owed: Boolean = false) = "plan?tab=$tab" + if (owed) "&side=1" else ""
     /**
      * [invoice]: a fatura (AAAAMM) em que a compra do cartão entra (RF-CAR-12); 0 = a da data. [preset]: a compra simulada
      * que o formulário começa preenchendo (RF-SIM-03).
@@ -194,7 +196,7 @@ object Routes {
 
     private fun presetArg(p: io.github.h3yk0.cryo.domain.SimPurchase?) = if (p == null) "" else "&preset=" + android.net.Uri.encode(p.encode())
     fun debt(id: Long) = "debt/$id"
-    fun debtEdit(id: Long = 0) = "debt/edit/$id"
+    fun debtEdit(id: Long = 0, owed: Boolean = false) = "debt/edit/$id" + if (owed) "?side=1" else ""
     fun categoryEdit(id: Long = 0, kind: CategoryKind = CategoryKind.EXPENSE) = "category/edit/$id?kind=${kind.name}"
     fun import(account: Long = 0, card: Long = 0) = "import?account=$account&card=$card"
 }
@@ -300,6 +302,8 @@ fun CryoRoot(openOnStart: String?) {
             "bills" -> navigator.open(Routes.plan(1))
             // RF-PLA-01 (1.9): as dívidas moram em Planejar.
             "debts" -> navigator.open(Routes.plan(4))
+            // RF-DIV-14 (2.0): o lembrete de cobrar abre "Me devem".
+            "receivables" -> navigator.open(Routes.plan(4, owed = true))
             "backup" -> navigator.go(Routes.AUTO_BACKUP)
             // 1.7 (RF-AVI): para onde cada aviso leva.
             "budgets" -> navigator.go(Routes.BUDGET_MONTH)
@@ -440,8 +444,11 @@ fun CryoRoot(openOnStart: String?) {
                 }
                 composable(
                     Routes.PLAN,
-                    arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 }),
-                ) { e -> PlanScreen(initialTab = e.arguments?.getInt("tab") ?: 0) }
+                    arguments = listOf(
+                        navArgument("tab") { type = NavType.IntType; defaultValue = 0 },
+                        navArgument("side") { type = NavType.IntType; defaultValue = 0 },
+                    ),
+                ) { e -> PlanScreen(initialTab = e.arguments?.getInt("tab") ?: 0, owed = e.arguments?.getInt("side") == 1) }
                 composable(Routes.WALLET) { WalletScreen() }
                 composable(Routes.INSIGHTS) { InsightsScreen() }
                 composable(
@@ -510,8 +517,14 @@ fun CryoRoot(openOnStart: String?) {
                 composable(Routes.DEBT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
                     DebtDetailScreen(e.arguments!!.getLong("id"))
                 }
-                composable(Routes.DEBT_EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
-                    DebtEditorScreen(e.arguments!!.getLong("id").takeIf { it > 0 })
+                composable(
+                    Routes.DEBT_EDIT,
+                    arguments = listOf(
+                        navArgument("id") { type = NavType.LongType },
+                        navArgument("side") { type = NavType.IntType; defaultValue = 0 },
+                    ),
+                ) { e ->
+                    DebtEditorScreen(e.arguments!!.getLong("id").takeIf { it > 0 }, owed = e.arguments?.getInt("side") == 1)
                 }
                 composable(Routes.WALLET_ARCHIVE) { WalletArchiveScreen() }
                 composable(Routes.SETTINGS) { SettingsScreen() }

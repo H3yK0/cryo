@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import io.github.h3yk0.cryo.ui.components.CategoryBadge
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.ui.graphics.graphicsLayer
@@ -116,7 +117,6 @@ import io.github.h3yk0.cryo.ui.components.ProjectionChart
 import io.github.h3yk0.cryo.ui.components.ScoreRing
 import io.github.h3yk0.cryo.ui.components.Segmented
 import io.github.h3yk0.cryo.ui.components.UsageBar
-import io.github.h3yk0.cryo.ui.components.categoryIcon
 import io.github.h3yk0.cryo.ui.components.depthCard
 import io.github.h3yk0.cryo.ui.components.rememberEngine
 import io.github.h3yk0.cryo.ui.components.rememberLedger
@@ -306,10 +306,8 @@ private fun RecurrenceRow(rec: Recurrence, l: Ledger, hide: Boolean, onClick: ((
         Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBadge(
-            if (cat != null) categoryIcon(cat.icon) else Icons.Rounded.Autorenew,
-            if (cat != null) Color(cat.color) else MaterialTheme.colorScheme.primary, 36.dp,
-        )
+        if (cat != null) CategoryBadge(cat.icon, Color(cat.color), 36.dp)
+        else IconBadge(Icons.Rounded.Autorenew, MaterialTheme.colorScheme.primary, 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(rec.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

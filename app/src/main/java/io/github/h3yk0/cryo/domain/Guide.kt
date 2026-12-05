@@ -109,7 +109,8 @@ data class GuideFacts(
                 bills = s.bills.size,
                 budgets = s.budgets.size,
                 goals = s.goals.size,
-                debts = s.debts.size,
+                // Só o que a pessoa deve: "Me devem" (DAD-18) mora no mesmo lugar, e a visita já conta pela GuideCount.DEBTS.
+                debts = s.debts.count { it.side == io.github.h3yk0.cryo.data.db.DebtSide.I_OWE },
                 investments = investments,
                 investUpdates = s.yields.size,
                 investStaleDays = if (investments == 0) null else investLast?.let { ChronoUnit.DAYS.between(it, today).toInt().coerceAtLeast(0) } ?: Int.MAX_VALUE,

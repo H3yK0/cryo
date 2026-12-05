@@ -185,6 +185,8 @@ fun WalletScreen() {
                         // (empilhada, para o Voltar trazer de volta à Carteira, RF-GES-04).
                         WorthLine(Res.s(R.string.home_investments), l.totalInvestments) { nav.go(Routes.plan(3)) }
                         WorthLine(Res.s(R.string.home_goals), l.totalGoals) { nav.go(Routes.plan(2)) }
+                        // RF-DIV-10 (2.0): o que te devem é seu, só está com outra pessoa; a linha abre "Me devem".
+                        if (l.totalReceivables != 0L) WorthLine(Res.s(R.string.debt_a_receber), l.totalReceivables) { nav.go(Routes.plan(4, owed = true)) }
                         WorthLine(Res.s(R.string.wallet_cartoes_pagar), -l.s.cards.sumOf { l.cardOutstanding(it.id) })
                         if (l.totalDebts != 0L) WorthLine(Res.s(R.string.home_shortcut_debts), -l.totalDebts) { nav.go(Routes.plan(4)) }
                     }

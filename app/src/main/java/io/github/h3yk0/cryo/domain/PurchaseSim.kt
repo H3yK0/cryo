@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.domain
 
+import io.github.h3yk0.cryo.R
+import io.github.h3yk0.cryo.data.db.Bill
 import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.data.db.TxType
 import io.github.h3yk0.cryo.domain.predict.MonthEnds
@@ -147,16 +149,59 @@ object PurchaseSim {
     /**
      * RF-SIM-03: a conta fixa que a compra vira (o formulário já preenchido; nada é salvo sem a pessoa confirmar): uma
      * cobrança por mês, do valor de cada parcela, do mês da compra até a última parcela (à vista, só naquele mês), no dia
-     * do mês da compra, no cartão ou na conta dela.
+     * do mês da compra, no cartão ou na conta dela. ERR-095: a conta fixa repete um valor só, então fica com a parcela de
+     * sempre; a primeira, que leva os centavos que não dividem, repetiria o centavo a mais em todos os meses e o total
+     * passaria do preço (o que fica de fora é menos de um centavo por parcela, e o formulário mostra quanto: [billCheck],
+     * ERR-100).
      */
-    fun billOf(p: SimPurchase, today: LocalDate, mainAccount: Long?): io.github.h3yk0.cryo.data.db.Bill {
+    fun billOf(p: SimPurchase, today: LocalDate, mainAccount: Long?): Bill {
         val date = dateOf(today, p.month)
         val start = date.ym()
-        return io.github.h3yk0.cryo.data.db.Bill(
-            name = p.name.trim(), amount = CardMath.split(p.amount, p.parts).first(), dueDay = date.dayOfMonth,
+        return Bill(
+            name = p.name.trim(), amount = CardMath.split(p.amount, p.parts).last(), dueDay = date.dayOfMonth,
             categoryId = p.categoryId, cardId = p.cardId, accountId = if (p.cardId != null) null else p.accountId ?: mainAccount,
             startYm = start.key(), every = 1, installments = 1, endYm = start.plusMonths((p.parts - 1).toLong()).key(),
         )
+    }
+
+    /**
+     * ERR-100: quanto a conta fixa que veio de uma compra soma, para o formulário mostrar antes do "Salvar". A conta fixa
+     * repete um valor só: com centavos que não dividem (R$ 1.200,01 em 6), ela fica com a parcela de sempre (ERR-095) e
+     * soma um pouco menos que a compra, e a pessoa vê quanto e decide (pode mudar o valor ou os meses no próprio
+     * formulário). [count] é quantas vezes ela vence, de [first] a [last], [each] por vez (os mesmos meses que o `Ledger`
+     * conta, por `BillCycle.partOf`); [gap] é a compra menos o total: a menos, se positivo; a mais, se negativo.
+     */
+    data class BillCheck(val count: Int, val first: YearMonth, val last: YearMonth, val each: Long, val total: Long, val gap: Long) {
+        /** O que falta é só o resto da divisão: menos de um centavo por vencimento. */
+        val onlyCents: Boolean get() = gap in 1 until count
+    }
+
+    /** A conta de [BillCheck] para a compra de [price]; sem prazo, sem valor ou sem vencimento, não há total (null). */
+    fun billCheck(price: Long, b: Bill): BillCheck? {
+        if (b.endYm == 0 || b.amount <= 0) return null
+        val end = ymOf(b.endYm)
+        val due = generateSequence(ymOf(b.startYm)) { it.plusMonths(1) }.takeWhile { !it.isAfter(end) }
+            .filter { BillCycle.partOf(b, it) != null }.toList()
+        if (due.isEmpty()) return null
+        val total = b.amount * due.size
+        return BillCheck(due.size, due.first(), due.last(), b.amount, total, price - total)
+    }
+
+    /** ERR-100: a frase do formulário (o total, os meses e a diferença para a compra), na língua e na moeda de agora. */
+    fun billCheckText(check: BillCheck, price: Long, today: LocalDate): String {
+        val each = Money.format(check.each)
+        val period = if (check.count == 1) {
+            Res.s(R.string.sim_bill_period_one, each, Dates.monthYearInSentence(check.first, today))
+        } else {
+            Res.s(R.string.sim_bill_period, check.count, each, Dates.monthYearInSentence(check.first, today), Dates.monthYearInSentence(check.last, today))
+        }
+        val total = Money.format(check.total)
+        return when {
+            check.gap == 0L -> Res.s(R.string.sim_bill_total_same, total, period)
+            check.onlyCents -> Res.s(R.string.sim_bill_total_cents, total, period, Money.format(check.gap), Money.format(price), check.count)
+            check.gap > 0 -> Res.s(R.string.sim_bill_total_less, total, period, Money.format(check.gap), Money.format(price))
+            else -> Res.s(R.string.sim_bill_total_more, total, period, Money.format(-check.gap), Money.format(price))
+        }
     }
 
     /** A cópia dos dados com as compras ligadas (o livro-caixa de "e se eu comprar?"). */

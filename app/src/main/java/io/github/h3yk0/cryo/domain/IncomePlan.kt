@@ -85,10 +85,15 @@ object IncomePlanner {
     /**
      * Ícones das categorias que contam como essenciais quando a pessoa ainda não escolheu (mercado, transporte, moradia,
      * contas da casa, saúde, escola, filhos, pets, dívidas). As outras vão para o estilo de vida. Ela pode trocar cada uma.
+     * Desde a 2.0 (RF-AJU-15), também os ícones novos do mesmo tipo: prédio, gás, limpeza, táxi e app, estacionamento,
+     * pedágio, moto, bicicleta, trem e metrô, oficina, farmácia, remédios, terapia, filhos, pais e avós, livros, idiomas,
+     * banco e impostos, seguros, tarifas e juros, cartão. Um emoji conta como estilo de vida até a pessoa escolher.
      */
     val NEEDS_ICONS: Set<String> = setOf(
         "cart", "car", "bus", "home", "bolt", "water", "wifi", "phone", "health", "school", "baby", "gas", "receipt", "pets",
         "build", "debt",
+        "apartment", "flame", "cleaning", "taxi", "parking", "toll", "moto", "bike", "train", "car_repair", "pharmacy",
+        "medication", "therapy", "child", "elderly", "book", "language", "bank", "insurance", "percent", "card",
     )
 
     /** O padrão (regra 50/30/20). */

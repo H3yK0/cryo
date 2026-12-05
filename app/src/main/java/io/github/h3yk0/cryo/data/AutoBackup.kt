@@ -53,6 +53,9 @@ import java.time.format.DateTimeFormatter
  *   automático pausa; o "Fazer backup agora" confirma que foi de propósito.
  * - Antes de gravar, a impressão digital do último backup é apagada: se a gravação falhar no meio (ou o app for
  *   fechado), a próxima conferência grava de novo em vez de achar que "nada mudou".
+ * - Nenhum backup anterior se perde numa gravação que cai no meio (ERR-090): na pasta, o novo vai primeiro ao lado e é
+ *   conferido; na nuvem, o que está lá é guardado inteiro neste celular ([BackupRecovery]) antes de ser substituído, e
+ *   a cópia só sai quando o novo é lido de volta inteiro.
  */
 
 enum class BackupFrequency(val days: Long, private val labelRes: Int) {
@@ -253,6 +256,7 @@ object BackupPolicy {
     private const val HOUR = 3_600_000L
     private const val DAY = 24 * HOUR
     private val COPY = Regex("""cryo-backup-\d{4}-\d{2}-\d{2}-\d{6}\.json""")
+    private val SIDE = Regex("""cryo-backup-\d{4}-\d{2}-\d{2}-\d{6}-new( \(\d+\))?\.json""")
     private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")
     private val EXPORTED_AT = Regex(""""exportedAt"\s*:\s*(\d+)""")
 
@@ -261,6 +265,15 @@ object BackupPolicy {
 
     /** Nome no formato das cópias automáticas. */
     fun isCopy(name: String): Boolean = COPY.matches(name)
+
+    /**
+     * ERR-090: o backup novo gravado ao lado do cryo-backup.json antes de substituí-lo (some quando a substituição dá
+     * certo; se ela cair no meio, é a cópia inteira que fica na pasta). Não é uma cópia: nunca entra na conta das cópias.
+     */
+    fun sideName(now: LocalDateTime): String = "cryo-backup-${now.format(STAMP)}-new.json"
+
+    /** Um backup novo que ficou ao lado (o app de arquivos pode ter acrescentado " (1)" ao nome). */
+    fun isSide(name: String): Boolean = SIDE.matches(name)
 
     /** Qualquer backup do Cryo: o automático, as cópias e os salvos à mão (ex.: "cryo-backup-2026-10-02.json"). */
     fun isCryoFile(name: String): Boolean = name.startsWith("cryo-backup") && name.endsWith(".json")
@@ -323,6 +336,13 @@ object BackupPolicy {
     /** Impressão digital só dos dados (sem a hora do backup). */
     fun dataHash(s: Snapshot): String = hash(Backup.export(s, exportedAt = 0))
 
+    /**
+     * A impressão digital do que o backup automático grava: os dados e a arrumação das telas (que vai junto desde a 1.7,
+     * RF-ORG-04), sem a hora. ERR-096: só com os dados, mudar só a arrumação nunca fazia gravar ("nada mudou") e a cópia
+     * ficava com a arrumação antiga. Sem arrumação nenhuma, é a mesma de [dataHash].
+     */
+    fun backupHash(s: Snapshot, layouts: Map<String, String>): String = hash(Backup.export(s, exportedAt = 0, layouts = layouts))
+
     /** Sem nada cadastrado não há o que proteger, e um backup vazio poderia substituir um bom. */
     fun hasData(s: Snapshot): Boolean =
         s.txs.isNotEmpty() || s.accounts.isNotEmpty() || s.cards.isNotEmpty() || s.goals.isNotEmpty() ||
@@ -352,6 +372,13 @@ interface BackupStorage {
     fun read(uri: Uri): String?
     /** Só o começo do arquivo (para conferir a data dentro dele sem ler tudo). */
     fun readStart(uri: Uri): String?
+    /**
+     * ERR-097 (auditoria do backup 6): o arquivo inteiro, byte a byte (para guardar a cópia exatamente como está: um
+     * backup trancado continua trancado). Null se for maior que um backup pode ser.
+     */
+    fun readBytes(uri: Uri): ByteArray?
+    /** Substitui o conteúdo pelos bytes de uma cópia guardada ([readBytes]). */
+    fun overwriteBytes(uri: Uri, bytes: ByteArray)
 }
 
 /** Ler e gravar um arquivo escolhido pelo seletor de arquivos do Android. */
@@ -463,6 +490,10 @@ class SafBackupStorage(private val context: Context) : BackupStorage {
     override fun read(uri: Uri): String? = SafFiles.read(resolver, uri)
 
     override fun readStart(uri: Uri): String? = SafFiles.readStart(resolver, uri)
+
+    override fun readBytes(uri: Uri): ByteArray? = SafFiles.readBytes(resolver, uri, Backup.MAX_BYTES)
+
+    override fun overwriteBytes(uri: Uri, bytes: ByteArray) = SafFiles.writeBytes(resolver, uri, bytes)
 }
 
 /* ============================== Quem faz o backup ============================== */
@@ -491,8 +522,12 @@ sealed interface PlaceCheck {
     /** Nada a proteger: pode usar direto. */
     data object Clear : PlaceCheck
 
-    /** Um backup do Cryo diferente dos dados deste celular. [atRisk]: usar o lugar substituiria esse arquivo. */
-    data class HasBackup(val found: FoundBackup, val atRisk: Boolean) : PlaceCheck
+    /**
+     * Um backup do Cryo diferente dos dados deste celular. [atRisk]: usar o lugar substituiria esse arquivo. [side]:
+     * ERR-097 (auditoria do backup 6), o cryo-backup.json da pasta está danificado e este é o backup inteiro que ficou ao
+     * lado dele (o nome do arquivo), de uma substituição que não terminou.
+     */
+    data class HasBackup(val found: FoundBackup, val atRisk: Boolean, val side: String? = null) : PlaceCheck
 
     /** O arquivo que seria substituído não pôde ser lido ou não é um backup do Cryo: a pessoa confirma. */
     data class CantRead(val reason: String) : PlaceCheck
@@ -505,6 +540,8 @@ class AutoBackupRunner(
     private val repo: FinanceRepository,
     private val store: AutoBackupStore,
     private val storage: BackupStorage,
+    /** ERR-097 (auditoria do backup 6): onde fica a cópia do backup da nuvem enquanto ele é substituído. */
+    private val recovery: BackupRecovery,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     /** Falso no modo de teste: os dados de exemplo nunca vão para os lugares de backup de verdade. */
@@ -564,10 +601,12 @@ class AutoBackupRunner(
             return due.map { BackupOutcome(it, BackupStatus.FAILED, BackupErrors.READ_DATA) }
         }
         if (!BackupPolicy.hasData(snap)) return due.map { BackupOutcome(it, BackupStatus.NOTHING_TO_SAVE) }
-        val hash = BackupPolicy.dataHash(snap)
-        // A impressão digital é sempre dos dados abertos: ligar ou desligar a senha não faz gravar cópia igual à toa.
+        val arrangement = runCatching { layouts() }.getOrDefault(emptyMap())
+        // A impressão digital é sempre do que vai aberto no arquivo (os dados e a arrumação das telas, ERR-096): ligar ou
+        // desligar a senha não faz gravar cópia igual à toa.
+        val hash = BackupPolicy.backupHash(snap, arrangement)
         val json = try {
-            Backup.export(snap, exportedAt = now, layouts = runCatching { layouts() }.getOrDefault(emptyMap())).let { protection?.seal(it, now) ?: it }
+            Backup.export(snap, exportedAt = now, layouts = arrangement).let { protection?.seal(it, now) ?: it }
         } catch (e: BackupProtection.Unavailable) {
             // RF-SEG-03: a proteção está ligada e o cofre não abriu. Sem senha nada é gravado; a pessoa é avisada.
             return due.map { t ->
@@ -610,23 +649,76 @@ class AutoBackupRunner(
                                 return held(t, now, BackupErrors.CHANGED_FOLDER)
                             }
                             store.markWriting(t, now)
-                            if (existing != null) storage.overwrite(existing.uri, json) else storage.create(uri, plan.name, json)
+                            // ERR-090: substituir nunca deixa a pasta sem uma cópia inteira (o novo vai ao lado primeiro).
+                            // Auditoria do backup 6: o arquivo novo também é lido de volta antes de as antigas e as que
+                            // ficaram ao lado saírem (uma gravação que para no meio sem erro nenhum não apaga nada).
+                            val side = if (existing != null) replaceSafely(uri, existing, json, localNow) else {
+                                createConfirmed(uri, plan.name, json)
+                                null
+                            }
                             // Só apaga as antigas depois que a nova foi gravada; se não conseguir apagar, tenta da próxima vez.
                             val kept = plan.prune.filterNot { n ->
                                 val f = files.firstOrNull { it.name == n }
                                 f == null || runCatching { storage.delete(f.uri) }.isSuccess
                             }
-                            store.recordWritten(t, now, hash, snap.txs.size, plan.owned + kept, single = plan.name == BackupPolicy.SINGLE_NAME)
+                            // O que sobrou de uma substituição que caiu no meio sai agora (e o que não deu para apagar fica
+                            // marcado como deste celular, para sair numa próxima vez).
+                            val leftovers = cleanSides(files, state) + listOfNotNull(side)
+                            store.recordWritten(t, now, hash, snap.txs.size, plan.owned + kept + leftovers, single = plan.name == BackupPolicy.SINGLE_NAME)
                             BackupOutcome(t, BackupStatus.WRITTEN, fileName = plan.name)
                         }
                     }
                 }
                 BackupTarget.CLOUD -> {
                     if (!stillOurs(uri, state)) return held(t, now, BackupErrors.CHANGED_CLOUD)
-                    store.markWriting(t, now)
-                    storage.overwrite(uri, json)
-                    store.recordWritten(t, now, hash, snap.txs.size, single = true)
-                    BackupOutcome(t, BackupStatus.WRITTEN)
+                    val key = checkNotNull(state.uri)
+                    // ERR-097 (auditoria do backup 6): na nuvem o Cryo só tem acesso a este arquivo (o seletor não deixa
+                    // gravar outro ao lado) e o "wt" o esvazia antes de gravar. Antes de tocar nele, o que está lá vai
+                    // inteiro para uma cópia neste celular ([BackupRecovery]), gravada e conferida; se não der para ler
+                    // ou guardar, nada é mudado. A cópia só sai depois que o backup novo é lido de volta inteiro. Se
+                    // houver uma cópia de uma substituição que não terminou, é ela que vale (o que está na nuvem pode
+                    // ser a metade daquela gravação), a menos que um backup tenha sido conferido depois dela.
+                    // Enquanto grava, a cópia não aparece em Ajustes (só se sobrar depois).
+                    recovery.protecting(key) {
+                        var copy = recovery.find(key)
+                        if (copy != null && BackupRecovery.stale(copy, state.singleAt)) {
+                            recovery.remove(copy)
+                            copy = null
+                        }
+                        if (copy == null) {
+                            val before = try {
+                                storage.readBytes(uri)
+                            } catch (e: Exception) {
+                                throw CheckFailed(e)
+                            } ?: throw CantPreserve(null) // maior que qualquer backup: não dá para guardar a cópia
+                            // A conferência vale para os bytes que vão ser guardados (outro celular pode ter gravado entre as leituras).
+                            if (!BackupPolicy.stillOurs(String(before, 0, minOf(before.size, 512), Charsets.UTF_8), state)) {
+                                return held(t, now, BackupErrors.CHANGED_CLOUD)
+                            }
+                            if (!isBlank(before)) {
+                                copy = try {
+                                    recovery.save(key, state.name, before, now, state.singleAt)
+                                } catch (e: Exception) {
+                                    throw CantPreserve(e)
+                                }
+                            }
+                        }
+                        store.markWriting(t, now)
+                        try {
+                            storage.overwrite(uri, json)
+                            confirm(uri, json)
+                        } catch (e: Exception) {
+                            if (copy == null) throw e
+                            // Devolve a cópia ao arquivo da nuvem; se nem isso der, ela continua guardada neste celular.
+                            if (!putBack(uri, copy)) throw KeptOnPhone(e)
+                            recovery.remove(copy)
+                            throw e
+                        }
+                        store.recordWritten(t, now, hash, snap.txs.size, single = true)
+                        // Se não der para apagar agora, ela sai na próxima vez (um backup foi conferido depois dela).
+                        runCatching { recovery.remove(key) }
+                        BackupOutcome(t, BackupStatus.WRITTEN)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -634,6 +726,85 @@ class AutoBackupRunner(
             runCatching { store.recordFailure(t, now, msg) }
             BackupOutcome(t, BackupStatus.FAILED, msg)
         }
+    }
+
+    /**
+     * ERR-090: substituir um arquivo da pasta sem nunca ficar sem uma cópia inteira. O "wt" apaga o conteúdo antes de
+     * gravar; se a gravação cai no meio (disco cheio, o app de arquivos fechou), o arquivo fica vazio ou pela metade e a
+     * cópia anterior se perde. Por isso o novo é gravado primeiro ao lado ([BackupPolicy.sideName]) e conferido; só então
+     * o arquivo de sempre é substituído (e conferido). Se essa parte falhar, o novo continua inteiro na pasta, e o próximo
+     * backup arruma. Devolve o nome do novo se ele não pôde ser apagado no fim (sai numa próxima vez).
+     */
+    private fun replaceSafely(tree: Uri, existing: FolderFile, json: String, localNow: LocalDateTime): String? {
+        val name = BackupPolicy.sideName(localNow)
+        val side = createConfirmed(tree, name, json)
+        storage.overwrite(existing.uri, json)
+        confirm(existing.uri, json)
+        return if (runCatching { storage.delete(side) }.isSuccess) null else name
+    }
+
+    /**
+     * ERR-097 (auditoria do backup 6): cria o arquivo e lê de volta. Se ele não ficou inteiro (mesmo sem erro nenhum na
+     * gravação), é apagado (acabou de ser criado por este celular) e nada mais acontece neste backup.
+     */
+    private fun createConfirmed(tree: Uri, name: String, json: String): Uri {
+        val doc = storage.create(tree, name, json)
+        try {
+            confirm(doc, json)
+        } catch (e: Exception) {
+            runCatching { storage.delete(doc) }
+            throw e
+        }
+        return doc
+    }
+
+    /** ERR-090: o arquivo ficou inteiro? Lê de volta e compara com o que foi gravado. */
+    private fun confirm(uri: Uri, json: String) {
+        if (storage.read(uri) != json) throw IOException(Res.s(R.string.backup_nao_consegui_gravar_sem))
+    }
+
+    /**
+     * ERR-097 (auditoria do backup 6): devolve a cópia guardada ao arquivo da nuvem e confere. Se o arquivo ainda está
+     * igual a ela (a nuvem recusou antes de mexer nele), nem grava.
+     */
+    private fun putBack(uri: Uri, copy: BackupRecovery.Copy): Boolean = runCatching {
+        val bytes = recovery.bytes(copy) ?: throw IOException()
+        if (storage.readBytes(uri)?.contentEquals(bytes) != true) {
+            storage.overwriteBytes(uri, bytes)
+            if (storage.readBytes(uri)?.contentEquals(bytes) != true) throw IOException()
+        }
+    }.isSuccess
+
+    /** Um arquivo vazio, ou só com espaços: não há o que guardar. */
+    private fun isBlank(b: ByteArray) = b.all { it == 0x20.toByte() || it == 0x0A.toByte() || it == 0x0D.toByte() || it == 0x09.toByte() }
+
+    /** ERR-097 (auditoria do backup 6): não deu para guardar neste celular a cópia do que está na nuvem; nada foi mudado. */
+    class CantPreserve(cause: Throwable?) : IOException(cause)
+
+    /** ERR-097 (auditoria do backup 6): a gravação na nuvem não terminou e a cópia anterior ficou guardada neste celular. */
+    class KeptOnPhone(cause: Throwable) : IOException(cause)
+
+    /**
+     * ERR-090: apaga os backups novos que ficaram ao lado de substituições que caíram no meio, se forem deste celular (a
+     * data dentro deles é de uma tentativa deste celular, ou o nome já estava marcado como dele). Devolve os que não deu
+     * para apagar.
+     */
+    private fun cleanSides(files: List<FolderFile>, state: BackupTargetState): Set<String> =
+        files.filter { BackupPolicy.isSide(it.name) && (it.name in state.owned || runCatching { ownSide(it.uri, state) }.getOrDefault(false)) }
+            .filterNot { runCatching { storage.delete(it.uri) }.isSuccess }
+            .mapTo(HashSet()) { it.name }
+
+    /**
+     * ERR-097 (auditoria do backup 6): o arquivo ao lado é deste celular? Vazio (não há o que perder) ou com a data de uma
+     * tentativa deste celular. Nunca pela marca de "a pessoa decidiu substituir" ([BackupTargetState.adoptHead]): ela vale
+     * só para o cryo-backup.json que a pessoa viu; com "substituir o que estiver lá" (o arquivo não abriu), ela apagaria
+     * o backup que outro celular deixou ao lado.
+     */
+    private fun ownSide(uri: Uri, s: BackupTargetState): Boolean {
+        val head = storage.readStart(uri).orEmpty()
+        if (head.isBlank()) return true
+        val at = BackupPolicy.exportedAt(head) ?: return false
+        return at == s.singleAt || at in s.attempts
     }
 
     /** Não deu para conferir o arquivo antes de substituir (ex.: nuvem sem conexão). */
@@ -661,6 +832,7 @@ class AutoBackupRunner(
     suspend fun inspect(t: BackupTarget, uri: Uri, mode: FolderMode): PlaceCheck = withContext(Dispatchers.IO) {
         val atRisk: Uri?
         val others: List<Uri>
+        var sides: List<FolderFile> = emptyList()
         if (t == BackupTarget.CLOUD) {
             atRisk = uri
             others = emptyList()
@@ -671,6 +843,8 @@ class AutoBackupRunner(
                 return@withContext PlaceCheck.Unreachable(BackupErrors.CANT_OPEN_FOLDER)
             }
             atRisk = if (mode == FolderMode.REPLACE) files.firstOrNull { it.name == BackupPolicy.SINGLE_NAME }?.uri else null
+            // O nome tem a data e a hora: em ordem alfabética, o mais novo vem primeiro.
+            sides = files.filter { BackupPolicy.isSide(it.name) }.sortedByDescending { it.name }
             others = files.filter { BackupPolicy.isCryoFile(it.name) && it.uri != atRisk }
                 .sortedWith(compareByDescending<FolderFile> { it.modified }.thenByDescending { it.name })
                 .take(3).map { it.uri }
@@ -681,20 +855,33 @@ class AutoBackupRunner(
         fun found(r: Backup.Restored, risk: Boolean) = PlaceCheck.HasBackup(FoundBackup(r, current.txs.size, current.accounts.size), risk)
 
         if (atRisk != null) {
+            var damaged: String? = null
             val text = try {
                 storage.read(atRisk)
             } catch (e: Exception) {
-                return@withContext PlaceCheck.CantRead(BackupErrors.CANT_READ)
+                damaged = BackupErrors.CANT_READ
+                null
             }
             if (!text.isNullOrBlank()) {
                 when (val p = parse(text)) {
                     is Parsed.Ok -> if (differs(p.restored)) return@withContext found(p.restored, true)
-                    is Parsed.Broken -> return@withContext PlaceCheck.CantRead(p.reason)
+                    is Parsed.Broken -> damaged = p.reason
                     // Protegido com outra senha (ou de outro aparelho): restaurar é por Ajustes, que pede a senha.
                     Parsed.Locked -> return@withContext PlaceCheck.CantRead(BackupErrors.LOCKED)
                     // Na nuvem, o seletor do Android já perguntou se podia substituir esse arquivo; na pasta, não.
                     Parsed.NotCryo -> if (t == BackupTarget.FOLDER) return@withContext PlaceCheck.CantRead(BackupErrors.NOT_CRYO)
                 }
+            }
+            if (damaged != null || text.isNullOrBlank()) {
+                // ERR-097 (auditoria do backup 6): o cryo-backup.json não abre ou ficou vazio (a substituição caiu no
+                // meio, o "wt" já o tinha esvaziado), mas o backup novo pode ter ficado inteiro ao lado: ele é oferecido
+                // para restaurar, com a pessoa decidindo (nada é apagado nem substituído sem ela).
+                for (f in sides) {
+                    val r = runCatching { storage.read(f.uri) }.getOrNull()?.let { (parse(it) as? Parsed.Ok)?.restored } ?: continue
+                    if (differs(r)) return@withContext PlaceCheck.HasBackup(FoundBackup(r, current.txs.size, current.accounts.size), atRisk = false, side = f.name)
+                    break // o mais novo é igual a este celular: nada a restaurar
+                }
+                if (damaged != null) return@withContext PlaceCheck.CantRead(damaged)
             }
         }
         for (u in others) {
@@ -744,11 +931,15 @@ object BackupErrors {
     val READ_DATA: String get() = Res.s(R.string.backup_err_read_data)
     val PROTECTION: String get() = Res.s(R.string.sec_protection_unavailable)
     val CANT_CHECK: String get() = Res.s(R.string.backup_err_cant_check)
+    val CANT_PRESERVE: String get() = Res.s(R.string.backup_err_cant_preserve)
+    val KEPT_ON_PHONE: String get() = Res.s(R.string.backup_err_kept_on_phone)
 
     fun message(e: Throwable, t: BackupTarget): String {
         val where = if (t == BackupTarget.FOLDER) Res.s(R.string.backup_pasta_3) else Res.s(R.string.backup_arquivo)
         return when {
             e is SecurityException || e.cause is SecurityException -> Res.s(R.string.backup_cryo_perdeu_permissao_para, where)
+            e is AutoBackupRunner.KeptOnPhone -> KEPT_ON_PHONE
+            e is AutoBackupRunner.CantPreserve -> CANT_PRESERVE
             e is AutoBackupRunner.CheckFailed -> CANT_CHECK
             e is FileNotFoundException || e is IllegalArgumentException ->
                 if (t == BackupTarget.FOLDER) Res.s(R.string.backup_pasta_nao_existe_mais) else Res.s(R.string.backup_arquivo_nao_existe_mais)

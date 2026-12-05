@@ -496,38 +496,53 @@ class ImportModel(
                 // não cria nada novo: o lançamento que já existia vira a transferência, e o desfazer o devolve como era.
                 val others = chosen.mapNotNull { r -> r.ownOther?.takeIf { r.isOwnTransfer }?.let { o -> o to OwnTransfers.convert(r, t, o) } }
                 val txs = chosen.filter { !(it.isOwnTransfer && it.ownOther != null) }.map { ImportPlanner.toTx(it, t, card, now, cards) }
-                val ids = c.repo.importTxs(txs, others.map { it.second })
-                // RF-CFX-04: o nome que o banco usa passa a valer para a conta fixa que a pessoa confirmou.
-                for (r in chosen) {
-                    val b = r.bill?.bill ?: continue
-                    if (r.payBill && !BillMatcher.sameName(b.name, r.line.description)) c.engineStore.learnBill(r.line.description, b.id)
-                }
-                // RF-IMP-27: a resposta vale para a próxima importação (a descrição e os documentos dela, só como HMAC).
-                // Vale a descrição do banco, não a que a pessoa escreveu na folha: é a do banco que volta no próximo extrato.
-                val bank = planned.associate { it.index to it.line.description }
-                for (r in chosen) {
-                    val desc = bank[r.index] ?: r.line.description
-                    val to = r.ownTo
-                    if (to != null) {
-                        c.engineStore.learnOwn(desc, to)
-                        c.engineStore.learnDocuments(OwnTransfers.documents(desc))
-                    } else if (r.ownNo && r.own != null) {
-                        c.engineStore.learnOwn(desc, OwnTransfers.NOT_OWN)
-                    }
-                }
+                // RF-IMP-24: o extrato diz quanto havia na conta antes dele? O Cryo passa a partir do mesmo ponto,
+                // sozinho. A tela final mostra o que foi feito e deixa desfazer (PRI-09). ERR-093: o acerto é calculado
+                // antes (com os dados de antes da importação, como sempre foi) e gravado na mesma transação dos
+                // lançamentos: entra tudo ou nada.
+                val shift = statement?.let { st -> t.accountId?.let { BalanceCheck.autoShift(st, snap, it) } } ?: 0L
+                val ids = c.repo.importTxs(txs, others.map { it.second }, t.accountId, shift)
+                // Daqui em diante a importação está gravada: nada do que vem depois pode fazer a tela dizer o contrário.
                 val count = ids.size + others.size
                 c.lastImport.value = c.lastImport.value?.copy(imported = count)
-                // RF-IMP-24: o extrato diz quanto havia na conta antes dele? O Cryo passa a partir do mesmo ponto,
-                // sozinho. A tela final mostra o que foi feito e deixa desfazer (PRI-09).
-                val shift = statement?.let { st -> t.accountId?.let { BalanceCheck.autoShift(st, snap, it) } } ?: 0L
-                if (shift != 0L) c.repo.shiftBalance(t.accountId!!, shift)
+                // ERR-093: aprender as respostas é um extra (o HMAC passa pelo cofre do Android). Se o cofre falhar agora,
+                // a tela continua dizendo que importou, com o desfazer; antes ela dizia "não consegui importar nada" e um
+                // segundo toque em "Importar" punha tudo em dobro. As respostas só deixam de valer para o próximo extrato.
+                try {
+                    learnFrom(chosen)
+                } catch (e: Exception) {
+                    // Nada a fazer: a pessoa responde de novo no próximo extrato.
+                }
                 step = Step.Done(count, ids, t, shift = shift, converted = others.map { it.first })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Só chega aqui antes da gravação ou nela, e a gravação é tudo ou nada: de fato nada entrou (ERR-093).
                 c.message(Res.s(R.string.import_nao_consegui_importar_nada))
             } finally {
                 busy = false
+            }
+        }
+    }
+
+    /** O que a importação ensina para as próximas: o nome das contas fixas e as respostas sobre as transferências. */
+    private fun learnFrom(chosen: List<ImportRow>) {
+        // RF-CFX-04: o nome que o banco usa passa a valer para a conta fixa que a pessoa confirmou.
+        for (r in chosen) {
+            val b = r.bill?.bill ?: continue
+            if (r.payBill && !BillMatcher.sameName(b.name, r.line.description)) c.engineStore.learnBill(r.line.description, b.id)
+        }
+        // RF-IMP-27: a resposta vale para a próxima importação (a descrição e os documentos dela, só como HMAC).
+        // Vale a descrição do banco, não a que a pessoa escreveu na folha: é a do banco que volta no próximo extrato.
+        val bank = planned.associate { it.index to it.line.description }
+        for (r in chosen) {
+            val desc = bank[r.index] ?: r.line.description
+            val to = r.ownTo
+            if (to != null) {
+                c.engineStore.learnOwn(desc, to)
+                c.engineStore.learnDocuments(OwnTransfers.documents(desc))
+            } else if (r.ownNo && r.own != null) {
+                c.engineStore.learnOwn(desc, OwnTransfers.NOT_OWN)
             }
         }
     }
@@ -576,9 +591,9 @@ class ImportModel(
         busy = true
         viewModelScope.launch {
             try {
-                c.repo.undoImport(d.ids, restore = d.converted)
-                // O acerto de saldo veio com esta importação: sai junto com ela.
-                if (d.shift != 0L) d.target.accountId?.let { c.repo.shiftBalance(it, -d.shift) }
+                // O acerto de saldo veio com esta importação: sai junto com ela, na mesma transação (ERR-093). Se algo
+                // falhar, nada muda e o "Desfazer importação" continua valendo.
+                c.repo.undoImport(d.ids, restore = d.converted, shiftAccount = d.target.accountId, shift = -d.shift)
                 c.lastImport.value = c.lastImport.value?.copy(imported = 0)
                 step = d.copy(undone = true, shift = 0)
             } catch (e: CancellationException) {

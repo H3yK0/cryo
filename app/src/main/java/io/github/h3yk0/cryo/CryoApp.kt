@@ -79,7 +79,9 @@ class AppContainer(val app: Application, val sandbox: Boolean = false, lockFrom:
 
     /** RF-SEG-03: backups protegidos com senha (a chave fica trancada pelo cofre). */
     val backupProtection = BackupProtection(app, sandbox, vault)
-    val backupRunner = AutoBackupRunner(repo, autoBackup, SafBackupStorage(app), enabled = !sandbox, protection = backupProtection, layouts = { settings.current().layouts })
+    /** ERR-097 (auditoria do backup 6): a cópia do backup da nuvem enquanto ele é substituído (fora de qualquer backup do Android). */
+    val backupRecovery = io.github.h3yk0.cryo.data.BackupRecovery(io.github.h3yk0.cryo.data.BackupRecovery.dirIn(app.noBackupFilesDir))
+    val backupRunner = AutoBackupRunner(repo, autoBackup, SafBackupStorage(app), backupRecovery, enabled = !sandbox, protection = backupProtection, layouts = { settings.current().layouts })
 
     /** Como foi a leitura do último extrato (para o relatório do modo desenvolvedor). */
     val lastImport = MutableStateFlow<ImportReport?>(null)

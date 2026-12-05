@@ -15,6 +15,7 @@ import io.github.h3yk0.cryo.data.db.TxType
 import io.github.h3yk0.cryo.domain.CardMath
 import io.github.h3yk0.cryo.domain.GeneralBudget
 import io.github.h3yk0.cryo.domain.Ledger
+import io.github.h3yk0.cryo.domain.Money
 import io.github.h3yk0.cryo.domain.PurchaseSim
 import io.github.h3yk0.cryo.domain.SimPurchase
 import io.github.h3yk0.cryo.domain.Snapshot
@@ -30,6 +31,7 @@ import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
 /**
  * RF-SIM-01..03 (1.9, LA10): a simulação de compras. Tudo só na memória: as compras viram movimentações de mentira, do
@@ -336,7 +338,7 @@ class PurchaseSimTest {
     @Test fun aContaFixaQueACompraVira() {
         val carne = PurchaseSim.billOf(buy("Curso", 120_001, month = jan, parts = 6), today, 1L)
         assertEquals("Curso", carne.name)
-        assertEquals(CardMath.split(120_001, 6).first(), carne.amount)
+        assertEquals("a parcela de sempre (ERR-095)", CardMath.split(120_001, 6).last(), carne.amount)
         assertEquals(12, carne.dueDay) // o dia de hoje, no mês escolhido
         assertEquals(jan.key(), carne.startYm)
         assertEquals(YearMonth.of(2027, 6).key(), carne.endYm)
@@ -353,5 +355,113 @@ class PurchaseSimTest {
         assertEquals(nov.key(), noCartao.endYm)
         // A conta escolhida vale mais que a principal.
         assertEquals(2L, PurchaseSim.billOf(buy("X", 1_000).copy(accountId = 2), today, 1L).accountId)
+    }
+
+    /**
+     * ERR-095: a conta fixa repete um valor só todo mês. Com centavos que não dividem (R$ 1.200,01 em 6), ela fica com a
+     * parcela de sempre, nunca com a primeira, que leva o centavo a mais: senão o centavo se repetia em todos os meses e o
+     * total passava do preço. O que fica de fora é menos de um centavo por parcela.
+     */
+    @Test fun contaFixaNaoRepeteOsCentavosDaPrimeiraParcela() {
+        fun ym(key: Int) = YearMonth.of(key / 100, key % 100)
+        for ((amount, parts) in listOf(120_001L to 6, 100_005L to 10, 999L to 4, 1_000L to 3, 120_000L to 6, 5_590L to 1)) {
+            val bill = PurchaseSim.billOf(buy("Compra", amount, month = jan, parts = parts), today, 1L)
+            val months = ChronoUnit.MONTHS.between(ym(bill.startYm), ym(bill.endYm)).toInt() + 1
+            assertEquals("$amount em $parts", parts, months)
+            val total = bill.amount * months
+            assertTrue("$amount em $parts: a conta fixa nunca passa do preço ($total)", total <= amount)
+            assertTrue("$amount em $parts: falta menos de um centavo por parcela ($total)", amount - total < parts)
+            // ERR-100: o que fica de fora não some calado: o formulário mostra o total e a diferença antes do "Salvar".
+            val check = PurchaseSim.billCheck(amount, bill)!!
+            assertEquals("$amount em $parts", parts, check.count)
+            assertEquals("$amount em $parts", total, check.total)
+            assertEquals("$amount em $parts", amount - total, check.gap)
+            val text = PurchaseSim.billCheckText(check, amount, today)
+            if (check.gap == 0L) {
+                assertTrue(text, text.endsWith("o preço da compra."))
+            } else {
+                assertTrue(text, text.contains("${Money.format(check.gap)} a menos que a compra de ${Money.format(amount)}"))
+                assertTrue(text, text.contains("não se divide em $parts partes iguais"))
+            }
+        }
+    }
+
+    /**
+     * ERR-100 (auditoria do backup 6): "Virar conta fixa" mostra, antes do "Salvar", quanto a conta fixa soma, em que meses,
+     * e a diferença para a compra: nada some calado. Com valor que divide e com centavos que sobram, à vista e em parcelas,
+     * na conta e no cartão. O total é o mesmo que o Cryo vai prever (os vencimentos do `Ledger`), e a frase acompanha o que
+     * a pessoa muda no formulário (o valor, o fim, o ritmo).
+     */
+    @Test fun contaFixaMostraOTotalEADiferencaAntesDeSalvar() {
+        val jun = YearMonth.of(2027, 6)
+        // Divide: R$ 1.200,00 em 6, de janeiro a junho de 2027, no dia 12.
+        val even = PurchaseSim.billOf(buy("Curso", 120_000, month = jan, parts = 6), today, 1L)
+        val e = PurchaseSim.billCheck(120_000, even)!!
+        assertEquals(PurchaseSim.BillCheck(6, jan, jun, 20_000, 120_000, 0), e)
+        assertEquals(12, even.dueDay)
+        assertEquals(
+            "Esta conta fixa soma ${Money.format(120_000)} (6 × ${Money.format(20_000)}, de janeiro de 2027 a junho de 2027), o preço da compra.",
+            PurchaseSim.billCheckText(e, 120_000, today),
+        )
+        // Sobra um centavo: R$ 1.200,01 em 6 soma R$ 1.200,00, e a frase diz quanto e por quê.
+        val odd = PurchaseSim.billOf(buy("Curso", 120_001, month = jan, parts = 6), today, 1L)
+        val o = PurchaseSim.billCheck(120_001, odd)!!
+        assertEquals(PurchaseSim.BillCheck(6, jan, jun, 20_000, 120_000, 1), o)
+        assertTrue(o.onlyCents)
+        assertEquals(
+            "Esta conta fixa soma ${Money.format(120_000)} (6 × ${Money.format(20_000)}, de janeiro de 2027 a junho de 2027): " +
+                "${Money.format(1)} a menos que a compra de ${Money.format(120_001)}, porque o preço não se divide em 6 partes iguais. Se quiser, ajuste o valor.",
+            PurchaseSim.billCheckText(o, 120_001, today),
+        )
+        // À vista, no cartão, neste mês: uma vez só, em novembro (deste ano, sem o ano).
+        val cash = PurchaseSim.billOf(buy("Streaming", 5_590, card = 1), today, 1L)
+        val c = PurchaseSim.billCheck(5_590, cash)!!
+        assertEquals(PurchaseSim.BillCheck(1, nov, nov, 5_590, 5_590, 0), c)
+        assertEquals(
+            "Esta conta fixa soma ${Money.format(5_590)} (${Money.format(5_590)}, em novembro), o preço da compra.",
+            PurchaseSim.billCheckText(c, 5_590, today),
+        )
+        // Em parcelas no cartão, com centavos: R$ 9,99 em 4 vira 4 × R$ 2,49 (R$ 0,03 a menos).
+        val small = PurchaseSim.billOf(buy("Cabo", 999, month = dec, card = 1, parts = 4), today, 1L)
+        val sm = PurchaseSim.billCheck(999, small)!!
+        assertEquals(PurchaseSim.BillCheck(4, dec, YearMonth.of(2027, 3), 249, 996, 3), sm)
+        assertEquals(1L, small.cardId)
+        assertTrue(PurchaseSim.billCheckText(sm, 999, today).contains("${Money.format(3)} a menos que a compra de ${Money.format(999)}"))
+
+        // O total da frase é o que o Cryo vai prever: os vencimentos do Ledger, mês a mês (e nada depois do fim).
+        for ((bill, check) in listOf(even to e, odd to o, cash to c, small to sm)) {
+            val l = Ledger(world().copy(bills = listOf(rent, bill.copy(id = 9))), today)
+            val due = generateSequence(nov) { it.plusMonths(1) }.take(12)
+                .flatMap { ym -> l.billStatuses(ym).filter { it.bill.id == 9L } }.toList()
+            assertEquals(bill.name, check.count, due.size)
+            assertEquals(bill.name, check.total, due.sumOf { it.bill.amount })
+            assertEquals(bill.name, check.first, due.first().ym)
+            assertEquals(bill.name, check.last, due.last().ym)
+            assertTrue(bill.name, due.all { it.due.dayOfMonth == 12 })
+        }
+
+        // A frase acompanha o formulário: arredondar para cima passa do preço; cortar um mês tira uma parcela inteira.
+        val up = PurchaseSim.billCheck(120_001, odd.copy(amount = 20_001))!!
+        assertEquals(-5L, up.gap)
+        assertEquals(
+            "Esta conta fixa soma ${Money.format(120_006)} (6 × ${Money.format(20_001)}, de janeiro de 2027 a junho de 2027): " +
+                "${Money.format(5)} a mais que a compra de ${Money.format(120_001)}.",
+            PurchaseSim.billCheckText(up, 120_001, today),
+        )
+        val shorter = PurchaseSim.billCheck(120_001, odd.copy(endYm = YearMonth.of(2027, 5).key()))!!
+        assertEquals(20_001L, shorter.gap)
+        assertFalse("não é só o centavo da divisão", shorter.onlyCents)
+        assertEquals(
+            "Esta conta fixa soma ${Money.format(100_000)} (5 × ${Money.format(20_000)}, de janeiro de 2027 a maio de 2027): " +
+                "${Money.format(20_001)} a menos que a compra de ${Money.format(120_001)}.",
+            PurchaseSim.billCheckText(shorter, 120_001, today),
+        )
+        // A cada 2 meses, só os meses em que vence: janeiro, março e maio.
+        val everyTwo = PurchaseSim.billCheck(120_000, even.copy(every = 2))!!
+        assertEquals(PurchaseSim.BillCheck(3, jan, YearMonth.of(2027, 5), 20_000, 60_000, 60_000), everyTwo)
+        // Sem prazo ou sem valor, não há total para comparar.
+        assertNull(PurchaseSim.billCheck(120_000, even.copy(endYm = 0)))
+        assertNull(PurchaseSim.billCheck(120_000, even.copy(amount = 0)))
+        assertNull(PurchaseSim.billCheck(120_000, even.copy(endYm = YearMonth.of(2026, 12).key())))
     }
 }

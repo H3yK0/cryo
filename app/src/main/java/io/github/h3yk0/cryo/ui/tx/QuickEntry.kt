@@ -54,10 +54,14 @@ import io.github.h3yk0.cryo.ui.components.LocalSettings
 import io.github.h3yk0.cryo.ui.components.CryoButton
 import io.github.h3yk0.cryo.ui.components.CryoSheet
 
+/**
+ * O que a frase e a voz conhecem. Só as dívidas de "Eu devo": anotar "Me devem" por frase ou por voz fica para depois
+ * (DLA da 2.0, resposta 7), e uma pessoa de "Me devem" com o mesmo nome não pode virar o pagamento de uma dívida.
+ */
 fun Ledger.parseContext(settings: AppSettings) = ParseContext(
     today = today, accounts = s.accounts, cards = s.cards, categories = s.categories,
     investments = s.investments, goals = s.goals, learned = learnedCategories,
-    defaultAccountId = settings.defaultAccountId, debts = s.debts,
+    defaultAccountId = settings.defaultAccountId, debts = s.debts.filter { it.side == io.github.h3yk0.cryo.data.db.DebtSide.I_OWE },
     categoryGuess = { kind, desc ->
         categoryModel.guess(if (kind == io.github.h3yk0.cryo.data.db.CategoryKind.INCOME) io.github.h3yk0.cryo.data.db.TxType.INCOME else io.github.h3yk0.cryo.data.db.TxType.EXPENSE, desc)?.categoryId
     },

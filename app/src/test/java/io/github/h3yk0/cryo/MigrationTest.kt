@@ -115,6 +115,49 @@ class MigrationTest {
         room.close()
     }
 
+    /**
+     * DAD-18 (2.0): a migração 6→7 só ganha o lado da dívida ("Eu devo" ou "Me devem"). Toda dívida de quem vem da 1.9
+     * continua em "Eu devo", com os mesmos números, e o lado novo já funciona.
+     */
+    @Test fun atualizaDa6Para7ComAsDividasEmEuDevo() = runBlocking {
+        val file = ctx.getDatabasePath("cryo.db")
+        file.delete()
+        val db = createSchema(file, 6)
+        db.insert(
+            "debts", null,
+            ContentValues().apply {
+                put("name", "Moto"); put("creditor", "Banco"); put("kind", "FINANCING"); put("color", 0)
+                put("initialBalance", 500_000); put("installmentAmount", 50_000); put("installmentCount", 12)
+                put("paidBefore", 2); put("dueDay", 10); put("startYm", 202612); put("remind", 1); put("remindDaysBefore", 1)
+                put("note", ""); put("archived", 0); put("createdAt", 0)
+            },
+        )
+        db.insert(
+            "debt_adjustments", null,
+            ContentValues().apply { put("debtId", 1); put("date", LocalDate.of(2026, 11, 10).toEpochDay()); put("amount", 1_500); put("note", "Juros") },
+        )
+        db.version = 6
+        db.close()
+
+        val room = CryoDatabase.build(ctx)
+        val moto = room.dao().debtsOnce().single()
+        assertEquals("Moto", moto.name)
+        assertEquals(500_000L, moto.initialBalance)
+        assertEquals(io.github.h3yk0.cryo.data.db.DebtSide.I_OWE, moto.side)
+        // ERR-098: o ajuste de antes continua igual, com a hora em 0 (só existia em "Eu devo", onde a ordem não conta).
+        val adj = room.dao().adjustmentsOfDebt(moto.id).single()
+        assertEquals(1_500L, adj.amount)
+        assertEquals("Juros", adj.note)
+        assertEquals(0L, adj.createdAt)
+        val id = room.dao().putDebt(moto.copy(id = 0, name = "Ana", side = io.github.h3yk0.cryo.data.db.DebtSide.OWED_TO_ME))
+        assertEquals(io.github.h3yk0.cryo.data.db.DebtSide.OWED_TO_ME, room.dao().debtsOnce().single { it.id == id }.side)
+        // Os tipos novos de lançamento ("Emprestei" e "Recebi de volta") vão e voltam pelo banco.
+        val lend = io.github.h3yk0.cryo.data.db.Tx(type = io.github.h3yk0.cryo.data.db.TxType.LEND_OUT, amount = 30_000, date = LocalDate.of(2026, 12, 4), debtId = id)
+        val txId = room.dao().putTx(lend)
+        assertEquals(io.github.h3yk0.cryo.data.db.TxType.LEND_OUT, room.dao().txById(txId)!!.type)
+        room.close()
+    }
+
     @Test fun atualizaDa4Para5MantendoAsContasFixasMensais() = runBlocking {
         val file = ctx.getDatabasePath("cryo.db")
         file.delete()
@@ -163,15 +206,20 @@ class MigrationTest {
         val setup = schema.getJSONArray("setupQueries")
         for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
 
-        // Dados de quem usava a 1.0: categorias padrão daquela versão (sem "Dívidas") e um gasto.
-        DefaultData.categories().filter { it.icon != DefaultData.DEBT_ICON }.forEach { c ->
+        // Dados de quem usava a 1.0: as 24 categorias padrão daquela versão e um gasto. São as 25 de sempre menos
+        // "Dívidas" (que nasceu na 1.1), sem as sugeridas da 2.0, no lugar que tinham na 1.0: os gastos de 0 a 16, com
+        // "Outros gastos" logo depois de "Impostos e taxas", e as receitas de 20 a 26.
+        val v10 = DefaultData.categories().take(25).filter { it.icon != DefaultData.DEBT_ICON }
+        assertEquals(24, v10.size)
+        val expense10 = v10.filter { it.kind == CategoryKind.EXPENSE }
+        val income10 = v10.filter { it.kind == CategoryKind.INCOME }
+        assertEquals(DefaultData.MORE_ICON, expense10.last().icon)
+        (expense10.mapIndexed { i, c -> c to i } + income10.mapIndexed { i, c -> c to 20 + i }).forEach { (c, order) ->
             db.insert(
                 "categories", null,
                 ContentValues().apply {
                     put("name", c.name); put("kind", c.kind.name); put("icon", c.icon); put("color", c.color)
-                    put("keywords", c.keywords); put("archived", 0)
-                    // na 1.0, "Outros gastos" vinha logo depois de "Impostos e taxas"
-                    put("sortOrder", if (c.kind == CategoryKind.EXPENSE && c.sortOrder > 16) c.sortOrder - 1 else c.sortOrder)
+                    put("keywords", c.keywords); put("archived", 0); put("sortOrder", order)
                 },
             )
         }

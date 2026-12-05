@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import io.github.h3yk0.cryo.ui.components.CategoryBadge
 import io.github.h3yk0.cryo.R
 import io.github.h3yk0.cryo.domain.Res
 import androidx.activity.compose.BackHandler
@@ -132,7 +133,6 @@ import io.github.h3yk0.cryo.ui.components.MoneyText
 import io.github.h3yk0.cryo.ui.components.Segmented
 import io.github.h3yk0.cryo.ui.components.Source
 import io.github.h3yk0.cryo.ui.components.SourceChips
-import io.github.h3yk0.cryo.ui.components.categoryIcon
 import io.github.h3yk0.cryo.ui.components.incomeColor
 import io.github.h3yk0.cryo.ui.components.rememberLedger
 import io.github.h3yk0.cryo.ui.components.typeIcon
@@ -918,7 +918,7 @@ private fun ReviewRow(r: ImportRow, l: Ledger, t: ImportTarget, onToggle: () -> 
             when {
                 paired -> IconBadge(Icons.Rounded.CreditCard, MaterialTheme.colorScheme.primary)
                 own -> IconBadge(Icons.Rounded.SwapHoriz, MaterialTheme.colorScheme.primary)
-                cat != null -> IconBadge(categoryIcon(cat.icon), Color(cat.color))
+                cat != null -> CategoryBadge(cat.icon, Color(cat.color))
                 else -> IconBadge(typeIcon(r.type), MaterialTheme.colorScheme.primary)
             }
             Spacer(Modifier.width(12.dp))

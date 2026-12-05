@@ -31,6 +31,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.h3yk0.cryo.data.AppSettings
 import io.github.h3yk0.cryo.data.ThemeMode
+import io.github.h3yk0.cryo.data.db.Bill
 import io.github.h3yk0.cryo.data.db.TxType
 import io.github.h3yk0.cryo.domain.Dates
 import io.github.h3yk0.cryo.domain.Ledger
@@ -381,6 +382,11 @@ class SimulateFlowTest {
         waitText(Res.s(R.string.plan_nova_conta_fixa))
         waitText("Curso de inglês")
         assertEquals(before, counts())
+        // ERR-100: antes do "Salvar", o total e os meses (aqui, o preço inteiro: R$ 1.200,00 divide em 6).
+        val seed = Bill(name = "", amount = 20_000, dueDay = day.dayOfMonth, startYm = day.ym().key(), endYm = day.ym().plusMonths(5).key())
+        val note = PurchaseSim.billCheckText(PurchaseSim.billCheck(120_000, seed)!!, 120_000, day)
+        assertTrue(note, note.endsWith("o preço da compra."))
+        rule.onNodeWithText(note).performScrollTo().assertExists()
         rule.onAllNodesWithText(Res.s(R.string.wallet_salvar))[0].performClick()
         waitText(Res.s(R.string.sim_sent_bill))
         rule.waitUntil(10_000) { snap().bills.any { it.name == "Curso de inglês" } }
@@ -392,5 +398,40 @@ class SimulateFlowTest {
         assertEquals(1L, b.accountId)
         assertEquals(day.dayOfMonth, b.dueDay)
         assertEquals(before.first, counts().first)
+    }
+
+    /**
+     * ERR-100 (auditoria do backup 6): R$ 1.200,01 em 6 no carnê. A conta fixa fica com a parcela de sempre (R$ 200,00,
+     * ERR-095) e o formulário diz, antes do "Salvar", que ela soma R$ 1.200,00, R$ 0,01 a menos que a compra, e por quê.
+     * A frase acompanha o valor que a pessoa digita, e o que ela escolhe é o que fica gravado (PRI-09).
+     */
+    @Test fun carneComCentavosMostraADiferencaAntesDeSalvar() {
+        val before = counts()
+        appOnSimulate()
+        newPurchase("Curso de inglês", 120_001)
+        val more = Res.s(R.string.input_aumentar, Res.s(R.string.sim_parts_account))
+        repeat(5) { rule.onNodeWithContentDescription(more).performScrollTo().performClick() }
+        rule.onNodeWithText(Res.s(R.string.sim_to_bill)).performScrollTo().performClick()
+        waitText(Res.s(R.string.plan_nova_conta_fixa))
+        waitText("Curso de inglês")
+        val seed = Bill(name = "", amount = 20_000, dueDay = day.dayOfMonth, startYm = day.ym().key(), endYm = day.ym().plusMonths(5).key())
+        val less = PurchaseSim.billCheckText(PurchaseSim.billCheck(120_001, seed)!!, 120_001, day)
+        assertTrue(less, less.contains("${Money.format(1)} a menos que a compra de ${Money.format(120_001)}"))
+        assertTrue(less, less.contains("não se divide em 6 partes iguais"))
+        rule.onNodeWithText(less).performScrollTo().assertExists()
+        assertEquals("nada gravado antes do Salvar", before, counts())
+
+        // A pessoa põe o centavo: R$ 200,01 por mês passa R$ 0,05 do preço, e a frase diz isso na hora.
+        rule.onNode(hasSetTextAction() and hasContentDescription("${Res.s(R.string.amount_label)}:", substring = true))
+            .performScrollTo().performTextReplacement("20001")
+        val over = PurchaseSim.billCheckText(PurchaseSim.billCheck(120_001, seed.copy(amount = 20_001))!!, 120_001, day)
+        assertTrue(over, over.contains("${Money.format(5)} a mais que a compra de ${Money.format(120_001)}"))
+        waitText(over)
+        assertEquals(before, counts())
+        rule.onAllNodesWithText(Res.s(R.string.wallet_salvar))[0].performClick()
+        rule.waitUntil(10_000) { snap().bills.any { it.name == "Curso de inglês" } }
+        val b = snap().bills.single { it.name == "Curso de inglês" }
+        assertEquals("o valor que a pessoa escolheu", 20_001L, b.amount)
+        assertEquals(day.ym().plusMonths(5).key(), b.endYm)
     }
 }

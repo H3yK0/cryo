@@ -24,8 +24,8 @@ sealed interface InboxTarget {
     data class Tx(val id: Long) : InboxTarget
 }
 
-/** O tipo do aviso (o ícone dele na tela). */
-enum class InboxKind { BILL, DEBT, INVOICE, BUDGET, MONTH, INSIGHT, ANOMALY, RECURRING }
+/** O tipo do aviso (o ícone dele na tela). [RECEIVABLE] (2.0): o dia combinado com quem me deve (RF-DIV-14). */
+enum class InboxKind { BILL, DEBT, INVOICE, BUDGET, MONTH, INSIGHT, ANOMALY, RECURRING, RECEIVABLE }
 
 /**
  * Um aviso da central. [key] é estável enquanto o aviso é o mesmo (a conta, o mês e o estado), sem texto da pessoa: só o
@@ -91,6 +91,15 @@ object Inbox {
                 )
                 else -> Unit
             }
+        }
+        // RF-DIV-14 (2.0): no dia combinado com quem me deve (a parcela do mês ou a data para pagar), um aviso de atenção.
+        for (i in l.receivableOverview.open) {
+            val due = i.nextDue ?: continue
+            if (due != today) continue
+            out += InboxItem(
+                "lend:${i.debt.id}:$due", InboxLevel.ATTENTION, InboxKind.RECEIVABLE,
+                Res.s(R.string.inbox_receivable_today, i.debt.name, money(i.nextAmount)), InboxTarget.Debt(i.debt.id), order = 0,
+            )
         }
         for (card in l.activeCards) {
             val inv = l.focusInvoice(card)

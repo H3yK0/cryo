@@ -18,10 +18,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.core.app.ActivityOptionsCompat
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -40,6 +46,7 @@ import io.github.h3yk0.cryo.ui.theme.CryoTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -86,6 +93,7 @@ class BackupFlowTest {
         }
         dir = File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "flow-${System.nanoTime()}")
         TestDocsProvider.install(dir)
+        c.backupRecovery.all().forEach { c.backupRecovery.remove(it) }
         rule.waitUntil(10_000) { (c.repo.snapshot.value?.txs?.size ?: 0) > 50 }
     }
 
@@ -182,7 +190,7 @@ class BackupFlowTest {
     }
 
     @Test fun backupQueNaoDaParaLerPedeConfirmacao() {
-        val newer = runBlocking { Backup.export(c.repo.loadOnce()) }.replace("\"version\": 2", "\"version\": 99")
+        val newer = runBlocking { Backup.export(c.repo.loadOnce()) }.replace("\"version\": ${Backup.VERSION}", "\"version\": 99")
         File(dir, "cryo-backup.json").writeText(newer)
         show()
         answerFile = doc("cryo-backup.json")
@@ -218,6 +226,96 @@ class BackupFlowTest {
         assertEquals(io.github.h3yk0.cryo.data.FolderMode.REPLACE, current().folderMode)
         assertEquals(all, Backup.import(File(dir, BackupPolicy.SINGLE_NAME).readText()).snapshot.txs.size)
         assertTrue(BackupPolicy.SINGLE_NAME in current().folder.owned)
+    }
+
+    /** Rola a tela até o texto (os itens da lista que estão fora da tela ainda não existem na árvore). */
+    private fun scrollTo(text: String) {
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(text))
+    }
+
+    private fun dialogWith(text: String) =
+        rule.onAllNodes(hasText(text) and hasAnyAncestor(isDialog()), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    /** O botão de dentro da janela de confirmação (a tela atrás pode ter um botão com o mesmo nome). */
+    private fun confirm(label: String) = rule.onNode(hasText(label) and hasAnyAncestor(isDialog()), useUnmergedTree = true).performClick()
+
+    /**
+     * ERR-097 (auditoria do backup 6): a gravação na nuvem não terminou e a cópia de antes ficou guardada neste celular.
+     * Ajustes › Backup automático mostra a cópia mesmo sem a nuvem (o arquivo da nuvem nem existe mais), e dá para
+     * restaurar dali, com a confirmação de sempre.
+     */
+    @Test fun copiaGuardadaNoCelularRestauraSemANuvem() {
+        val full = txCount()
+        val bytes = runBlocking { Backup.export(c.repo.loadOnce()) }.toByteArray()
+        c.backupRecovery.save(doc("nuvem.json").toString(), "cryo-backup.json · Nuvem", bytes, at = System.currentTimeMillis() - 3_600_000, base = null)
+        runBlocking {
+            c.repo.eraseAll()
+            c.repo.saveAccount(Account(name = "Conta principal", initialBalance = 0, color = 0))
+        }
+        assertFalse(File(dir, "nuvem.json").exists())
+        show()
+        // A lista de cópias é lida por trás: espera ela chegar (o cartão fica no fim da tela, fora da árvore até rolar).
+        rule.waitUntil(10_000) { runCatching { scrollTo("Descartar") }.isSuccess }
+        captureScreenRoboImage("screenshots/175_backup_copia_no_celular.png")
+
+        rule.onNodeWithText("Restaurar").performClick()
+        // A pergunta abre depois de o backup ser lido (por trás); o rodapé da tela também fala em "Restaurar backup".
+        rule.waitUntil(10_000) { dialogWith("Restaurar backup?") }
+        confirm("Restaurar")
+        rule.waitUntil(15_000) { txCount() == full }
+        assertNotNull("a cópia continua guardada até um backup novo ser conferido", c.backupRecovery.find(doc("nuvem.json").toString()))
+    }
+
+    /** ERR-097 (auditoria do backup 6): a cópia guardada neste celular pode ser salva em outro lugar (os mesmos bytes) e descartada. */
+    @Test fun copiaGuardadaNoCelularSalvaEDescarta() {
+        val bytes = runBlocking { Backup.export(c.repo.loadOnce()) }.toByteArray()
+        c.backupRecovery.save(doc("nuvem.json").toString(), "cryo-backup.json · Nuvem", bytes, at = System.currentTimeMillis() - 3_600_000, base = null)
+        show()
+        // A lista de cópias é lida por trás: espera ela chegar (o cartão fica no fim da tela, fora da árvore até rolar).
+        rule.waitUntil(10_000) { runCatching { scrollTo("Descartar") }.isSuccess }
+
+        answerFile = doc("salva.json")
+        rule.onNodeWithText("Salvar uma cópia").performClick()
+        rule.waitUntil(10_000) { File(dir, "salva.json").length() == bytes.size.toLong() }
+        assertTrue(bytes.contentEquals(File(dir, "salva.json").readBytes()))
+
+        rule.onNodeWithText("Descartar").performClick()
+        rule.waitUntil(10_000) { dialogWith("Descartar a cópia?") }
+        confirm("Descartar")
+        rule.waitUntil(10_000) { c.backupRecovery.all().isEmpty() }
+        rule.waitUntil(10_000) { !rule.onAllNodesWithTextExists("Cópia guardada neste celular") }
+        assertTrue("salvar em outro lugar não depende da cópia", bytes.contentEquals(File(dir, "salva.json").readBytes()))
+    }
+
+    /**
+     * ERR-097 (auditoria do backup 6): o cryo-backup.json da pasta ficou pela metade (a substituição caiu no meio), com o
+     * backup inteiro ao lado. Passar a substituir sempre o mesmo arquivo oferece o backup do lado, explicando o que
+     * aconteceu; restaurado, o cryo-backup.json volta inteiro e o do lado não é apagado.
+     */
+    @Test fun pastaComOArquivoDanificadoOfereceOBackupAoLado() {
+        val full = txCount()
+        val json = runBlocking { Backup.export(c.repo.loadOnce()) }
+        val side = "cryo-backup-2026-12-04-221500-new.json"
+        File(dir, side).writeText(json)
+        File(dir, BackupPolicy.SINGLE_NAME).writeText(json.take(json.length / 3))
+        runBlocking {
+            c.repo.eraseAll()
+            c.repo.saveAccount(Account(name = "Conta principal", initialBalance = 0, color = 0))
+            c.autoBackup.setTarget(io.github.h3yk0.cryo.data.BackupTarget.FOLDER, tree.toString(), "Backups")
+            c.autoBackup.setEnabled(true)
+        }
+        show()
+        rule.onNodeWithText("Substituir sempre o mesmo arquivo").performScrollTo().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithTextExists("está danificado") }
+        assertTrue(rule.onAllNodesWithTextExists(side))
+        captureScreenRoboImage("screenshots/176_backup_ao_lado.png")
+
+        rule.onNodeWithText("Restaurar este backup").performClick()
+        rule.waitUntil(15_000) { current().folder.lastAt != null }
+        assertEquals(full, txCount())
+        assertEquals(io.github.h3yk0.cryo.data.FolderMode.REPLACE, current().folderMode)
+        assertEquals(full, Backup.import(File(dir, BackupPolicy.SINGLE_NAME).readText()).snapshot.txs.size)
+        assertEquals("o backup do lado continua lá", json, File(dir, side).readText())
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTextExists(text: String): Boolean =

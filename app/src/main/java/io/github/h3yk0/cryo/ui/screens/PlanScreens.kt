@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import io.github.h3yk0.cryo.ui.components.CategoryBadge
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -96,6 +97,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -157,13 +160,17 @@ import io.github.h3yk0.cryo.ui.components.SourceChips
 import io.github.h3yk0.cryo.ui.components.Stepper
 import io.github.h3yk0.cryo.ui.components.SwitchRow
 import io.github.h3yk0.cryo.ui.components.UsageBar
-import io.github.h3yk0.cryo.ui.components.categoryIcon
 import io.github.h3yk0.cryo.ui.components.rememberLedger
 import io.github.h3yk0.cryo.ui.theme.CryoTheme
 import java.time.LocalDate
 import io.github.h3yk0.cryo.ui.tx.LoadingBox
 import java.time.temporal.ChronoUnit
 import kotlin.math.max
+import io.github.h3yk0.cryo.domain.Snapshot
+import io.github.h3yk0.cryo.domain.engine.EngineRunner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.github.h3yk0.cryo.ui.components.CryoButton
 import io.github.h3yk0.cryo.ui.components.depthCard
 import io.github.h3yk0.cryo.ui.components.CryoSheet
@@ -186,12 +193,14 @@ private val PLAN_PARTS: List<Pair<Int, ImageVector>> = listOf(
 )
 
 @Composable
-fun PlanScreen(initialTab: Int) {
+fun PlanScreen(initialTab: Int, owed: Boolean = false) {
     val l = rememberLedger() ?: return LoadingBox()
     val tabState = rememberSaveable(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, PLAN_PARTS.lastIndex)) }
     var tab by tabState
     // RF-GES-02 (1.7, LA7): arrastar para o lado anda entre as partes antes de ir para a aba vizinha.
     val step = remember(tabState) { { dir: Int -> val t = tabState.intValue + dir; if (t in PLAN_PARTS.indices) { tabState.intValue = t; true } else false } }
+    // RF-DIV-10 (2.0): "Eu devo | Me devem" fica guardado aqui, para continuar o mesmo depois de visitar outra parte.
+    var owedSide by rememberSaveable(owed) { mutableStateOf(owed) }
     io.github.h3yk0.cryo.ui.components.TabSwipeInner(step)
     Scaffold(topBar = { CryoTopBar(Res.s(R.string.tab_plan)) }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
@@ -203,7 +212,7 @@ fun PlanScreen(initialTab: Int) {
                     1 -> BillsTab(l)
                     2 -> GoalsTab(l)
                     3 -> InvestmentsPart(l)
-                    else -> DebtsPart(l)
+                    else -> DebtsPart(l, owedSide) { owedSide = it }
                 }
             }
         }
@@ -574,7 +583,7 @@ private fun BudgetBillsSheet(l: Ledger, sg: BudgetBills.Suggestion, onDismiss: (
                         }.padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconBadge(categoryIcon(cat.icon), Color(cat.color), 32.dp)
+                        CategoryBadge(cat.icon, Color(cat.color), 32.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(cat.name, style = MaterialTheme.typography.bodyLarge)
                     }
@@ -710,7 +719,7 @@ private fun BudgetTile(u: BudgetUsage, hide: Boolean, crossDay: Int?, forecast: 
         }
     }
     CryoTile(
-        u.category.name, modifier, icon = categoryIcon(u.category.icon), iconColor = Color(u.category.color),
+        u.category.name, modifier, leading = { CategoryBadge(u.category.icon, Color(u.category.color), 36.dp) },
         subtitle = lines.joinToString("\n"), tone = tone, progress = u.ratio, progressColor = Color(u.category.color), onClick = onClick,
         valueContent = {
             Text(
@@ -789,16 +798,27 @@ private fun BillsTab(l: Ledger) {
     var undoing by remember { mutableStateOf<BillStatus?>(null) }
     var payingDebt by remember { mutableStateOf<DebtInfo?>(null) }
     // RF-CFX-05: o que já está no app e parece pagamento de conta fixa (o reconhecido com certeza e o que só parece).
-    val found = remember(l) { BillReconciler.suggestions(l.s, l.today) { d -> c.engineStore.billAlias(d) } }
+    // RNF-EST-03 (ERR-088): a procura pergunta ao cofre do Android pelo apelido de cada lançamento dos últimos meses (um HMAC
+    // no Keystore por lançamento) e, feita na linha principal, travava a tela antes de ela aparecer. Agora roda fora dela: a
+    // tela abre na hora e o cartão aparece quando a conta termina (voltar à aba com os mesmos dados o mostra na hora: a
+    // última procura fica na memória). [fresh] é a lista destes dados; enquanto a nova não chega (logo depois de um toque
+    // na folha, por exemplo), vale a anterior sem o que a pessoa já resolveu.
+    val alias: (String) -> Long? = { d -> c.engineStore.billAlias(d) }
+    val scope = rememberCoroutineScope()
+    val computed = rememberSuggestions(l, alias)
+    val fresh = computed?.takeIf { it.isFor(l) }?.list
+    val found = fresh ?: computed?.list?.let { BillReconciler.stillOpen(it, l.s) }.orEmpty()
     // Qual conta fixa a folha de sugestões mostra: -1 = todas; [thenPay] = a pessoa tocou "Já paguei" e o Cryo achou um candidato.
     var reviewing by remember { mutableStateOf<Long?>(null) }
     var thenPay by remember { mutableStateOf<BillStatus?>(null) }
     val justSaved by c.billReview.collectAsState()
-    LaunchedEffect(justSaved, found) {
-        // RF-CFX-08: a conta fixa acabou de ser criada ou mudada e já existem movimentações que parecem ela.
+    LaunchedEffect(justSaved, fresh) {
+        // RF-CFX-08: a conta fixa acabou de ser criada ou mudada e já existem movimentações que parecem ela. Só com a lista
+        // destes dados (a conta fixa nova precisa estar nela): enquanto a conta roda, espera.
         val id = justSaved ?: return@LaunchedEffect
+        val list = fresh ?: return@LaunchedEffect
         if (l.bill[id] == null) return@LaunchedEffect
-        if (found.any { it.bill.id == id }) reviewing = id
+        if (list.any { it.bill.id == id }) reviewing = id
         c.billReview.value = null
     }
 
@@ -828,7 +848,16 @@ private fun BillsTab(l: Ledger) {
             }
         }
         // RF-FIX-13: três blocos no topo; as que faltam primeiro; as pagas (e as puladas) fechadas com setinha (DS-EXP).
-        val onPayBill: (BillStatus) -> Unit = { s -> if (found.any { it.bill.id == s.bill.id && it.ym == s.ym }) { thenPay = s; reviewing = s.bill.id } else paying = s }
+        // "Já paguei" olha antes se o Cryo achou um candidato (RF-CFX-05). Se a lista destes dados ainda não chegou, faz a
+        // conta fora da linha principal antes de decidir (RNF-EST-03), para nunca pular a pergunta.
+        val onPayBill: (BillStatus) -> Unit = { s ->
+            val decide = { list: List<BillSuggestion> ->
+                if (list.any { it.bill.id == s.bill.id && it.ym == s.ym }) { thenPay = s; reviewing = s.bill.id } else paying = s
+            }
+            val ready = fresh
+            if (ready != null) decide(ready)
+            else scope.launch { decide(withContext(Dispatchers.Default) { BillReconciler.suggestions(l.s, l.today, alias = alias) }) }
+        }
         val onUndoBill: (BillStatus) -> Unit = { s -> if (s.inferred) reviewing = s.bill.id else undoing = s }
       // RF-ORG (1.7, LA8): as partes de Contas fixas são blocos que a pessoa arruma; o mês fica no alto e os botões de
       // nova conta fixa, no fim.
@@ -1026,6 +1055,34 @@ private fun BillsTab(l: Ledger) {
     payingDebt?.let { info -> DebtPaySheet(info, l, payoff = false, onDismiss = { payingDebt = null }) }
 }
 
+/** RNF-EST-03 (ERR-088): uma procura das sugestões das contas fixas e os dados em que ela foi feita. */
+private class BillSearch(val s: Snapshot, val today: LocalDate, val list: List<BillSuggestion>) {
+    fun isFor(l: Ledger) = s === l.s && today == l.today
+}
+
+/**
+ * A última procura, só na memória, para Contas fixas voltar com o cartão na hora enquanto os dados são os mesmos (sem ele
+ * aparecer um instante depois a cada visita). Ela só serve para abrir a tela com exatamente o mesmo snapshot: os dados de
+ * verdade e os do modo de teste nunca se misturam (os ids se repetem entre eles).
+ */
+@Volatile private var lastFound: BillSearch? = null
+
+/**
+ * RNF-EST-03 (ERR-088): a procura das sugestões (RF-CFX-05) fora da linha principal, porque ela vai ao cofre do Android.
+ * Devolve null até a primeira procura terminar e, quando os dados mudam com a tela aberta, a anterior enquanto a nova roda.
+ * Nos testes de tela ([EngineRunner.inline]), na hora, como o motor, para as imagens já saírem com o cartão.
+ */
+@Composable
+private fun rememberSuggestions(l: Ledger, alias: (String) -> Long?): BillSearch? {
+    fun search() = BillSearch(l.s, l.today, BillReconciler.suggestions(l.s, l.today, alias = alias)).also { lastFound = it }
+    if (EngineRunner.inline) return remember(l) { search() }
+    val found by produceState(lastFound?.takeIf { it.isFor(l) }, l) {
+        if (value?.isFor(l) == true) return@produceState
+        value = withContext(Dispatchers.Default) { search() }
+    }
+    return found
+}
+
 /**
  * RF-CFX-05, 06 e 08: as movimentações que já estão no app e parecem pagamentos de contas fixas. Cada uma com "É este"
  * (liga, sem criar nem mudar valor), "Não é" (o Cryo não pergunta de novo) ou, quando está pago em dobro, "Juntar".
@@ -1055,18 +1112,25 @@ private fun BillSuggestionsSheet(list: List<BillSuggestion>, l: Ledger, onOther:
                         Text(Res.s(R.string.cfx_double_text), style = MaterialTheme.typography.bodySmall, color = CryoTheme.colors.warning)
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { c.launch { c.repo.unlinkBillPayment(tx.id, never = true) } }) { Text(Res.s(R.string.cfx_no)) }
+                        // ERR-091: a folha pode estar mostrando a procura anterior enquanto a nova roda; cada botão confere de
+                        // novo, junto com a gravação, que as movimentações continuam como apareceram. Se algo mudou, nada é
+                        // gravado e a pessoa confere de novo (a lista se refaz sozinha).
+                        val changed = Res.s(R.string.cfx_changed)
+                        TextButton(onClick = { c.launch { if (!c.repo.rejectBillSuggestion(tx)) c.message(changed) } }) { Text(Res.s(R.string.cfx_no)) }
                         Spacer(Modifier.width(8.dp))
                         val manual = s.duplicateOf
                         FilledTonalButton(onClick = {
                             c.launch {
                                 if (manual != null) {
-                                    c.repo.mergeBillPayment(tx.id, manual)
-                                    c.message(Res.s(R.string.cfx_merged, s.bill.name), undo) { c.repo.unlinkBillPayment(tx.id, never = false); c.repo.restore(listOf(manual)) }
-                                } else if (c.repo.linkBillPayment(tx.id, s.bill, s.ym)) {
+                                    val removed = c.repo.mergeBillPayment(tx, manual)
+                                    if (removed == null) c.message(changed)
+                                    else c.message(Res.s(R.string.cfx_merged, s.bill.name), undo) { c.repo.unlinkBillPayment(tx.id, never = false); c.repo.restore(listOf(removed)) }
+                                } else if (c.repo.linkBillPayment(tx.id, s.bill, s.ym, shown = tx)) {
                                     // RF-CFX-04: o nome que o banco usa passa a valer para esta conta fixa.
                                     if (!BillMatcher.sameName(s.bill.name, tx.description)) c.engineStore.learnBill(tx.description, s.bill.id)
                                     c.message(Res.s(R.string.cfx_linked, s.bill.name), undo) { c.repo.unlinkBillPayment(tx.id, never = false) }
+                                } else {
+                                    c.message(changed)
                                 }
                             }
                         }) { Text(Res.s(if (manual != null) R.string.cfx_merge else R.string.cfx_yes)) }
@@ -1175,7 +1239,7 @@ private fun BillRow(s: BillStatus, l: Ledger, hide: Boolean, onPay: () -> Unit, 
     }
     FlatItem(onClick = { nav.go(Routes.billEdit(b.id, b.kind)) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (cat != null) IconBadge(categoryIcon(cat.icon), Color(cat.color)) else IconBadge(Icons.Rounded.EventRepeat, MaterialTheme.colorScheme.primary)
+            if (cat != null) CategoryBadge(cat.icon, Color(cat.color)) else IconBadge(Icons.Rounded.EventRepeat, MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(b.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1444,6 +1508,22 @@ fun BillEditorScreen(id: Long?, kindArg: CategoryKind, preset: SimPurchase? = nu
             every, { every = it; if (parts > it) parts = it }, parts, { parts = it }, cash, { cash = it },
             startKey, { startKey = it }, endKey, { endKey = it }, day, amount, l.today,
         )
+        // ERR-100: a conta fixa que veio de uma compra simulada mostra, antes do "Salvar", quanto soma e a diferença para
+        // o preço (com centavos que não dividem, ela soma um pouco menos; a pessoa vê e decide). Acompanha o que muda aqui.
+        if (preset != null && existing == null) {
+            val check = PurchaseSim.billCheck(
+                preset.amount,
+                Bill(name = "", amount = amount, dueDay = day, startYm = startKey, every = every, installments = parts.coerceIn(1, every), endYm = endKey),
+            )
+            if (check != null) {
+                Text(
+                    PurchaseSim.billCheckText(check, preset.amount, l.today),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (check.gap == 0L) MaterialTheme.colorScheme.onSurfaceVariant else CryoTheme.colors.warning,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
         // RF-FIX-10: só faz sentido ao criar uma conta cujo primeiro vencimento já passou (ou é deste mês).
         if (existing == null && ymOf(startKey) <= l.today.ym()) {
             Spacer(Modifier.height(8.dp))

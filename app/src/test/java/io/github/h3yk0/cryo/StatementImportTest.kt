@@ -647,7 +647,7 @@ class StatementImportTest {
         assertEquals(listOf(RowFlag.LOOKS_DUPLICATE, RowFlag.IMPORTED_BEFORE, RowFlag.NONE), rows.map { it.flag })
         assertEquals(listOf(false, false, true), rows.map { it.selected })
         assertEquals(50L, rows[0].match?.id)
-        assertEquals(catId("Alimentação"), rows[0].categoryId)
+        assertEquals(catId("Café e lanches"), rows[0].categoryId) // a padaria, na categoria sugerida da 2.0 (RF-AJU-15)
         assertEquals(catId("Salário"), rows[1].categoryId)
         assertEquals(listOf(TxType.EXPENSE, TxType.INCOME, TxType.EXPENSE), rows.map { it.type })
         assertEquals("a1|ofx.id:A3", rows[2].key)
@@ -669,7 +669,7 @@ class StatementImportTest {
         assertEquals(listOf(TxType.EXPENSE, TxType.EXPENSE, TxType.INCOME, TxType.INCOME), rows.map { it.type })
         assertEquals(listOf(RowFlag.NONE, RowFlag.NONE, RowFlag.CARD_CREDIT, RowFlag.CARD_CREDIT), rows.map { it.flag })
         assertEquals(catId("Assinaturas"), rows[0].categoryId)
-        assertEquals(catId("Transporte"), rows[1].categoryId)
+        assertEquals(catId("App de transporte e táxi"), rows[1].categoryId) // a categoria sugerida da 2.0 (RF-AJU-15)
         assertNotEquals(rows[2].key, rows[3].key) // duas linhas iguais continuam sendo duas
         val tx = ImportPlanner.toTx(rows[0], target.copy(invoiceYm = 202611), card, now = 0)
         assertEquals(7L, tx.cardId)

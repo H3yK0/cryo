@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CreditCard
@@ -35,6 +36,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
@@ -133,35 +135,65 @@ fun AmountField(
     val a11y = stringResource(R.string.amount_a11y, label, Money.format(cents))
     val scale = digitScale()
     val digits = if (cents == 0L) "" else (cents / scale).toString()
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                focus.requestFocus(); keyboard?.show()
-            }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
-        BasicTextField(
-            value = TextFieldValue(digits, TextRange(digits.length)),
-            onValueChange = { v ->
-                val d = v.text.filter(Char::isDigit).trimStart('0').take(12)
-                onChange((d.toLongOrNull() ?: 0L) * scale)
-            },
-            textStyle = MaterialTheme.typography.displaySmall.copy(color = color, textAlign = TextAlign.Center),
-            visualTransformation = MoneyTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); onDone?.invoke() }),
-            singleLine = true,
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier
+    // RF-CAL-01: a calculadora é um caminho a mais; o campo continua o caixa eletrônico de sempre.
+    var calculator by rememberSaveable { mutableStateOf(false) }
+    Box(modifier.fillMaxWidth()) {
+        Column(
+            Modifier
                 .fillMaxWidth()
-                .focusRequester(focus)
-                .semantics { contentDescription = a11y },
+                .clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    focus.requestFocus(); keyboard?.show()
+                }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // O nome do campo afastado das duas bordas por igual: fica no centro e nunca passa por baixo do botão.
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 28.dp),
+            )
+            Spacer(Modifier.height(4.dp))
+            BasicTextField(
+                value = TextFieldValue(digits, TextRange(digits.length)),
+                onValueChange = { v ->
+                    val d = v.text.filter(Char::isDigit).trimStart('0').take(12)
+                    onChange((d.toLongOrNull() ?: 0L) * scale)
+                },
+                textStyle = MaterialTheme.typography.displaySmall.copy(color = color, textAlign = TextAlign.Center),
+                visualTransformation = MoneyTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); onDone?.invoke() }),
+                singleLine = true,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .semantics { contentDescription = a11y },
+            )
+        }
+        IconButton(
+            onClick = { keyboard?.hide(); calculator = true },
+            modifier = Modifier.align(Alignment.TopEnd),
+        ) {
+            Icon(
+                Icons.Rounded.Calculate,
+                contentDescription = stringResource(R.string.calc_open),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+    if (calculator) {
+        CalculatorSheet(
+            start = cents,
+            label = label,
+            onUse = { onChange(it); calculator = false },
+            onDismiss = { calculator = false },
         )
     }
     LaunchedEffect(autoFocus) {
@@ -196,7 +228,7 @@ fun CategoryGrid(categories: List<Category>, selectedId: Long?, onSelect: (Categ
                                     .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
                             )
                         }
-                        IconBadge(categoryIcon(c.icon), Color(c.color), size = 44.dp)
+                        CategoryBadge(c.icon, Color(c.color), size = 44.dp)
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -334,22 +366,6 @@ fun ColorChooser(selected: Int, onSelect: (Int) -> Unit) {
                     .semantics { contentDescription = Res.s(R.string.input_cor, i + 1) },
                 contentAlignment = Alignment.Center,
             ) { if (sel) Icon(Icons.Rounded.Check, null, tint = Color.White) }
-        }
-    }
-}
-
-@Composable
-fun IconChooser(options: List<Pair<String, String>>, selected: String, color: Color, onSelect: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (key, desc) ->
-            val sel = key == selected
-            Box(
-                Modifier
-                    .clip(CircleShape)
-                    .then(if (sel) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
-                    .selectable(selected = sel, role = Role.RadioButton, onClick = { onSelect(key) })
-                    .padding(3.dp),
-            ) { IconBadge(categoryIcon(key), color, 42.dp, contentDescription = desc) }
         }
     }
 }

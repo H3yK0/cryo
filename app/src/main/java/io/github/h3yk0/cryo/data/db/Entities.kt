@@ -27,16 +27,27 @@ enum class CategoryKind { EXPENSE, INCOME }
  * - INVEST_IN / INVEST_OUT: aporte e resgate de investimento
  * - GOAL_IN / GOAL_OUT: guardar e retirar dinheiro de uma meta/caixinha
  * - DEBT_IN: dinheiro emprestado que entrou numa conta (aumenta a dívida, não é receita)
+ * - LEND_OUT (2.0, "Emprestei"): dinheiro que saiu de uma conta para alguém que fica devendo (DAD-18, RF-DIV-13)
+ * - LEND_IN (2.0, "Recebi de volta"): o que essa pessoa devolveu, entrando numa conta
  *
  * O pagamento de uma dívida é uma EXPENSE comum com debtId preenchido:
  * assim ele entra no "Saiu" do mês, nas categorias e na previsão como qualquer gasto.
+ * Já emprestar não é gasto e receber de volta não é renda (o dinheiro continua sendo da pessoa, só está com outra,
+ * como numa caixinha): LEND_OUT e LEND_IN ficam fora do "Saiu", do "Entrou" e dos orçamentos, ligados pelo debtId.
+ * Os tipos novos entram sempre no fim (o banco guarda o nome, e as versões antigas nunca leem um backup da versão 3).
  */
-enum class TxType { EXPENSE, INCOME, TRANSFER, CARD_PAYMENT, INVEST_IN, INVEST_OUT, GOAL_IN, GOAL_OUT, DEBT_IN }
+enum class TxType { EXPENSE, INCOME, TRANSFER, CARD_PAYMENT, INVEST_IN, INVEST_OUT, GOAL_IN, GOAL_OUT, DEBT_IN, LEND_OUT, LEND_IN }
 
 enum class InvestmentKind { SAVINGS, FIXED_INCOME, TREASURY, STOCKS, REITS, FUNDS, CRYPTO, PENSION, OTHER }
 
 /** Empréstimo, financiamento, cartão ou cheque especial, acordo, pessoa (amigo/família), outra. */
 enum class DebtKind { LOAN, FINANCING, CARD, AGREEMENT, PERSON, OTHER }
+
+/**
+ * O lado da dívida (2.0, DAD-18): [I_OWE] = eu devo (tudo o que existia até a 1.9); [OWED_TO_ME] = me devem ("Me devem",
+ * RF-DIV-10): alguém pegou dinheiro meu e vai devolver.
+ */
+enum class DebtSide { I_OWE, OWED_TO_ME }
 
 @Entity(tableName = "accounts")
 data class Account(
@@ -215,6 +226,9 @@ data class Budget(
  *
  * Quanto falta pagar = initialBalance + dinheiro emprestado depois (DEBT_IN)
  *                      + ajustes (juros, descontos) − pagamentos.
+ *
+ * Desde a 2.0, também o que alguém te deve ([side] = OWED_TO_ME, "Me devem", DAD-18). Aí [creditor] é quem deve,
+ * e quanto falta receber = initialBalance + o que você emprestou depois (LEND_OUT) + ajustes − o que voltou (LEND_IN).
  */
 @Entity(tableName = "debts")
 data class Debt(
@@ -245,6 +259,8 @@ data class Debt(
     val note: String = "",
     val archived: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
+    /** Eu devo ou me devem (2.0, DAD-18). Quem vem da 1.9 fica com "eu devo" (o valor padrão da coluna). */
+    @ColumnInfo(defaultValue = "I_OWE") val side: DebtSide = DebtSide.I_OWE,
 )
 
 /** Mudança no saldo da dívida sem dinheiro saindo da conta: juros e encargos (+) ou descontos (−). */
@@ -255,4 +271,10 @@ data class DebtAdjustment(
     val date: LocalDate,
     val amount: Long,
     val note: String = "",
+    /**
+     * Quando foi anotado (2.0, ERR-098): em "Me devem", no mesmo dia, vale a ordem em que as coisas foram anotadas
+     * ([io.github.h3yk0.cryo.domain.DebtMath.receivableTimeline]). Os ajustes de antes da 2.0 ficam com 0 (só existiam
+     * em "Eu devo", onde a ordem não muda nada).
+     */
+    @ColumnInfo(defaultValue = "0") val createdAt: Long = System.currentTimeMillis(),
 )

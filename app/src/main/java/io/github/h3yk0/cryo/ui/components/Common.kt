@@ -35,47 +35,17 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.StickyNote2
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.CardGiftcard
-import androidx.compose.material.icons.rounded.ChildFriendly
 import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.DirectionsBus
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.Flight
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Laptop
-import androidx.compose.material.icons.rounded.LocalCafe
-import androidx.compose.material.icons.rounded.LocalGasStation
-import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.Pets
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Receipt
 import androidx.compose.material.icons.rounded.RequestQuote
-import androidx.compose.material.icons.rounded.Redeem
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Savings
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Sell
-import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material.icons.rounded.ShoppingCart
-import androidx.compose.material.icons.rounded.Spa
-import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.VolunteerActivism
-import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -204,58 +174,27 @@ fun rememberEngine(): EngineReport? {
 
 /* ================================ Ícones ================================ */
 
-fun categoryIcon(key: String): ImageVector = when (key) {
-    "restaurant" -> Icons.Rounded.Restaurant
-    "cart" -> Icons.Rounded.ShoppingCart
-    "car" -> Icons.Rounded.DirectionsCar
-    "bus" -> Icons.Rounded.DirectionsBus
-    "home" -> Icons.Rounded.Home
-    "bolt" -> Icons.Rounded.Bolt
-    "water" -> Icons.Rounded.WaterDrop
-    "wifi" -> Icons.Rounded.Wifi
-    "phone" -> Icons.Rounded.PhoneAndroid
-    "health" -> Icons.Rounded.MedicalServices
-    "fitness" -> Icons.Rounded.FitnessCenter
-    "school" -> Icons.Rounded.School
-    "movie" -> Icons.Rounded.Movie
-    "game" -> Icons.Rounded.SportsEsports
-    "shopping" -> Icons.Rounded.ShoppingBag
-    "subscriptions" -> Icons.Rounded.Subscriptions
-    "spa" -> Icons.Rounded.Spa
-    "pets" -> Icons.Rounded.Pets
-    "volunteer" -> Icons.Rounded.VolunteerActivism
-    "gift" -> Icons.Rounded.CardGiftcard
-    "flight" -> Icons.Rounded.Flight
-    "receipt" -> Icons.Rounded.Receipt
-    "coffee" -> Icons.Rounded.LocalCafe
-    "gas" -> Icons.Rounded.LocalGasStation
-    "baby" -> Icons.Rounded.ChildFriendly
-    "build" -> Icons.Rounded.Build
-    "work" -> Icons.Rounded.Work
-    "laptop" -> Icons.Rounded.Laptop
-    "sell" -> Icons.Rounded.Sell
-    "trending" -> Icons.AutoMirrored.Rounded.TrendingUp
-    "undo" -> Icons.AutoMirrored.Rounded.Undo
-    "redeem" -> Icons.Rounded.Redeem
-    "savings" -> Icons.Rounded.Savings
-    "money" -> Icons.Rounded.Payments
-    "star" -> Icons.Rounded.Star
-    "debt" -> Icons.Rounded.RequestQuote
-    else -> Icons.Rounded.MoreHoriz
-}
+// O desenho de cada ícone de categoria (categoryIcon), o catálogo em grupos e o ícone que pode ser um emoji
+// (CategoryBadge) ficam em CategoryIcons.kt (2.0, RF-AJU-15 e 16).
 
 /** Bolinha colorida com ícone (categorias, contas, cartões). */
 @Composable
 fun IconBadge(icon: ImageVector, color: Color, size: Dp = 40.dp, contentDescription: String? = null) {
+    BadgeCircle(color, size) {
+        Icon(icon, contentDescription, tint = color.forBadge(), modifier = Modifier.size(size * 0.55f))
+    }
+}
+
+/** O círculo das bolinhas: o do [IconBadge] e o do emoji da categoria ([CategoryBadge]), para os dois ficarem iguais. */
+@Composable
+internal fun BadgeCircle(color: Color, size: Dp, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
             .background(color.copy(alpha = if (CryoTheme.colors.isDark) 0.28f else 0.16f)),
         contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription, tint = color.forBadge(), modifier = Modifier.size(size * 0.55f))
-    }
+    ) { content() }
 }
 
 /** Ajusta a cor do ícone para ficar legível no claro e no escuro. */
@@ -334,6 +273,8 @@ fun typeLabel(t: TxType): String = when (t) {
     TxType.GOAL_IN -> Res.s(R.string.common_guardado_meta)
     TxType.GOAL_OUT -> Res.s(R.string.common_retirado_meta)
     TxType.DEBT_IN -> Res.s(R.string.common_emprestimo_recebido)
+    TxType.LEND_OUT -> Res.s(R.string.common_emprestei)
+    TxType.LEND_IN -> Res.s(R.string.common_recebi_de_volta)
 }
 
 fun typeIcon(t: TxType): ImageVector = when (t) {
@@ -344,6 +285,9 @@ fun typeIcon(t: TxType): ImageVector = when (t) {
     TxType.INCOME -> Icons.Rounded.Payments
     TxType.EXPENSE -> Icons.Rounded.MoreHoriz
     TxType.DEBT_IN -> Icons.Rounded.RequestQuote
+    // RF-DIV-13 (2.0): o dinheiro que foi para alguém e o que voltou.
+    TxType.LEND_OUT -> Icons.Rounded.Handshake
+    TxType.LEND_IN -> Icons.Rounded.Handshake
 }
 
 /** Efeito no bolso: + entrada, − saída, 0 movimentação interna. */
@@ -383,6 +327,9 @@ fun txSubtitleParts(t: Tx, l: Ledger): List<TxPart> {
         TxType.GOAL_IN -> { parts += acc(t.accountId); parts += TxPart(t.goalId?.let { l.goal[it]?.name } ?: "meta", before = " → ") }
         TxType.GOAL_OUT -> { parts += TxPart(t.goalId?.let { l.goal[it]?.name } ?: "meta"); parts += acc(t.accountId, " → ") }
         TxType.DEBT_IN -> { parts += TxPart(t.debtId?.let { l.debt[it]?.name } ?: "dívida"); parts += acc(t.accountId, " → ") }
+        // RF-DIV-13: de qual conta saiu e para quem foi; de quem voltou e em qual conta entrou.
+        TxType.LEND_OUT -> { parts += acc(t.accountId); parts += TxPart(t.debtId?.let { l.debt[it]?.name } ?: typeLabel(t.type), before = " → ") }
+        TxType.LEND_IN -> { parts += TxPart(t.debtId?.let { l.debt[it]?.name } ?: typeLabel(t.type)); parts += acc(t.accountId, " → ") }
     }
     if (t.billId != null) parts += TxPart(Res.s(R.string.common_conta_fixa))
     return parts
@@ -395,7 +342,7 @@ fun txSubtitle(t: Tx, l: Ledger): String =
 fun TxLeadingBadge(t: Tx, l: Ledger, size: Dp = 40.dp) {
     val cat = t.categoryId?.let { l.category[it] }
     if ((t.type == TxType.EXPENSE || t.type == TxType.INCOME) && cat != null) {
-        IconBadge(categoryIcon(cat.icon), Color(cat.color), size)
+        CategoryBadge(cat.icon, Color(cat.color), size)
     } else {
         IconBadge(typeIcon(t.type), MaterialTheme.colorScheme.primary, size)
     }

@@ -209,6 +209,25 @@ class OwnTransferTest {
         assertEquals(entrada, paired[1].ownOther)
     }
 
+    /**
+     * ERR-092: uma linha desmarcada (que não vai entrar) não reserva o outro lado, mesmo com a data mais perto: senão a
+     * marcada entrava como uma transferência nova e o lançamento da outra conta ficava lá, com a entrada em dobro.
+     */
+    @Test fun linhaDesmarcadaNaoFicaComOOutroLado() {
+        val entrada = Tx(id = 1, type = TxType.INCOME, amount = 10000, date = day, accountId = 2)
+        val rows = listOf(
+            row(0, "PIX ENVIADO A", -10000, date = day).copy(ownTo = 2, selected = false),
+            row(1, "PIX ENVIADO B", -10000, date = day.plusDays(2)).copy(ownTo = 2),
+        )
+        val paired = OwnTransfers.pairOthers(rows, listOf(entrada), here)
+        assertNull("a desmarcada não fica com o lançamento", paired[0].ownOther)
+        assertEquals(entrada, paired[1].ownOther)
+        // Marcada de novo, ela volta a ficar com o lado da data mais perto, e a outra vira uma transferência nova.
+        val again = OwnTransfers.pairOthers(paired.map { it.copy(selected = true) }, listOf(entrada), here)
+        assertEquals(entrada, again[0].ownOther)
+        assertNull(again[1].ownOther)
+    }
+
     /** As palavras de transferência e os nomes das contas nas outras línguas, inclusive nas escritas sem espaço. */
     @Test fun outrasLinguasEEscritas() {
         fun asks(desc: String, name: String): Boolean =

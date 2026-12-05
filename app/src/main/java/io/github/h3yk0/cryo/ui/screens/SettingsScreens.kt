@@ -25,6 +25,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Palette as PaletteIcon
 import androidx.compose.material.icons.rounded.Celebration
 import io.github.h3yk0.cryo.ui.theme.themeChoice
@@ -99,8 +100,9 @@ import androidx.compose.ui.unit.dp
 import io.github.h3yk0.cryo.BuildConfig
 import io.github.h3yk0.cryo.data.AppSettings
 import io.github.h3yk0.cryo.data.Backup
-import io.github.h3yk0.cryo.data.DefaultData
 import io.github.h3yk0.cryo.data.Palette
+import io.github.h3yk0.cryo.data.SuggestedCategory
+import io.github.h3yk0.cryo.domain.CategorySuggestions
 import io.github.h3yk0.cryo.data.SafFiles
 import io.github.h3yk0.cryo.data.ThemeMode
 import io.github.h3yk0.cryo.data.db.Category
@@ -118,13 +120,13 @@ import io.github.h3yk0.cryo.ui.components.depthCard
 import io.github.h3yk0.cryo.ui.components.CryoTopBar
 import io.github.h3yk0.cryo.ui.components.fabLift
 import io.github.h3yk0.cryo.ui.components.FieldLabel
-import io.github.h3yk0.cryo.ui.components.IconBadge
-import io.github.h3yk0.cryo.ui.components.IconChooser
+import io.github.h3yk0.cryo.ui.components.CategoryBadge
+import io.github.h3yk0.cryo.ui.components.IconPickerSheet
+import io.github.h3yk0.cryo.ui.components.categoryIconLabel
 import io.github.h3yk0.cryo.ui.components.LocalContainer
 import io.github.h3yk0.cryo.ui.components.LocalSettings
 import io.github.h3yk0.cryo.ui.components.Segmented
 import io.github.h3yk0.cryo.ui.components.SwitchRow
-import io.github.h3yk0.cryo.ui.components.categoryIcon
 import io.github.h3yk0.cryo.ui.components.rememberLedger
 import io.github.h3yk0.cryo.ui.tx.LoadingBox
 import kotlinx.coroutines.Dispatchers
@@ -690,6 +692,7 @@ private fun ThemeLink(onClick: () -> Unit) {
 @Composable
 fun CategoriesScreen() {
     val l = rememberLedger() ?: return LoadingBox()
+    val c = LocalContainer.current
     val nav = LocalNav.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val kind = if (tab == 0) CategoryKind.EXPENSE else CategoryKind.INCOME
@@ -717,10 +720,22 @@ fun CategoriesScreen() {
                             val n = cat.keywords.split(',').count { it.isNotBlank() }
                             Text(if (n > 0) Res.p(R.plurals.category_keywords, n, n) else Res.s(R.string.settings_sem_palavras_chave))
                         },
-                        leadingContent = { IconBadge(categoryIcon(cat.icon), Color(cat.color)) },
+                        leadingContent = { CategoryBadge(cat.icon, Color(cat.color)) },
                         modifier = Modifier.clickable { nav.go(Routes.categoryEdit(cat.id, kind)) },
                     )
                     HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                }
+                // RF-AJU-15: as sugeridas que a pessoa ainda não tem; quando não sobra nenhuma, a seção some.
+                val suggested = CategorySuggestions.missing(l.s.categories, kind)
+                if (suggested.isNotEmpty()) item(key = "suggested") {
+                    SuggestedCategories(suggested) { sug ->
+                        c.launch {
+                            val added = c.repo.addSuggestedCategory(sug) ?: return@launch
+                            c.message(Res.s(R.string.cat_suggested_added, added.name), Res.s(R.string.wallet_desfazer)) {
+                                c.repo.deleteCategory(added)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -738,6 +753,7 @@ fun CategoryEditorScreen(id: Long?, kindArg: CategoryKind) {
     var color by rememberSaveable { mutableIntStateOf(existing?.color ?: Palette.pick(l.s.categories.size)) }
     var keywords by rememberSaveable { mutableStateOf(existing?.keywords?.replace(",", ", ") ?: "") }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var pickIcon by rememberSaveable { mutableStateOf(false) }
     val kind = existing?.kind ?: kindArg
 
     EditorScaffold(
@@ -745,7 +761,7 @@ fun CategoryEditorScreen(id: Long?, kindArg: CategoryKind) {
         canSave = name.isNotBlank(),
         onSave = {
             val kw = keywords.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",")
-            val cat = (existing ?: Category(name = name, kind = kind, icon = icon, color = color, sortOrder = 100))
+            val cat = (existing ?: Category(name = name, kind = kind, icon = icon, color = color, sortOrder = CategorySuggestions.END))
                 .copy(name = name.trim(), icon = icon, color = color, keywords = kw)
             c.launch { c.repo.saveCategory(cat) }
             nav.back()
@@ -757,7 +773,7 @@ fun CategoryEditorScreen(id: Long?, kindArg: CategoryKind) {
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
         )
         FieldLabel(Res.s(R.string.plan_icone))
-        IconChooser(DefaultData.categoryIcons, icon, Color(color)) { icon = it }
+        CategoryIconRow(icon, Color(color)) { pickIcon = true }
         FieldLabel(Res.s(R.string.wallet_cor))
         ColorChooser(color) { color = it }
         FieldLabel(Res.s(R.string.settings_palavras_chave_registro_rapido))
@@ -770,6 +786,9 @@ fun CategoryEditorScreen(id: Long?, kindArg: CategoryKind) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+    if (pickIcon) {
+        IconPickerSheet(icon, Color(color), onDismiss = { pickIcon = false }) { icon = it; pickIcon = false }
+    }
     if (confirmDelete && existing != null) {
         ConfirmDialog(
             Res.s(R.string.settings_apagar_categoria), Res.s(R.string.settings_se_ela_ja_foi), Res.s(R.string.wallet_apagar),
@@ -780,6 +799,57 @@ fun CategoryEditorScreen(id: Long?, kindArg: CategoryKind) {
             },
             onDismiss = { confirmDelete = false },
         )
+    }
+}
+
+/** RF-AJU-15: o ícone escolhido (ou o emoji), na cor da categoria, e o "Trocar o ícone", que abre a folha dos ícones. */
+@Composable
+private fun CategoryIconRow(icon: String, color: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().depthCard(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CategoryBadge(icon, color, 48.dp, contentDescription = categoryIconLabel(icon))
+        Spacer(Modifier.width(14.dp))
+        Text(Res.s(R.string.icon_change), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** RF-AJU-15: "Categorias sugeridas", embaixo da lista de cada aba; cada uma com o ícone, o nome e o +. */
+@Composable
+private fun SuggestedCategories(list: List<SuggestedCategory>, onAdd: (SuggestedCategory) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp)
+            .depthCard(RoundedCornerShape(20.dp)).padding(vertical = 12.dp),
+    ) {
+        Text(
+            Res.s(R.string.cat_suggested_title), style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
+        )
+        Text(
+            Res.s(R.string.cat_suggested_sub), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Spacer(Modifier.height(4.dp))
+        list.forEach { sug ->
+            val name = Res.s(sug.name)
+            val add = Res.s(R.string.cat_suggested_add, name)
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { onAdd(sug) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CategoryBadge(sug.icon, Color(sug.color.toInt()))
+                Spacer(Modifier.width(14.dp))
+                Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Add, add, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
+            }
+        }
     }
 }
 

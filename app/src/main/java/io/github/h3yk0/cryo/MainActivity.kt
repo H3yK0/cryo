@@ -108,7 +108,7 @@ class MainActivity : FragmentActivity() {
         // os dados de verdade (senão o pagamento seria registrado nos dados de exemplo).
         val fromAlert = savedInstanceState == null && intent?.hasExtra(io.github.h3yk0.cryo.notify.Alerts.EXTRA_KIND) == true
         // RF-WID-05: o "Lançar" do widget também é dos dados de verdade.
-        if ((openOnStart == "bills" || openOnStart == "debts" || openOnStart == "voice" || openOnStart == "entry" || fromAlert) && app.container.sandbox) app.switchData(false)
+        if ((openOnStart == "bills" || openOnStart == "debts" || openOnStart == "receivables" || openOnStart == "voice" || openOnStart == "entry" || fromAlert) && app.container.sandbox) app.switchData(false)
         // RF-AVI-04: abriu o aviso (não ignorou): aquele tipo volta à frequência normal.
         if (fromAlert) runCatching {
             io.github.h3yk0.cryo.notify.AlertState(this).markOpened(io.github.h3yk0.cryo.notify.AlertKind.valueOf(intent.getStringExtra(io.github.h3yk0.cryo.notify.Alerts.EXTRA_KIND).orEmpty()))

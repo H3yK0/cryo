@@ -28,9 +28,19 @@ class TestDocsProvider : DocumentsProvider() {
         /** Simula disco cheio ou nuvem fora do ar: o arquivo abre, mas gravar nele falha. */
         @Volatile var failWrites = false
 
+        /**
+         * ERR-090: a gravação que cai no meio **depois** de o "wt" apagar o conteúdo (é o que acontece de verdade com o
+         * disco cheio ou a nuvem que cai): as próximas [truncateFails] aberturas para gravar apagam o arquivo e falham.
+         * [truncateFailsOnly]: só no arquivo com esse nome.
+         */
+        @Volatile var truncateFails = 0
+        @Volatile var truncateFailsOnly: String? = null
+
         fun install(folder: File) {
             dir = folder.also { it.mkdirs() }
             failWrites = false
+            truncateFails = 0
+            truncateFailsOnly = null
             val info = ProviderInfo().apply {
                 authority = AUTHORITY
                 exported = true
@@ -76,6 +86,11 @@ class TestDocsProvider : DocumentsProvider() {
         val f = file(documentId)
         if (!f.parentFile!!.isDirectory) throw FileNotFoundException(documentId)
         if (failWrites && mode.contains('w')) return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
+        if (mode.contains('w') && truncateFails > 0 && (truncateFailsOnly == null || f.name == truncateFailsOnly)) {
+            truncateFails--
+            if (mode.contains('t')) f.writeBytes(ByteArray(0))
+            return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
         return ParcelFileDescriptor.open(f, ParcelFileDescriptor.parseMode(mode))
     }
 

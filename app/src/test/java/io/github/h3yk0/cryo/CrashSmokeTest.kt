@@ -20,6 +20,9 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.h3yk0.cryo.data.AppSettings
 import io.github.h3yk0.cryo.data.ThemeMode
 import io.github.h3yk0.cryo.data.db.CategoryKind
+import io.github.h3yk0.cryo.data.db.Debt
+import io.github.h3yk0.cryo.data.db.DebtKind
+import io.github.h3yk0.cryo.data.db.DebtSide
 import io.github.h3yk0.cryo.data.db.TxType
 import io.github.h3yk0.cryo.ui.LocalNav
 import io.github.h3yk0.cryo.ui.Navigator
@@ -33,6 +36,8 @@ import io.github.h3yk0.cryo.ui.screens.AutoBackupScreen
 import io.github.h3yk0.cryo.ui.screens.BillEditorScreen
 import io.github.h3yk0.cryo.ui.screens.BudgetIncomeScreen
 import io.github.h3yk0.cryo.domain.SimPurchase
+import io.github.h3yk0.cryo.domain.key
+import io.github.h3yk0.cryo.domain.ym
 import io.github.h3yk0.cryo.ui.screens.SimulateScreen
 import io.github.h3yk0.cryo.ui.screens.BudgetMonthScreen
 import io.github.h3yk0.cryo.ui.screens.CardDetailScreen
@@ -103,8 +108,25 @@ class CrashSmokeTest {
     }
 
     private fun seed() {
-        runBlocking { seed(c, day) }
-        rule.waitUntil(10_000) { (c.repo.snapshot.value?.txs?.size ?: 0) > 50 }
+        runBlocking {
+            seed(c, day)
+            // 2.0 (LA3, RF-DIV-10..12): "Me devem" com dados, nos dois combinados: uma data que já passou (atrasado) e parcelas.
+            c.repo.createReceivable(
+                Debt(
+                    name = "Ana", kind = DebtKind.PERSON, color = 0, initialBalance = 0, startYm = day.ym().key(),
+                    deadline = day.minusDays(3), side = DebtSide.OWED_TO_ME,
+                ),
+                lent = 45_000, accountId = 1, date = day.minusDays(20),
+            )
+            c.repo.createReceivable(
+                Debt(
+                    name = "Bruno", kind = DebtKind.PERSON, color = 0, initialBalance = 60_000, installmentAmount = 15_000,
+                    installmentCount = 4, dueDay = 10, startYm = day.ym().key(), side = DebtSide.OWED_TO_ME,
+                ),
+                lent = 0, accountId = null, date = day,
+            )
+        }
+        rule.waitUntil(10_000) { (c.repo.snapshot.value?.txs?.size ?: 0) > 50 && (c.repo.snapshot.value?.debts?.count { it.side == DebtSide.OWED_TO_ME } ?: 0) == 2 }
     }
 
     /** As telas do catálogo (TELA-*), com os códigos que existem nos dados (e um que não existe). */
@@ -116,6 +138,7 @@ class CrashSmokeTest {
         val card = s.cards.firstOrNull()?.id ?: missing
         val inv = s.investments.firstOrNull()?.id ?: missing
         val debt = s.debts.firstOrNull()?.id ?: missing
+        val owed = s.debts.firstOrNull { it.side == DebtSide.OWED_TO_ME }?.id ?: missing
         val goal = s.goals.firstOrNull()?.id ?: missing
         val bill = s.bills.firstOrNull()?.id ?: missing
         val tx = s.txs.firstOrNull()?.id ?: missing
@@ -186,6 +209,11 @@ class CrashSmokeTest {
             "dívida" to { DebtDetailScreen(debt) },
             "editar dívida" to { DebtEditorScreen(debt) },
             "nova dívida" to { DebtEditorScreen(null) },
+            // 2.0 (LA3): "Me devem" (a lista, quem me deve, o cadastro e a edição).
+            "me devem" to { PlanScreen(4, owed = true) },
+            "quem me deve" to { DebtDetailScreen(owed) },
+            "editar quem me deve" to { DebtEditorScreen(owed) },
+            "anotar quem me deve" to { DebtEditorScreen(null, owed = true) },
             "editar meta" to { GoalEditorScreen(goal) },
             "nova meta" to { GoalEditorScreen(null) },
             "editar conta fixa" to { BillEditorScreen(bill, CategoryKind.EXPENSE) },

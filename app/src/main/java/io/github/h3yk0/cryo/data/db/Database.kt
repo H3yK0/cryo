@@ -54,6 +54,7 @@ interface CryoDao {
     @Query("SELECT * FROM investment_yields ORDER BY date DESC, id DESC") suspend fun yieldsOnce(): List<InvestmentYield>
     @Query("SELECT * FROM goals ORDER BY id") suspend fun goalsOnce(): List<Goal>
     @Query("SELECT * FROM bills ORDER BY dueDay, name") suspend fun billsOnce(): List<Bill>
+    @Query("SELECT * FROM bills WHERE id = :id") suspend fun billById(id: Long): Bill?
     @Query("SELECT * FROM budgets") suspend fun budgetsOnce(): List<Budget>
     @Query("SELECT * FROM debts ORDER BY id") suspend fun debtsOnce(): List<Debt>
     @Query("SELECT * FROM debt_adjustments ORDER BY date DESC, id DESC") suspend fun debtAdjustmentsOnce(): List<DebtAdjustment>
@@ -125,6 +126,9 @@ interface CryoDao {
     @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :id") suspend fun countTxForCategory(id: Long): Int
     @Query("SELECT COUNT(*) FROM categories") suspend fun categoryCount(): Int
     @Query("SELECT * FROM transactions WHERE id = :id") suspend fun txById(id: Long): Tx?
+    @Query("SELECT * FROM debts WHERE id = :id") suspend fun debtById(id: Long): Debt?
+    @Query("SELECT * FROM transactions WHERE debtId = :id") suspend fun txsOfDebt(id: Long): List<Tx>
+    @Query("SELECT * FROM debt_adjustments WHERE debtId = :id") suspend fun adjustmentsOfDebt(id: Long): List<DebtAdjustment>
     @Query("SELECT id FROM transactions WHERE billId = :billId AND billYm = :ym LIMIT 1") suspend fun billPaymentId(billId: Long, ym: Int): Long?
     @Query(
         "SELECT COALESCE(SUM(amount), 0) FROM transactions " +
@@ -201,7 +205,7 @@ class Migration3To4 : AutoMigrationSpec {
         InvestmentYield::class, Goal::class, Bill::class, Budget::class, Debt::class, DebtAdjustment::class,
         BudgetAdjustment::class, NoSpendDay::class, BillSkip::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migration1To2::class),
@@ -214,6 +218,10 @@ class Migration3To4 : AutoMigrationSpec {
         AutoMigration(from = 4, to = 5),
         // Versão 5 → 6 (Cryo 1.6): os meses pulados das contas fixas (DAD-16, RF-FIX-12). Só cria a tabela nova.
         AutoMigration(from = 5, to = 6),
+        // Versão 6 → 7 (Cryo 2.0): o lado da dívida, "eu devo" ou "me devem" (DAD-18, RF-DIV-10). A coluna nasce com
+        // "eu devo": as dívidas de quem já usa continuam como estão. Os tipos "Emprestei" e "Recebi de volta" não mudam
+        // o esquema (o tipo é guardado pelo nome).
+        AutoMigration(from = 6, to = 7),
     ],
 )
 @TypeConverters(Converters::class)

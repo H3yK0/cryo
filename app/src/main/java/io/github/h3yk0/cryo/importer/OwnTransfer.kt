@@ -205,6 +205,10 @@ object OwnTransfers {
         val pairs = ArrayList<Cand>()
         for (r in rows) {
             val to = r.ownTo ?: continue
+            // ERR-092: só a linha que vai entrar reserva o outro lado. Uma desmarcada que ficasse com ele (a data mais perto)
+            // deixava a marcada sem o outro lado: ela entrava como uma transferência nova e o lançamento que já estava na
+            // outra conta continuava lá, com a entrada contada duas vezes.
+            if (!r.selected) continue
             val wanted = if (r.type == TxType.EXPENSE) TxType.INCOME else TxType.EXPENSE
             for (t in txs) {
                 if (t.accountId != to || t.cardId != null || t.type != wanted || t.amount != r.amount) continue

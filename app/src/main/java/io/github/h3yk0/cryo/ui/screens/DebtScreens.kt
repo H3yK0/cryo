@@ -81,6 +81,7 @@ import io.github.h3yk0.cryo.data.Palette
 import io.github.h3yk0.cryo.data.db.Debt
 import io.github.h3yk0.cryo.data.db.DebtAdjustment
 import io.github.h3yk0.cryo.data.db.DebtKind
+import io.github.h3yk0.cryo.data.db.DebtSide
 import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.domain.DebtInfo
 import io.github.h3yk0.cryo.domain.DebtMath
@@ -193,20 +194,38 @@ private fun fmt(v: Long, hide: Boolean) = if (hide) Money.HIDDEN else Money.form
 /* ================================ Lista ================================ */
 
 /**
- * TELA-DIVIDAS: a lista das dívidas. Desde a 1.9 (RF-PLA-01, LA16) é a parte Dívidas de Planejar (`plan?tab=4`); até a 1.8
- * era uma tela própria, aberta pela Carteira. O botão de uma dívida nova fica no fim da lista, como nas outras partes.
+ * TELA-DIVIDAS: a parte Dívidas de Planejar (`plan?tab=4`). Desde a 1.9 (RF-PLA-01, LA16) mora em Planejar; até a 1.8 era
+ * uma tela própria, aberta pela Carteira. Desde a 2.0 (RF-DIV-10, LA3), "Eu devo | Me devem" no alto: o que a pessoa deve
+ * e o que devem a ela ([ReceivablesList]); `plan?tab=4&side=1` abre direto em "Me devem". Quem guarda a escolha é
+ * Planejar ([owed] e [onOwed]), para ela continuar a mesma depois de visitar outra parte.
  */
 @Composable
-internal fun DebtsPart(l: Ledger) {
+internal fun DebtsPart(l: Ledger, owed: Boolean = false, onOwed: (Boolean) -> Unit = {}) {
     val c = LocalContainer.current
+    // RF-GUI: a lição das dívidas conta a visita a elas (até a 1.8, pela rota da tela própria).
+    LaunchedEffect(Unit) { c.guideCount(GuideCount.DEBTS) }
+    Column(Modifier.fillMaxSize()) {
+        Segmented(
+            listOf(false to Res.s(R.string.debt_eu_devo), true to Res.s(R.string.debt_me_devem)), owed, onOwed,
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
+        )
+        // DS-MOV-09: o lado novo entra pelo lado do toque, como as partes de Planejar.
+        androidx.compose.animation.AnimatedContent(
+            if (owed) 1 else 0, Modifier.weight(1f),
+            transitionSpec = { with(io.github.h3yk0.cryo.ui.components.Motion) { steps() } }, label = "debtSide",
+        ) { side -> if (side == 1) ReceivablesList(l) else IOweList(l) }
+    }
+}
+
+/** "Eu devo": as dívidas da pessoa (só o lado [DebtSide.I_OWE]; as quitadas e arquivadas no fim). */
+@Composable
+private fun IOweList(l: Ledger) {
     val nav = LocalNav.current
     val hide = LocalSettings.current.hideValues
     val ov = l.debtOverview
-    val closed = l.s.debts.filter { it.archived || l.debtInfo(it).isPaidOff }.map { l.debtInfo(it) }
+    val closed = l.s.debts.filter { it.side == DebtSide.I_OWE && (it.archived || l.debtInfo(it).isPaidOff) }.map { l.debtInfo(it) }
     var showClosed by rememberSaveable { mutableStateOf(false) }
     var paying by remember { mutableStateOf<DebtInfo?>(null) }
-    // RF-GUI: a lição das dívidas conta a visita a elas (até a 1.8, pela rota da tela própria).
-    LaunchedEffect(Unit) { c.guideCount(GuideCount.DEBTS) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -434,6 +453,8 @@ fun DebtDetailScreen(id: Long) {
     val c = LocalContainer.current
     val hide = LocalSettings.current.hideValues
     val d = l.debt[id] ?: return LoadingBox()
+    // RF-DIV-12 (2.0): quem me deve tem a tela dele, com "Recebi" e "Emprestei mais" (ReceivableScreens.kt).
+    if (d.side == DebtSide.OWED_TO_ME) return ReceivableDetailScreen(d, l)
     val info = l.debtInfo(d)
     var action by rememberSaveable { mutableStateOf<String?>(null) }
     val paidOff = info.isPaidOff
@@ -570,15 +591,15 @@ fun DebtDetailScreen(id: Long) {
             }
             item {
                 CryoCard(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    InfoLine(Res.s(R.string.wallet_tipo), debtKindName(d.kind))
-                    if (d.creditor.isNotBlank()) InfoLine(Res.s(R.string.debt_com_quem), d.creditor)
-                    InfoLine(Res.s(R.string.debt_paga_com), d.accountId?.let { l.accountName(it) } ?: "—")
+                    DebtInfoLine(Res.s(R.string.wallet_tipo), debtKindName(d.kind))
+                    if (d.creditor.isNotBlank()) DebtInfoLine(Res.s(R.string.debt_com_quem), d.creditor)
+                    DebtInfoLine(Res.s(R.string.debt_paga_com), d.accountId?.let { l.accountName(it) } ?: "—")
                     if (info.hasInstallments && !paidOff) {
-                        InfoLine(Res.s(R.string.debt_vencimento), Res.s(R.string.debt_todo_dia, d.dueDay))
-                        InfoLine(Res.s(R.string.debt_lembrete), if (d.remind) (if (d.remindDaysBefore == 0) Res.s(R.string.debt_dia_2) else plural(R.plurals.days_before, d.remindDaysBefore)) else "desligado")
+                        DebtInfoLine(Res.s(R.string.debt_vencimento), Res.s(R.string.debt_todo_dia, d.dueDay))
+                        DebtInfoLine(Res.s(R.string.debt_lembrete), if (d.remind) (if (d.remindDaysBefore == 0) Res.s(R.string.debt_dia_2) else plural(R.plurals.days_before, d.remindDaysBefore)) else "desligado")
                     }
-                    if (info.borrowed > 0) InfoLine(Res.s(R.string.debt_pegou_depois_cadastro), fmt(info.borrowed, hide))
-                    if (info.adjusted != 0L) InfoLine(if (info.adjusted > 0) Res.s(R.string.debt_juros_encargos) else Res.s(R.string.debt_descontos), fmt(kotlin.math.abs(info.adjusted), hide))
+                    if (info.borrowed > 0) DebtInfoLine(Res.s(R.string.debt_pegou_depois_cadastro), fmt(info.borrowed, hide))
+                    if (info.adjusted != 0L) DebtInfoLine(if (info.adjusted > 0) Res.s(R.string.debt_juros_encargos) else Res.s(R.string.debt_descontos), fmt(kotlin.math.abs(info.adjusted), hide))
                     if (d.note.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
                         Text(d.note, style = MaterialTheme.typography.bodyMedium)
@@ -644,7 +665,7 @@ fun DebtDetailScreen(id: Long) {
 }
 
 @Composable
-private fun InfoLine(label: String, value: String) {
+internal fun DebtInfoLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodyMedium)
@@ -652,7 +673,7 @@ private fun InfoLine(label: String, value: String) {
 }
 
 @Composable
-private fun UpcomingInstallments(info: DebtInfo, l: Ledger, hide: Boolean) {
+internal fun UpcomingInstallments(info: DebtInfo, l: Ledger, hide: Boolean) {
     val d = info.debt
     val start = ymOf(d.startYm)
     val kPaid = info.installmentsPaid - d.paidBefore
@@ -691,30 +712,48 @@ private fun UpcomingInstallments(info: DebtInfo, l: Ledger, hide: Boolean) {
     }
 }
 
+/**
+ * Um ajuste do saldo no histórico. Em "Me devem" ([owed], RF-DIV-12) o lado bom se inverte: o que aumenta o que te devem
+ * (os juros combinados) fica verde e o que diminui (o que você perdoou) fica vermelho.
+ */
 @Composable
-private fun AdjustmentRow(a: DebtAdjustment, hide: Boolean, today: LocalDate, onDelete: () -> Unit) {
+internal fun AdjustmentRow(a: DebtAdjustment, hide: Boolean, today: LocalDate, owed: Boolean = false, onDelete: () -> Unit) {
     var ask by remember { mutableStateOf(false) }
     val up = a.amount > 0
-    val title = a.note.ifBlank { if (up) Res.s(R.string.debt_juros_encargos) else Res.s(R.string.debt_desconto) }
+    val good = up == owed
+    val title = a.note.ifBlank {
+        when {
+            owed -> if (up) Res.s(R.string.recv_juros_combinados) else Res.s(R.string.recv_valor_perdoado)
+            else -> if (up) Res.s(R.string.debt_juros_encargos) else Res.s(R.string.debt_desconto)
+        }
+    }
+    val tone = if (good) CryoTheme.colors.income else CryoTheme.colors.expense
+    val day = if (a.date.year == today.year) Dates.short(a.date) else Dates.full(a.date)
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(if (up) Icons.AutoMirrored.Rounded.TrendingUp else Icons.AutoMirrored.Rounded.TrendingDown, if (up) CryoTheme.colors.expense else CryoTheme.colors.income)
+        IconBadge(if (up) Icons.AutoMirrored.Rounded.TrendingUp else Icons.AutoMirrored.Rounded.TrendingDown, tone)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                (if (a.date.year == today.year) Dates.short(a.date) else Dates.full(a.date)) +
-                    if (up) Res.s(R.string.debt_aumentou_divida) else Res.s(R.string.debt_diminuiu_divida),
+                if (owed) listOf(day, if (up) Res.s(R.string.recv_ajuste_mais) else Res.s(R.string.recv_ajuste_menos)).joinToString(" · ")
+                else day + if (up) Res.s(R.string.debt_aumentou_divida) else Res.s(R.string.debt_diminuiu_divida),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Spacer(Modifier.width(8.dp))
         Text(
             if (hide) Money.HIDDEN else (if (up) "+ " else "− ") + Money.format(kotlin.math.abs(a.amount)),
-            style = MaterialTheme.typography.titleSmall, color = if (up) CryoTheme.colors.expense else CryoTheme.colors.income,
+            style = MaterialTheme.typography.titleSmall, color = tone,
         )
         IconButton(onClick = { ask = true }) { Icon(Icons.Rounded.Close, Res.s(R.string.debt_remover_ajuste_2, title)) }
     }
-    if (ask) ConfirmDialog(Res.s(R.string.debt_remover_ajuste), Res.s(R.string.debt_divida_volta_ao_valor), Res.s(R.string.wallet_remover), { ask = false; onDelete() }, { ask = false })
+    if (ask) {
+        ConfirmDialog(
+            Res.s(R.string.debt_remover_ajuste),
+            if (owed) Res.s(R.string.recv_volta_valor) else Res.s(R.string.debt_divida_volta_ao_valor),
+            Res.s(R.string.wallet_remover), { ask = false; onDelete() }, { ask = false },
+        )
+    }
 }
 
 /* ============================== Pagamento ============================== */
@@ -832,12 +871,14 @@ private fun Hint(text: String) {
 /* ================================ Cadastro ================================ */
 
 @Composable
-fun DebtEditorScreen(id: Long?) {
+fun DebtEditorScreen(id: Long?, owed: Boolean = false) {
     val l = rememberLedger() ?: return LoadingBox()
     val c = LocalContainer.current
     val nav = LocalNav.current
     val settings = LocalSettings.current
     val existing = id?.let { l.debt[it] }
+    // RF-DIV-11 (2.0): anotar e editar quem me deve é outro cadastro (ReceivableScreens.kt); [owed] vem da rota, no novo.
+    if (existing?.side == DebtSide.OWED_TO_ME || (existing == null && owed)) return ReceivableEditorScreen(existing, l)
     val info = existing?.let { l.debtInfo(it) }
     val creating = existing == null
 

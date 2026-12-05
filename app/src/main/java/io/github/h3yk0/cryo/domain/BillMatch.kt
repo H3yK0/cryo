@@ -54,6 +54,12 @@ object BillMatcher {
 
     fun line(t: Tx) = PayLine(t.date, t.amount, t.description, t.type == TxType.EXPENSE)
 
+    /**
+     * ERR-091: a movimentação continua exatamente como a pessoa a viu na sugestão? Qualquer mudança (o valor, a data, a
+     * descrição, a conta, o tipo, a conta fixa ou o mês ligados) faz a sugestão valer só depois de o Cryo procurar de novo.
+     */
+    fun sameAsShown(shown: Tx, now: Tx?): Boolean = now != null && now == shown
+
     /** As palavras de um texto, sem acento, sem números e sem pontuação ("NETFLIX.COM 12/11" → netflix, com). */
     fun words(text: String): List<String> {
         val plain = Normalizer.normalize(text.take(200).lowercase(Locale.ROOT), Normalizer.Form.NFD)
@@ -228,5 +234,30 @@ object BillReconciler {
             out += BillSuggestion(m.bill, m.ym, txById.getValue(id), m.level)
         }
         return out.sortedWith(compareByDescending<BillSuggestion> { it.ym }.thenBy { it.bill.name }.thenBy { it.tx.id })
+    }
+
+    /**
+     * RNF-EST-03 e ERR-091: as sugestões de uma procura anterior que continuam valendo nestes dados, enquanto a procura nova
+     * (fora da linha principal, porque vai ao cofre) não chega. Fica só a sugestão cujas movimentações continuam exatamente
+     * como apareceram ([BillMatcher.sameAsShown]), com a conta fixa igual e ativa, e cujo mês continua em aberto (no pago em
+     * dobro, ainda pago pela marcada à mão). O que a pessoa já resolveu na folha (ligou, disse que não é, juntou) e o que
+     * mudou por fora (um valor ou uma data editados) saem na hora. Regra pura, sem cofre.
+     */
+    fun stillOpen(list: List<BillSuggestion>, s: Snapshot): List<BillSuggestion> {
+        if (list.isEmpty()) return list
+        val ids = HashSet<Long>()
+        for (x in list) { ids += x.tx.id; x.duplicateOf?.let { ids += it.id } }
+        val now = HashMap<Long, Tx>()
+        val paid = HashSet<Pair<Long, Int>>()
+        for (t in s.txs) {
+            if (t.id in ids) now[t.id] = t
+            if (t.billId != null && t.billYm != null) paid += t.billId!! to t.billYm!!
+        }
+        val bills = s.bills.associateBy { it.id }
+        return list.filter { x ->
+            val manual = x.duplicateOf
+            BillMatcher.sameAsShown(x.tx, now[x.tx.id]) && BillMatcher.eligible(x.tx) && x.bill.active && bills[x.bill.id] == x.bill &&
+                if (manual == null) (x.bill.id to x.ym.key()) !in paid else BillMatcher.sameAsShown(manual, now[manual.id])
+        }
     }
 }

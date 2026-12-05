@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.tx
 
+import io.github.h3yk0.cryo.ui.components.CategoryBadge
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -83,7 +84,6 @@ import io.github.h3yk0.cryo.ui.components.IconBadge
 import io.github.h3yk0.cryo.ui.components.LocalContainer
 import io.github.h3yk0.cryo.ui.components.LocalSettings
 import io.github.h3yk0.cryo.ui.components.animationsOn
-import io.github.h3yk0.cryo.ui.components.categoryIcon
 import io.github.h3yk0.cryo.ui.components.depthCard
 import io.github.h3yk0.cryo.ui.components.raised
 import io.github.h3yk0.cryo.ui.components.rememberAppear
@@ -360,12 +360,13 @@ private fun Echo(ui: VoiceUi, success: Boolean, onTap: () -> Unit) {
     }
 }
 
-private data class ChipData(val icon: ImageVector, val label: String)
+/** [category]: o ícone da categoria (pode ser um emoji, RF-AJU-16), no lugar de [icon]. */
+private data class ChipData(val icon: ImageVector, val label: String, val category: String? = null)
 
 private fun chips(e: ParsedEntry?, ctx: ParseContext): List<ChipData> = buildList {
     if (e == null) return@buildList
     e.amount?.let { add(ChipData(Icons.Rounded.Payments, Money.format(it))) }
-    e.categoryId?.let { id -> ctx.categories.firstOrNull { it.id == id }?.let { add(ChipData(categoryIcon(it.icon), it.name)) } }
+    e.categoryId?.let { id -> ctx.categories.firstOrNull { it.id == id }?.let { add(ChipData(Icons.Rounded.Payments, it.name, category = it.icon)) } }
     val card = e.cardId?.let { id -> ctx.cards.firstOrNull { it.id == id } }
     if (card != null) add(ChipData(Icons.Rounded.CreditCard, card.name))
     else e.accountId?.let { id -> ctx.accounts.firstOrNull { it.id == id } }?.let { add(ChipData(Icons.Rounded.AccountBalanceWallet, it.name)) }
@@ -380,12 +381,12 @@ private fun Chips(e: ParsedEntry?, ctx: ParseContext) {
     FlowRow(
         Modifier.fillMaxWidth().heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        chips(e, ctx).forEach { ch -> key(ch.label) { Chip(ch.icon, ch.label) } }
+        chips(e, ctx).forEach { ch -> key(ch.label) { Chip(ch.icon, ch.label, ch.category) } }
     }
 }
 
 @Composable
-private fun Chip(icon: ImageVector, label: String) {
+private fun Chip(icon: ImageVector, label: String, category: String? = null) {
     val anim = animationsOn()
     val k = remember { Animatable(if (anim) 0f else 1f) }
     LaunchedEffect(Unit) { if (k.value < 1f) k.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 420f)) }
@@ -394,7 +395,8 @@ private fun Chip(icon: ImageVector, label: String) {
             .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBadge(icon, MaterialTheme.colorScheme.primary, 30.dp)
+        if (category != null) CategoryBadge(category, MaterialTheme.colorScheme.primary, 30.dp)
+        else IconBadge(icon, MaterialTheme.colorScheme.primary, 30.dp)
         Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.titleSmall)
     }

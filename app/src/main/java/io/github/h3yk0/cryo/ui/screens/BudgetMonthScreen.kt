@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.screens
 
+import io.github.h3yk0.cryo.ui.components.CategoryBadge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -62,12 +63,10 @@ import io.github.h3yk0.cryo.ui.components.CryoTopBar
 import io.github.h3yk0.cryo.ui.components.EmptyState
 import io.github.h3yk0.cryo.ui.components.FieldLabel
 import io.github.h3yk0.cryo.ui.components.FlatItem
-import io.github.h3yk0.cryo.ui.components.IconBadge
 import io.github.h3yk0.cryo.ui.components.LocalContainer
 import io.github.h3yk0.cryo.ui.components.LocalSettings
 import io.github.h3yk0.cryo.ui.components.MoneyText
 import io.github.h3yk0.cryo.ui.components.UsageBar
-import io.github.h3yk0.cryo.ui.components.categoryIcon
 import io.github.h3yk0.cryo.ui.components.depthCard
 import io.github.h3yk0.cryo.ui.components.rememberLedger
 import io.github.h3yk0.cryo.ui.theme.CryoTheme
@@ -140,7 +139,7 @@ fun BudgetMonthScreen() {
                 items(others, key = { "o" + it.category!!.id }) { t ->
                     FlatItem {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconBadge(categoryIcon(t.category!!.icon), Color(t.category.color), 32.dp)
+                            CategoryBadge(t.category!!.icon, Color(t.category.color), 32.dp)
                             Spacer(Modifier.width(12.dp))
                             Text(t.category.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(money(t.total), style = MaterialTheme.typography.titleSmall)
@@ -199,7 +198,7 @@ private fun adjustmentRows(l: Ledger, list: List<BudgetAdjustment>): List<Pair<B
 private fun MonthRow(u: BudgetUsage, changed: Long?, money: (Long) -> String, onClick: () -> Unit) {
     FlatItem(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(categoryIcon(u.category.icon), Color(u.category.color), 36.dp)
+            CategoryBadge(u.category.icon, Color(u.category.color), 36.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(u.category.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -230,7 +229,7 @@ private fun CategoryMonthSheet(l: Ledger, u: BudgetUsage, onDismiss: () -> Unit,
     CryoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(categoryIcon(u.category.icon), Color(u.category.color), 40.dp)
+                CategoryBadge(u.category.icon, Color(u.category.color), 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(u.category.name, style = MaterialTheme.typography.titleLarge)

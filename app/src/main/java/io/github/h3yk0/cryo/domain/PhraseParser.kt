@@ -217,6 +217,8 @@ class PhraseParser(private val ctx: ParseContext) {
                 if (accountId == null) accountId = defaultAccount()?.takeIf { it != toAccountId }
                     ?: ctx.accounts.firstOrNull { !it.archived && it.id != toAccountId }?.id
             }
+            // RF-DIV-10: anotar "Me devem" por frase e por voz fica para depois (PRD, seção 12): a frase nunca dá esses tipos.
+            TxType.LEND_OUT, TxType.LEND_IN -> accountId = methodAccount()
             TxType.DEBT_IN -> {
                 debtMatch?.let { consume(it) }
                 debtId = debtMatch?.id ?: guessedDebt?.id
@@ -293,6 +295,8 @@ class PhraseParser(private val ctx: ParseContext) {
                 TxType.GOAL_IN -> Res.s(R.string.phrase_dinheiro_guardado)
                 TxType.GOAL_OUT -> Res.s(R.string.phrase_dinheiro_retirado)
                 TxType.DEBT_IN -> Res.s(R.string.common_emprestimo_recebido)
+                TxType.LEND_OUT -> Res.s(R.string.common_emprestei)
+                TxType.LEND_IN -> Res.s(R.string.common_recebi_de_volta)
             }
         }
 
@@ -808,10 +812,13 @@ class PhraseParser(private val ctx: ParseContext) {
     private fun guessCategory(kind: CategoryKind, descTokens: List<Token>, descNorm: String): Long? {
         val cats = ctx.categories.filter { it.kind == kind && !it.archived }
         if (cats.isEmpty()) return null
+        val byId = cats.associateBy { it.id }
         var bestId: Long? = null
         var best = -1.0
         fun offer(id: Long, score: Double) {
-            if (score > best && cats.any { it.id == id }) { best = score; bestId = id }
+            val c = byId[id] ?: return
+            // RF-AJU-15 (opção A): no empate, a categoria sugerida ganha da de hoje.
+            if (score > best || (score == best && CategorySuggestions.winsTie(c, bestId?.let(byId::get)))) { best = score; bestId = id }
         }
         // 1. Mesma descrição usada antes (o app aprendeu)
         if (descNorm.isNotEmpty()) ctx.learned[descNorm]?.let { offer(it, 10.0) }

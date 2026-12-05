@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
@@ -71,6 +72,9 @@ import io.github.h3yk0.cryo.domain.Money
 import io.github.h3yk0.cryo.domain.Num
 import io.github.h3yk0.cryo.domain.Res
 import io.github.h3yk0.cryo.domain.predict.MonthEnds
+import io.github.h3yk0.cryo.domain.engine.EngineRunner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.h3yk0.cryo.ui.LocalNav
 import io.github.h3yk0.cryo.ui.Routes
 import io.github.h3yk0.cryo.ui.components.keyboardSpace
@@ -127,8 +131,18 @@ fun HomeScreen() {
     val monthEnd = remember(l) { MonthEnds.of(l) }
     // RF-INI-19/20: os avisos, o que já foi visto e o destaque.
     val inboxVersion by c.inbox.version.collectAsState()
+    val codesKnown by c.inbox.known.collectAsState()
     val inbox = remember(l, engine, hide, monthEnd) { Inbox.items(l, engine, monthEnd, hide) }
-    val seen = remember(inboxVersion) { c.inbox.seen() }
+    // RNF-EST-03 (ERR-089): "já foi visto?" precisa do código de cada aviso, uma ida ao cofre do Android. Durante o desenho,
+    // só a lembrança responde; o que falta é pedido ao cofre por trás, e o número do sino e o destaque chegam quando ele
+    // responde. Depois disso (na volta ao Início, a cada "visto"), tudo vem da memória, na hora. Um aviso ainda sem resposta
+    // conta como visto, para nunca piscar um destaque que a pessoa já tinha visto.
+    val keys = remember(inbox) { inbox.map { it.key } }
+    // Nos testes de tela, na hora (como o motor), para as imagens já saírem com o sino e o destaque.
+    if (EngineRunner.inline) c.inbox.prepare(keys)
+    LaunchedEffect(keys) { withContext(Dispatchers.Default) { c.inbox.prepare(keys) } }
+    val known = remember(keys, inboxVersion, codesKnown) { c.inbox.seenKnown(keys) }
+    val seen: (String) -> Boolean = remember(known) { { k -> known[k] ?: true } }
     val unseen = remember(inbox, seen) { Inbox.unseenImportant(inbox, seen) }
     val newInsight = remember(inbox, seen) { Inbox.hasNewInsight(inbox, seen) }
     // DS-PSI-06: depois do × (ou do toque) no destaque, nenhum outro aparece nesta visita; o sino guarda o resto.

@@ -84,6 +84,24 @@ fun debtReminders(l: Ledger): List<DebtReminder> =
         .mapNotNull { i -> i.nextDue?.let { DebtReminder(i, it, ChronoUnit.DAYS.between(l.today, it)) } }
         .filter { it.daysUntil == it.info.debt.remindDaysBefore.toLong() || it.daysUntil == 0L || it.daysUntil == -1L }
 
+/**
+ * RF-DIV-14 (2.0): o dia combinado com quem me deve, com o lembrete de cobrar ligado. A mesma regra das dívidas (os dias
+ * antes escolhidos, o próprio dia e o dia seguinte), com parcelas ou com uma data para pagar; sem data, não há aviso.
+ */
+fun receivableReminders(l: Ledger): List<DebtReminder> =
+    l.receivableOverview.open
+        .filter { it.debt.remind }
+        .mapNotNull { i -> i.nextDue?.let { DebtReminder(i, it, ChronoUnit.DAYS.between(l.today, it)) } }
+        .filter { it.daysUntil == it.info.debt.remindDaysBefore.toLong() || it.daysUntil == 0L || it.daysUntil == -1L }
+
+/** "Hoje é o dia combinado com o João" ou "O dia combinado com o João: amanhã". Na tela de bloqueio, nada disso aparece (RF-SEG). */
+fun receivableReminderTitle(r: DebtReminder, today: LocalDate): String =
+    if (r.daysUntil == 0L) Res.s(R.string.reminder_receivable_today, r.info.debt.name)
+    else Res.s(R.string.reminder_receivable_when, r.info.debt.name, Dates.relative(r.due, today))
+
+fun receivableReminderText(r: DebtReminder): String =
+    Res.s(R.string.reminder_receivable_text, Money.format(r.info.nextAmount))
+
 fun debtReminderTitle(r: DebtReminder, today: LocalDate): String =
     Res.s(R.string.reminder_parcela, r.info.debt.name, whenText(r.daysUntil, r.due, today))
 

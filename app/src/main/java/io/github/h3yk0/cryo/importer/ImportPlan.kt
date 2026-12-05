@@ -13,6 +13,7 @@ import io.github.h3yk0.cryo.domain.BillMatcher
 import io.github.h3yk0.cryo.domain.MatchLevel
 import io.github.h3yk0.cryo.domain.PayLine
 import io.github.h3yk0.cryo.domain.CardMath
+import io.github.h3yk0.cryo.domain.CategorySuggestions
 import io.github.h3yk0.cryo.domain.PhraseLang
 import io.github.h3yk0.cryo.domain.PhraseParser
 import io.github.h3yk0.cryo.domain.Snapshot
@@ -111,12 +112,14 @@ class CategoryGuesser(
     fun guess(kind: CategoryKind, description: String): Long? {
         val cats = active.filter { it.kind == kind }
         if (cats.isEmpty()) return null
-        val ids = cats.mapTo(HashSet()) { it.id }
+        val byId = cats.associateBy { it.id }
         val text = description.normalized().replace(NOT_WORD, " ").replace(SPACES, " ").trim()
         var bestId: Long? = null
         var best = -1.0
         fun offer(id: Long, score: Double) {
-            if (score > best && id in ids) { best = score; bestId = id }
+            val c = byId[id] ?: return
+            // RF-AJU-15 (opção A): no empate, a categoria sugerida ganha da de hoje.
+            if (score > best || (score == best && CategorySuggestions.winsTie(c, bestId?.let(byId::get)))) { best = score; bestId = id }
         }
         if (text.isNotEmpty()) learned[description.normalized().trim()]?.let { offer(it, 10.0) }
         for (r in names) if (r.category.kind == kind && r.regex.containsMatchIn(text)) offer(r.category.id, r.score)
@@ -216,7 +219,7 @@ object ImportPlanner {
         when {
             t.type == TxType.TRANSFER && t.toAccountId == a -> t.amount
             t.accountId != a || t.cardId != null && t.type != TxType.CARD_PAYMENT -> null
-            t.type in setOf(TxType.INCOME, TxType.INVEST_OUT, TxType.GOAL_OUT, TxType.DEBT_IN) -> t.amount
+            t.type in setOf(TxType.INCOME, TxType.INVEST_OUT, TxType.GOAL_OUT, TxType.DEBT_IN, TxType.LEND_IN) -> t.amount
             else -> -t.amount
         }
     }

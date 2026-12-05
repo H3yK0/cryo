@@ -91,8 +91,10 @@ object Projections {
             if (!t.date.isAfter(today) || t.date.isAfter(end)) continue
             val a = t.amount.toDouble()
             when (t.type) {
-                TxType.EXPENSE, TxType.CARD_PAYMENT, TxType.INVEST_IN, TxType.GOAL_IN -> if (inc(t.accountId)) add(t.date, -a)
-                TxType.INCOME, TxType.INVEST_OUT, TxType.GOAL_OUT, TxType.DEBT_IN -> if (inc(t.accountId)) add(t.date, a)
+                // RF-DIV-13: o empréstimo agendado sai e a volta agendada entra; o que alguém ainda me deve sem data lançada não é
+                // contado (a volta depende da outra pessoa: nada estimado).
+                TxType.EXPENSE, TxType.CARD_PAYMENT, TxType.INVEST_IN, TxType.GOAL_IN, TxType.LEND_OUT -> if (inc(t.accountId)) add(t.date, -a)
+                TxType.INCOME, TxType.INVEST_OUT, TxType.GOAL_OUT, TxType.DEBT_IN, TxType.LEND_IN -> if (inc(t.accountId)) add(t.date, a)
                 TxType.TRANSFER -> { if (inc(t.accountId)) add(t.date, -a); if (inc(t.toAccountId)) add(t.date, a) }
             }
         }

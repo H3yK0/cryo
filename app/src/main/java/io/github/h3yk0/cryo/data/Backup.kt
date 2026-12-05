@@ -14,6 +14,7 @@ import io.github.h3yk0.cryo.data.db.CreditCard
 import io.github.h3yk0.cryo.data.db.Debt
 import io.github.h3yk0.cryo.data.db.DebtAdjustment
 import io.github.h3yk0.cryo.data.db.DebtKind
+import io.github.h3yk0.cryo.data.db.DebtSide
 import io.github.h3yk0.cryo.data.db.Goal
 import io.github.h3yk0.cryo.data.db.Investment
 import io.github.h3yk0.cryo.data.db.InvestmentKind
@@ -28,8 +29,12 @@ import java.time.LocalDate
 
 /** Cópia de segurança em JSON (tudo) e exportação em CSV (planilhas). */
 object Backup {
-    /** 1 = Cryo 1.0; 2 = Cryo 1.1 (dívidas). */
-    const val VERSION = 2
+    /**
+     * 1 = Cryo 1.0; 2 = Cryo 1.1 (dívidas); 3 = Cryo 2.0 ("Me devem", DAD-18: o lado da dívida e os lançamentos
+     * "Emprestei" e "Recebi de volta"). As versões antigas recusam o backup novo ("feito por uma versão mais nova") em vez
+     * de ler um "me deve" como se fosse dívida.
+     */
+    const val VERSION = 3
 
     /** O maior backup que o Cryo lê (64 MB de texto; 50 mil movimentações dão uns 20 MB). Acima disso não é um backup. */
     const val MAX_BYTES = 64 * 1024 * 1024
@@ -114,11 +119,11 @@ object Backup {
                 .put("paidBefore", it.paidBefore).put("dueDay", it.dueDay).put("startYm", it.startYm)
                 .put("deadline", it.deadline?.toString().orNull()).put("accountId", it.accountId.orNull())
                 .put("remind", it.remind).put("remindDaysBefore", it.remindDaysBefore).put("note", it.note)
-                .put("archived", it.archived).put("createdAt", it.createdAt)
+                .put("archived", it.archived).put("createdAt", it.createdAt).put("side", it.side.name)
         })
         root.put("debtAdjustments", s.debtAdjustments.toJson {
             JSONObject().put("id", it.id).put("debtId", it.debtId).put("date", it.date.toString())
-                .put("amount", it.amount).put("note", it.note)
+                .put("amount", it.amount).put("note", it.note).put("createdAt", it.createdAt)
         })
         // DAD-10: campo novo só aparece quando usado (o backup de quem não usa não muda).
         if (s.budgetAdjustments.isNotEmpty()) root.put("budgetAdjustments", s.budgetAdjustments.toJson {
@@ -314,12 +319,15 @@ object Backup {
                     deadline = it.optStr("deadline")?.let(LocalDate::parse), accountId = it.optLongOrNull("accountId"),
                     remind = it.optBoolean("remind", true), remindDaysBefore = it.optInt("remindDaysBefore", 1),
                     note = it.optString("note"), archived = it.optBoolean("archived"), createdAt = it.optLong("createdAt"),
+                    // DAD-18: os backups até a versão 2 não têm o lado (todas eram "eu devo").
+                    side = it.optStr("side")?.let(DebtSide::valueOf) ?: DebtSide.I_OWE,
                 )
             }.orEmpty(),
             debtAdjustments = root.optJSONArray("debtAdjustments")?.mapObj {
                 DebtAdjustment(
                     id = it.getLong("id"), debtId = it.getLong("debtId"), date = LocalDate.parse(it.getString("date")),
-                    amount = it.getLong("amount"), note = it.optString("note"),
+                    // ERR-098: os backups até a versão 2 não têm a hora do ajuste (só havia "Eu devo", onde ela não conta).
+                    amount = it.getLong("amount"), note = it.optString("note"), createdAt = it.optLong("createdAt"),
                 )
             }.orEmpty(),
             budgetAdjustments = root.optJSONArray("budgetAdjustments")?.mapObj {
@@ -357,12 +365,13 @@ object Backup {
             TxType.CARD_PAYMENT to Res.s(R.string.common_pagamento_fatura), TxType.INVEST_IN to Res.s(R.string.wallet_aporte), TxType.INVEST_OUT to Res.s(R.string.wallet_resgate),
             TxType.GOAL_IN to Res.s(R.string.common_guardado_meta), TxType.GOAL_OUT to Res.s(R.string.common_retirado_meta),
             TxType.DEBT_IN to Res.s(R.string.common_emprestimo_recebido),
+            TxType.LEND_OUT to Res.s(R.string.common_emprestei), TxType.LEND_IN to Res.s(R.string.common_recebi_de_volta),
         )
         val sb = StringBuilder("\uFEFF")
         sb.append(Res.s(R.string.backup_data_tipo_descricao_categoria))
         for (t in s.txs.sortedBy { it.date }) {
             val signed = when (t.type) {
-                TxType.EXPENSE, TxType.CARD_PAYMENT, TxType.INVEST_IN, TxType.GOAL_IN -> -t.amount
+                TxType.EXPENSE, TxType.CARD_PAYMENT, TxType.INVEST_IN, TxType.GOAL_IN, TxType.LEND_OUT -> -t.amount
                 TxType.TRANSFER -> t.amount
                 else -> t.amount
             }
@@ -370,7 +379,9 @@ object Backup {
                 TxType.TRANSFER -> l.accountName(t.toAccountId)
                 TxType.INVEST_IN, TxType.INVEST_OUT -> t.investmentId?.let { l.investment[it]?.name } ?: ""
                 TxType.GOAL_IN, TxType.GOAL_OUT -> t.goalId?.let { l.goal[it]?.name } ?: ""
-                TxType.DEBT_IN -> l.accountName(t.accountId)
+                TxType.DEBT_IN, TxType.LEND_IN -> l.accountName(t.accountId)
+                // RF-DIV-13: para quem foi o empréstimo.
+                TxType.LEND_OUT -> t.debtId?.let { l.debt[it]?.name } ?: ""
                 else -> ""
             }
             sb.append(

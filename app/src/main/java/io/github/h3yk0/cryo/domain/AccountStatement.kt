@@ -33,8 +33,8 @@ object AccountStatement {
     fun effect(t: Tx, accountId: Long): Long {
         var v = 0L
         when (t.type) {
-            TxType.EXPENSE, TxType.CARD_PAYMENT, TxType.INVEST_IN, TxType.GOAL_IN -> if (t.accountId == accountId) v -= t.amount
-            TxType.INCOME, TxType.INVEST_OUT, TxType.GOAL_OUT, TxType.DEBT_IN -> if (t.accountId == accountId) v += t.amount
+            TxType.EXPENSE, TxType.CARD_PAYMENT, TxType.INVEST_IN, TxType.GOAL_IN, TxType.LEND_OUT -> if (t.accountId == accountId) v -= t.amount
+            TxType.INCOME, TxType.INVEST_OUT, TxType.GOAL_OUT, TxType.DEBT_IN, TxType.LEND_IN -> if (t.accountId == accountId) v += t.amount
             TxType.TRANSFER -> {
                 if (t.accountId == accountId) v -= t.amount
                 if (t.toAccountId == accountId) v += t.amount

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Science
@@ -51,7 +52,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,12 +69,14 @@ import io.github.h3yk0.cryo.data.BackupFrequency
 import io.github.h3yk0.cryo.data.BackupOutcome
 import io.github.h3yk0.cryo.data.BackupPlaces
 import io.github.h3yk0.cryo.data.BackupPolicy
+import io.github.h3yk0.cryo.data.BackupRecovery
 import io.github.h3yk0.cryo.data.BackupStatus
 import io.github.h3yk0.cryo.data.BackupTarget
 import io.github.h3yk0.cryo.data.BackupTargetState
 import io.github.h3yk0.cryo.data.FolderMode
 import io.github.h3yk0.cryo.data.FoundBackup
 import io.github.h3yk0.cryo.data.PlaceCheck
+import io.github.h3yk0.cryo.data.SafFiles
 import io.github.h3yk0.cryo.domain.AppLocale
 import io.github.h3yk0.cryo.domain.Dates
 import io.github.h3yk0.cryo.notify.AutoBackupWork
@@ -91,7 +96,9 @@ import io.github.h3yk0.cryo.ui.components.SwitchRow
 import io.github.h3yk0.cryo.ui.theme.CryoTheme
 import io.github.h3yk0.cryo.ui.tx.LoadingBox
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import io.github.h3yk0.cryo.ui.components.CryoButton
@@ -158,6 +165,33 @@ fun AutoBackupScreen() {
     var pending by remember { mutableStateOf<PendingPlace?>(null) }
     // RNF-EST-02: conferido de novo a cada volta da tela (permitir nos Ajustes do Android também tira o aviso na hora).
     val canNotify = rememberCanNotify()
+    // ERR-097 (auditoria do backup 6): as cópias do backup da nuvem que ficaram guardadas neste celular (lidas por trás,
+    // de novo a cada mudança nelas ou no backup, sem precisar da nuvem).
+    val recoveryVersion by c.backupRecovery.version.collectAsState()
+    val copies by produceState(emptyList<BackupRecovery.Copy>(), recoveryVersion, s) {
+        value = withContext(Dispatchers.IO) { runCatching { c.backupRecovery.offered() }.getOrDefault(emptyList()) }
+    }
+    var savingCopy by rememberSaveable { mutableStateOf<String?>(null) }
+    var discarding by remember { mutableStateOf<BackupRecovery.Copy?>(null) }
+    var pendingRestore by remember { mutableStateOf<Backup.Restored?>(null) }
+    val openBackup = rememberBackupOpener { restored ->
+        if (restored.testMode) c.message(Res.s(R.string.settings_este_backup_modo_teste)) else pendingRestore = restored
+    }
+    val saveCopy = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { dest ->
+        val from = savingCopy
+        savingCopy = null
+        if (dest != null && from != null) c.safely {
+            val bytes = withContext(Dispatchers.IO) { c.backupRecovery.find(from)?.let { c.backupRecovery.bytes(it) } }
+            val ok = bytes != null && withContext(Dispatchers.IO) { runCatching { SafFiles.writeBytes(ctx.contentResolver, dest, bytes) }.isSuccess }
+            c.message(
+                when {
+                    bytes == null -> Res.s(R.string.settings_nao_consegui_ler_arquivo)
+                    ok -> Res.s(R.string.backup_recovery_saved)
+                    else -> Res.s(R.string.settings_nao_foi_possivel_salvar)
+                },
+            )
+        }
+    }
 
     /**
      * Depois de escolher a pasta ou o arquivo (ou ao passar a pasta para "substituir sempre o mesmo"): guarda a
@@ -182,8 +216,9 @@ fun AutoBackupScreen() {
             // O arquivo que está lá é o último que este celular gravou, e desde então só entrou coisa nova.
             val ownLast = uri.toString() == previous && check is PlaceCheck.HasBackup &&
                 check.found.exportedAt != null && check.found.exportedAt == lastAt && !check.found.richer
+            // ERR-097 (auditoria do backup 6): o backup inteiro ao lado de um cryo-backup.json danificado sempre é oferecido.
             val nothingToAsk = check == PlaceCheck.Clear || ownLast ||
-                (check is PlaceCheck.HasBackup && !check.atRisk && !check.found.richer)
+                (check is PlaceCheck.HasBackup && !check.atRisk && !check.found.richer && check.side == null)
             when {
                 check is PlaceCheck.Unreachable -> {
                     if (uri.toString() != previous) BackupPlaces.releaseAccess(ctx, uri.toString())
@@ -290,6 +325,24 @@ fun AutoBackupScreen() {
 
             item { SectionTitle(Res.s(R.string.backup_nuvem_2)) }
             item { CloudCard(s, onPick = { open { pickCloud.launch(BackupPolicy.SINGLE_NAME) } }, onRemove = { remove(c, ctx, BackupTarget.CLOUD, s.cloud.uri) }) }
+            items(copies.size, key = { "copy" + copies[it].uri }) { i ->
+                val copy = copies[i]
+                RecoveryCard(
+                    copy,
+                    onSave = {
+                        savingCopy = copy.uri
+                        open { saveCopy.launch(recoveryFileName(copy)) }
+                    },
+                    onRestore = {
+                        c.safely {
+                            val bytes = withContext(Dispatchers.IO) { c.backupRecovery.bytes(copy) }
+                            if (bytes == null) c.message(Res.s(R.string.settings_nao_consegui_ler_arquivo))
+                            else withContext(Dispatchers.Main) { openBackup(String(bytes, Charsets.UTF_8)) }
+                        }
+                    },
+                    onDiscard = { discarding = copy },
+                )
+            }
 
             item {
                 Spacer(Modifier.height(8.dp))
@@ -316,6 +369,37 @@ fun AutoBackupScreen() {
         }
     }
 
+    pendingRestore?.let { restored ->
+        val snap = restored.snapshot
+        ConfirmDialog(
+            Res.s(R.string.settings_restaurar_backup),
+            Res.s(R.string.settings_restore_counts, Res.p(R.plurals.count_transactions, snap.txs.size, snap.txs.size), Res.p(R.plurals.count_accounts, snap.accounts.size, snap.accounts.size)),
+            Res.s(R.string.wallet_restaurar),
+            onConfirm = {
+                pendingRestore = null
+                c.safely {
+                    c.repo.replaceAll(snap, fromOldVersion = restored.version < Backup.VERSION)
+                    if (restored.layouts.isNotEmpty()) c.settings.setLayouts(restored.layouts)
+                    c.message(Res.s(R.string.settings_backup_restaurado))
+                }
+            },
+            onDismiss = { pendingRestore = null },
+        )
+    }
+    discarding?.let { copy ->
+        ConfirmDialog(
+            Res.s(R.string.backup_recovery_discard_title), Res.s(R.string.backup_recovery_discard_text), Res.s(R.string.backup_recovery_discard),
+            onConfirm = {
+                discarding = null
+                c.safely {
+                    withContext(Dispatchers.IO) { c.backupRecovery.remove(copy) }
+                    c.message(Res.s(R.string.backup_recovery_discarded))
+                }
+            },
+            onDismiss = { discarding = null },
+        )
+    }
+
     pending?.let { p ->
         fun cancel() {
             pending = null
@@ -331,7 +415,7 @@ fun AutoBackupScreen() {
         when (val check = p.check) {
             is PlaceCheck.HasBackup -> ExistingBackupDialog(
                 check.found, p.t, overwrites = p.overwrites && check.atRisk,
-                replaceMode = p.t == BackupTarget.FOLDER && p.overwrites,
+                replaceMode = p.t == BackupTarget.FOLDER && p.overwrites, side = check.side,
                 onRestore = {
                     pending = null
                     running = true
@@ -448,6 +532,44 @@ private fun CloudCard(s: AutoBackupSettings, onPick: () -> Unit, onRemove: () ->
     }
 }
 
+/**
+ * ERR-097 (auditoria do backup 6): a cópia do backup da nuvem que ficou guardada neste celular (a gravação não terminou).
+ * Funciona sem a nuvem: salvar em outro lugar, restaurar (pede a senha se o backup for trancado) ou descartar.
+ */
+@Composable
+private fun RecoveryCard(copy: BackupRecovery.Copy, onSave: () -> Unit, onRestore: () -> Unit, onDiscard: () -> Unit) {
+    val tone = CryoTheme.tones.attention
+    CryoCard(color = tone.container) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Inventory2, null, tint = tone.accent)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(Res.s(R.string.backup_recovery_title), style = MaterialTheme.typography.titleSmall, color = tone.onContainer)
+                Text(
+                    Res.s(R.string.backup_recovery_when, backupWhen(copy.savedAt)),
+                    style = MaterialTheme.typography.bodySmall, color = tone.onContainer,
+                )
+            }
+        }
+        if (copy.name.isNotBlank()) {
+            Text(copy.name, style = MaterialTheme.typography.labelLarge, color = tone.onContainer, modifier = Modifier.padding(top = 8.dp))
+        }
+        Text(
+            Res.s(R.string.backup_recovery_text), style = MaterialTheme.typography.bodySmall, color = tone.onContainer,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onSave) { Text(Res.s(R.string.backup_recovery_save)) }
+            TextButton(onClick = onRestore) { Text(Res.s(R.string.wallet_restaurar)) }
+            TextButton(onClick = onDiscard) { Text(Res.s(R.string.backup_recovery_discard)) }
+        }
+    }
+}
+
+/** Nome sugerido ao salvar a cópia: o de um backup salvo à mão, com o dia em que ela foi guardada. */
+private fun recoveryFileName(copy: BackupRecovery.Copy): String =
+    "cryo-backup-" + Instant.ofEpochMilli(copy.savedAt).atZone(ZoneId.systemDefault()).toLocalDate() + ".json"
+
 /** Ícone + nome do lugar + situação do último backup. */
 @Composable
 private fun Place(icon: ImageVector, title: String, t: BackupTargetState?) {
@@ -497,9 +619,10 @@ fun ExistingBackupDialog(
     onRestore: () -> Unit,
     onKeep: () -> Unit,
     onCancel: () -> Unit,
+    side: String? = null,
 ) {
     BasicAlertDialog(onDismissRequest = onCancel) {
-        ExistingBackupContent(found, target, overwrites, replaceMode, onRestore, onKeep, onCancel)
+        ExistingBackupContent(found, target, overwrites, replaceMode, onRestore, onKeep, onCancel, side)
     }
 }
 
@@ -514,6 +637,8 @@ fun ExistingBackupContent(
     onRestore: () -> Unit,
     onKeep: () -> Unit,
     onCancel: () -> Unit,
+    /** ERR-097 (auditoria do backup 6): o backup veio do arquivo ao lado de um cryo-backup.json danificado (o nome dele). */
+    side: String? = null,
 ) {
     val keepLabel = if (overwrites) Res.s(R.string.backup_substituir_pelos_dados_deste) else Res.s(R.string.backup_continuar_sem_restaurar)
     Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -527,7 +652,8 @@ fun ExistingBackupContent(
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
             Text(
-                (if (target == BackupTarget.FOLDER) Res.s(R.string.backup_esta_pasta) else Res.s(R.string.backup_este_arquivo)) +
+                if (side != null) Res.s(R.string.backup_side_found, BackupPolicy.SINGLE_NAME, side)
+                else (if (target == BackupTarget.FOLDER) Res.s(R.string.backup_esta_pasta) else Res.s(R.string.backup_este_arquivo)) +
                     Res.s(R.string.backup_ja_tem_backup_cryo),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp),

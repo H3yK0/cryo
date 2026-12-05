@@ -58,12 +58,30 @@ class EngineStore(ctx: Context, sandbox: Boolean, private val vault: Vault) {
     fun billAlias(description: String): Long? {
         val key = TxKey.of(description)
         if (key.isEmpty()) return null
-        return prefs.getLong(BILL + vault.hmac(BILL_PREFIX + key), -1L).takeIf { it >= 0 }
+        return prefs.getLong(BILL + billCode(key), -1L).takeIf { it >= 0 }
     }
 
     fun learnBill(description: String, billId: Long) {
         val key = TxKey.of(description)
-        if (key.isNotEmpty()) prefs.edit().putLong(BILL + vault.hmac(BILL_PREFIX + key), billId).apply()
+        if (key.isNotEmpty()) prefs.edit().putLong(BILL + billCode(key), billId).apply()
+    }
+
+    /**
+     * RNF-EST-03 (ERR-088): Planejar › Contas fixas pergunta pelo apelido de cada lançamento dos últimos meses, e cada código
+     * é uma ida ao cofre do Android. Por isso o código de cada descrição só é pedido ao cofre uma vez enquanto o app está
+     * aberto. A lembrança fica só na memória e tem limite; guarda só descrições, que já estão no banco. Nada novo é gravado
+     * (RF-SEG-02), e os documentos (RF-IMP-27) nunca entram nela.
+     */
+    private val billCodes = object : LinkedHashMap<String, String>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > CODES
+    }
+
+    private fun billCode(key: String): String {
+        synchronized(billCodes) { billCodes[key] }?.let { return it }
+        // A ida ao cofre fica fora da trava: duas threads com a mesma descrição só fazem a mesma conta duas vezes.
+        val code = vault.hmac(BILL_PREFIX + key)
+        synchronized(billCodes) { billCodes[key] = code }
+        return code
     }
 
     /**
@@ -105,6 +123,7 @@ class EngineStore(ctx: Context, sandbox: Boolean, private val vault: Vault) {
 
     fun clear() {
         prefs.edit().clear().apply()
+        synchronized(billCodes) { billCodes.clear() }
         _options.value = EngineOptions()
         _inflation.value = null
     }
@@ -120,5 +139,8 @@ class EngineStore(ctx: Context, sandbox: Boolean, private val vault: Vault) {
         const val OWN_PREFIX = "propria:"
         const val DOCS = "own_docs"
         const val DOC_PREFIX = "documento:"
+
+        /** Quantas descrições a lembrança guarda: cobre os ~4 meses que Contas fixas olha, mesmo com extrato importado. */
+        const val CODES = 2_048
     }
 }

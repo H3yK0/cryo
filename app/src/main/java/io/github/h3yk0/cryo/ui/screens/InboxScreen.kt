@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.RequestQuote
@@ -34,6 +35,8 @@ import io.github.h3yk0.cryo.domain.InboxLevel
 import io.github.h3yk0.cryo.domain.InboxTarget
 import io.github.h3yk0.cryo.domain.Res
 import io.github.h3yk0.cryo.domain.predict.MonthEnds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.h3yk0.cryo.ui.LocalNav
 import io.github.h3yk0.cryo.ui.Navigator
 import io.github.h3yk0.cryo.ui.Routes
@@ -63,7 +66,9 @@ fun InboxScreen() {
     val engine = rememberEngine()
     val end = remember(l) { MonthEnds.of(l) }
     val items = remember(l, engine, hide, end) { Inbox.items(l, engine, end, hide) }
-    LaunchedEffect(items.map { it.key }) { c.inbox.markSeen(items.map { it.key }, l.today.toEpochDay()) }
+    // RNF-EST-03 (ERR-089): dar por visto pode ir ao cofre do Android (os avisos que não estão na lembrança): por trás.
+    val keys = remember(items) { items.map { it.key } }
+    LaunchedEffect(keys) { withContext(Dispatchers.Default) { c.inbox.markSeen(keys, l.today.toEpochDay()) } }
 
     androidx.compose.material3.Scaffold(
         topBar = { CryoTopBar(Res.s(R.string.inbox_title), onBack = nav::back) },
@@ -111,6 +116,7 @@ internal fun toneOf(item: InboxItem, tones: io.github.h3yk0.cryo.ui.theme.CryoTo
 internal fun inboxIcon(kind: InboxKind): ImageVector = when (kind) {
     InboxKind.BILL -> Icons.Rounded.EventRepeat
     InboxKind.DEBT -> Icons.Rounded.RequestQuote
+    InboxKind.RECEIVABLE -> Icons.Rounded.Handshake
     InboxKind.INVOICE -> Icons.Rounded.CreditCard
     InboxKind.BUDGET -> Icons.Rounded.PieChart
     InboxKind.MONTH -> Icons.AutoMirrored.Rounded.TrendingDown
