@@ -88,6 +88,7 @@ import io.github.h3yk0.cryo.ui.components.ArrangeGroup
 import io.github.h3yk0.cryo.ui.components.ArrangeSheet
 import io.github.h3yk0.cryo.ui.components.Block
 import io.github.h3yk0.cryo.ui.components.OrganizeButton
+import io.github.h3yk0.cryo.ui.components.demoMark
 
 /**
  * TELA-ANALISES (RF-ANA-07, reforma visual da 1.6, LA11): o mês (seletor), o fim do mês real (RF-PRV-10), os últimos 6
@@ -227,7 +228,7 @@ private fun HeatBlock(l: io.github.h3yk0.cryo.domain.Ledger, ym: java.time.YearM
  * ERR-056: o número de cima é sempre a soma das linhas de baixo (e o mesmo do Início).
  */
 @Composable
-private fun MonthEndCard(end: MonthEnd) {
+internal fun MonthEndCard(end: MonthEnd, open: Boolean = false) {
     val hide = LocalSettings.current.hideValues
     val tone = if (end.total >= 0) CryoTheme.tones.good else CryoTheme.tones.alert
     Column(
@@ -258,7 +259,7 @@ private fun MonthEndCard(end: MonthEnd) {
             Spacer(Modifier.height(10.dp))
             EndBar(Res.s(R.string.insights_end_expenses), end.expenses, top, CryoTheme.colors.expense)
             Spacer(Modifier.height(6.dp))
-            Expandable(Res.s(R.string.insights_como_cheguei_nesse_numero)) {
+            Expandable(Res.s(R.string.insights_como_cheguei_nesse_numero), initiallyExpanded = open) {
                 Text(
                     Res.s(R.string.insights_end_note), style = MaterialTheme.typography.bodySmall,
                     color = LocalContentColor.current.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = 6.dp),
@@ -268,6 +269,8 @@ private fun MonthEndCard(end: MonthEnd) {
                         endLineLabel(item.line), item.amount,
                         if (item.amount >= 0) CryoTheme.colors.income else CryoTheme.colors.expense,
                         detail = pendingText(item, hide),
+                        // RF-GUI-09: cada linha marcada para a câmera das demonstrações (fora delas, nada muda).
+                        modifier = Modifier.demoMark("end_" + item.line.name.lowercase()),
                     )
                 }
                 HorizontalDivider(Modifier.padding(vertical = 6.dp), color = LocalContentColor.current.copy(alpha = 0.2f))
@@ -521,8 +524,8 @@ internal fun modelName(k: ModelKind): Int = when (k) {
 }
 
 @Composable
-private fun Line(label: String, value: Long, color: Color, bold: Boolean = false, detail: String? = null) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Line(label: String, value: Long, color: Color, bold: Boolean = false, detail: String? = null, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, style = if (bold) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium)
             detail?.let {

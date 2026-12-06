@@ -6,6 +6,7 @@ import io.github.h3yk0.cryo.ui.components.CategoryBadge
 import io.github.h3yk0.cryo.R
 import io.github.h3yk0.cryo.domain.Res
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -71,7 +72,10 @@ import io.github.h3yk0.cryo.domain.ym
 import io.github.h3yk0.cryo.domain.ymOf
 import io.github.h3yk0.cryo.domain.normalized
 import io.github.h3yk0.cryo.ui.components.AccountChips
+import io.github.h3yk0.cryo.domain.Lesson
 import io.github.h3yk0.cryo.ui.components.AmountField
+import io.github.h3yk0.cryo.ui.components.demoMark
+import io.github.h3yk0.cryo.ui.components.guideTarget
 import io.github.h3yk0.cryo.ui.components.CategoryGrid
 import io.github.h3yk0.cryo.ui.components.DateChooser
 import io.github.h3yk0.cryo.ui.components.FieldLabel
@@ -446,7 +450,10 @@ private fun InvoicePickerSheet(
  * Formulário completo de lançamento, usado tanto no registro rápido (compacto) quanto na tela de edição.
  */
 @Composable
-fun TxForm(d: TxDraft, l: Ledger, compact: Boolean, modifier: Modifier = Modifier, autoFocusAmount: Boolean = false, lastDate: LocalDate? = null) {
+fun TxForm(
+    d: TxDraft, l: Ledger, compact: Boolean, modifier: Modifier = Modifier, autoFocusAmount: Boolean = false, lastDate: LocalDate? = null,
+    calculatorModifier: Modifier = Modifier,
+) {
     val simpleTypes = listOf(TxType.EXPENSE to Res.s(R.string.wallet_despesa), TxType.INCOME to Res.s(R.string.wallet_receita), TxType.TRANSFER to Res.s(R.string.home_shortcut_transfer))
     Column(modifier) {
         if (d.type in simpleTypes.map { it.first } && (d.original == null || d.original.billId == null)) {
@@ -482,7 +489,12 @@ fun TxForm(d: TxDraft, l: Ledger, compact: Boolean, modifier: Modifier = Modifie
             TxType.INCOME -> CryoTheme.colors.income
             else -> MaterialTheme.colorScheme.onSurface
         }
-        AmountField(d.amount, { d.amount = it }, color = amountColor, autoFocus = autoFocusAmount)
+        // RF-GUI-12: na tela de lançamento, o botão da calculadora é o ponto da lição dela (o destaque do "Ir para").
+        AmountField(
+            d.amount, { d.amount = it }, color = amountColor, autoFocus = autoFocusAmount,
+            calculatorModifier = (if (compact) Modifier else Modifier.guideTarget(Lesson.CALCULATOR)).then(calculatorModifier),
+            modifier = Modifier.demoMark("amount"),
+        )
 
         // Descrição + sugestões do histórico
         Spacer(Modifier.height(12.dp))
@@ -523,13 +535,15 @@ fun TxForm(d: TxDraft, l: Ledger, compact: Boolean, modifier: Modifier = Modifie
                 val isDebtCategory = d.categoryId?.let { l.category[it]?.icon } == DefaultData.DEBT_ICON
                 if (d.type == TxType.EXPENSE && (d.debtId != null || isDebtCategory)) DebtPicker(d, l)
                 FieldLabel(if (d.type == TxType.EXPENSE) Res.s(R.string.plan_pago_com) else Res.s(R.string.plan_recebido_2))
-                SourceChips(
-                    accounts = l.activeAccounts,
-                    // RF-CAR-07: o estorno entra no cartão (diminui a fatura). Pagamento de dívida só sai de conta.
-                    cards = if (d.debtId == null) l.activeCards else emptyList(),
-                    selected = d.source,
-                    onSelect = { d.source = it },
-                )
+                Box(Modifier.demoMark("source")) {
+                    SourceChips(
+                        accounts = l.activeAccounts,
+                        // RF-CAR-07: o estorno entra no cartão (diminui a fatura). Pagamento de dívida só sai de conta.
+                        cards = if (d.debtId == null) l.activeCards else emptyList(),
+                        selected = d.source,
+                        onSelect = { d.source = it },
+                    )
+                }
                 // RF-DIV-12 (2.0): uma saída que já existe (um Pix que veio do extrato) vira "Emprestei"; uma entrada, "Recebi de
                 // volta". Só no lançamento completo, saindo ou entrando numa conta, fora de conta fixa, parcela e dívida.
                 if (!compact && d.source is Source.Acc && d.debtId == null && (d.original == null || (d.original.billId == null && d.original.installmentTotal <= 1))) {
@@ -724,7 +738,7 @@ private fun CategorySection(d: TxDraft, l: Ledger, compact: Boolean) {
     val sel = d.categoryId?.let { l.category[it] }
     if (!expanded && sel != null) {
         FieldLabel(Res.s(R.string.plan_categoria))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.demoMark("category")) {
             CategoryBadge(sel.icon, Color(sel.color), 40.dp)
             Spacer(Modifier.width(12.dp))
             Text(sel.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -732,11 +746,13 @@ private fun CategorySection(d: TxDraft, l: Ledger, compact: Boolean) {
         }
     } else {
         FieldLabel(Res.s(R.string.plan_categoria))
-        CategoryGrid(cats, d.categoryId, onSelect = {
-            d.categoryId = it.id
-            if (it.icon != DefaultData.DEBT_ICON) d.debtId = null
-            if (compact) expanded = false
-        })
+        Box(Modifier.demoMark("category")) {
+            CategoryGrid(cats, d.categoryId, onSelect = {
+                d.categoryId = it.id
+                if (it.icon != DefaultData.DEBT_ICON) d.debtId = null
+                if (compact) expanded = false
+            })
+        }
     }
 }
 

@@ -204,7 +204,7 @@ fun PlanScreen(initialTab: Int, owed: Boolean = false) {
     io.github.h3yk0.cryo.ui.components.TabSwipeInner(step)
     Scaffold(topBar = { CryoTopBar(Res.s(R.string.tab_plan)) }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            PlanParts(tab) { tab = it }
+            PlanParts(tab, onSelect = { tab = it })
             // DS-MOV-09: a parte nova entra pelo lado do passo (para a frente ou para trás).
             androidx.compose.animation.AnimatedContent(tab, transitionSpec = { with(io.github.h3yk0.cryo.ui.components.Motion) { steps() } }, label = "planTab") { t ->
                 when (t) {
@@ -229,7 +229,7 @@ private val PartShape = RoundedCornerShape(16.dp)
  * língua), cada uma fica do tamanho do nome e a fileira rola para o lado, sempre com a escolhida inteira à vista.
  */
 @Composable
-private fun PlanParts(selected: Int, onSelect: (Int) -> Unit) {
+internal fun PlanParts(selected: Int, onSelect: (Int) -> Unit, partModifier: (Int) -> Modifier = { Modifier }) {
     val scroll = rememberScrollState()
     // Onde cada caixinha ficou (o começo e o fim, a partir do início da fileira), anotado pela própria fileira ao se arrumar.
     val spots = remember { IntArray(PLAN_PARTS.size * 2) }
@@ -261,7 +261,8 @@ private fun PlanParts(selected: Int, onSelect: (Int) -> Unit) {
                 .horizontalScroll(scroll),
         ) {
             PartsRow(viewport, spots, Modifier.selectableGroup()) {
-                PLAN_PARTS.forEachIndexed { i, (label, icon) -> PlanPart(Res.s(label), icon, selected == i) { onSelect(i) } }
+                // [partModifier]: as demonstrações do "Aprender o Cryo" marcam cada parte para o dedo (RF-GUI-09).
+                PLAN_PARTS.forEachIndexed { i, (label, icon) -> PlanPart(Res.s(label), icon, selected == i, partModifier(i)) { onSelect(i) } }
             }
         }
     }
@@ -329,12 +330,12 @@ internal fun partWidths(mins: List<Int>, avail: Int): List<Int> {
 
 /** Uma parte de Planejar: a caixinha com o ícone e o nome; para o leitor de tela, uma aba (escolhida ou não). */
 @Composable
-private fun PlanPart(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+private fun PlanPart(label: String, icon: ImageVector, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val bg = if (selected) MaterialTheme.colorScheme.primary else CryoTheme.depth.card
     val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Column(
-        Modifier.pressScale(interaction, 0.96f)
+        modifier.pressScale(interaction, 0.96f)
             .depthCard(shape = PartShape, color = bg)
             .selectable(selected, interactionSource = interaction, indication = androidx.compose.material3.ripple(), role = Role.Tab, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 10.dp),

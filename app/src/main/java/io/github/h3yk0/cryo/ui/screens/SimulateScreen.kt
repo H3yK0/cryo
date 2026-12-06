@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -89,8 +90,10 @@ import io.github.h3yk0.cryo.ui.components.MonthSelector
 import io.github.h3yk0.cryo.ui.components.Source
 import io.github.h3yk0.cryo.ui.components.SourceChips
 import io.github.h3yk0.cryo.ui.components.Stepper
+import io.github.h3yk0.cryo.ui.components.demoMark
 import io.github.h3yk0.cryo.ui.components.depthCard
 import io.github.h3yk0.cryo.ui.components.rememberLedger
+import io.github.h3yk0.cryo.ui.components.typingColors
 import io.github.h3yk0.cryo.ui.theme.CryoTheme
 import io.github.h3yk0.cryo.ui.theme.CryoTone
 import io.github.h3yk0.cryo.ui.tx.LoadingBox
@@ -190,7 +193,7 @@ fun SimulateScreen(
 
 /** RF-SIM-02: a resposta em uma frase, na cor dela (DS-TOM: bom = cabe, alerta = não cabe), com o porquê em uma linha. */
 @Composable
-private fun AnswerCard(r: SimResult?, purchases: List<SimPurchase>, today: LocalDate, money: (Long) -> String) {
+internal fun AnswerCard(r: SimResult?, purchases: List<SimPurchase>, today: LocalDate, money: (Long) -> String) {
     val anyOn = purchases.any { it.counts }
     // A conta anterior fica à vista enquanto a nova é feita (um instante); só sem conta nenhuma o cartão diz que está fazendo.
     val t = r?.tightest?.takeIf { anyOn }
@@ -239,9 +242,12 @@ private fun AnswerCard(r: SimResult?, purchases: List<SimPurchase>, today: Local
     }
 }
 
-/** Uma compra: a categoria, o nome, como e quando (e se já foi mandada a um formulário), o valor e a chave de ligar. */
+/**
+ * Uma compra: a categoria, o nome, como e quando (e se já foi mandada a um formulário), o valor e a chave de ligar. A
+ * demonstração de "Simular compras" (RF-GUI-09) mostra esta mesma linha.
+ */
 @Composable
-private fun PurchaseRow(
+internal fun PurchaseRow(
     p: SimPurchase, l: Ledger, sentToBill: Boolean?, money: (Long) -> String,
     onToggle: (Boolean) -> Unit, onOpen: () -> Unit,
 ) {
@@ -268,7 +274,10 @@ private fun PurchaseRow(
         Spacer(Modifier.width(8.dp))
         Text(money(p.amount), style = MaterialTheme.typography.titleSmall, color = if (p.on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
         val desc = Res.s(R.string.sim_toggle, name)
-        Switch(checked = p.on, onCheckedChange = onToggle, modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = desc })
+        Switch(
+            checked = p.on, onCheckedChange = onToggle,
+            modifier = Modifier.padding(start = 8.dp).demoMark("switch").semantics { contentDescription = desc },
+        )
     }
 }
 
@@ -282,7 +291,7 @@ private fun howOf(p: SimPurchase, l: Ledger, money: (Long) -> String): String {
 
 /** RF-SIM-02: o porquê, fechado (DS-EXP): o fim de cada mês, os orçamentos, as faturas e o custo do parcelado. */
 @Composable
-private fun WhyCard(r: SimResult, l: Ledger, money: (Long) -> String) {
+internal fun WhyCard(r: SimResult, l: Ledger, money: (Long) -> String) {
     Column(Modifier.fillMaxWidth().depthCard(shape = MaterialTheme.shapes.large, color = CryoTheme.depth.card).padding(horizontal = 16.dp, vertical = 6.dp)) {
         Expandable(Res.s(R.string.insights_como_cheguei_nesse_numero), summary = Res.s(R.string.sim_why_summary)) {
             GroupTitle(Res.s(R.string.sim_why_months))
@@ -396,73 +405,110 @@ private fun PurchaseSheet(
 
     CryoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text(Res.s(if (isNew) R.string.sim_sheet_new else R.string.sim_sheet_edit), style = MaterialTheme.typography.titleLarge)
-            Text(Res.s(R.string.sim_sheet_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-            OutlinedTextField(
-                name, { name = it }, label = { Text(Res.s(R.string.sim_name)) }, placeholder = { Text(Res.s(R.string.sim_name_hint)) },
-                singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
+            PurchaseSheetContent(
+                isNew = isNew, l = l, p = current(),
+                name = name, onName = { name = it },
+                amount = amount, onAmount = { amount = it },
+                source = source, onSource = { sourceCode = if (it is Source.Card) -it.id else (it as Source.Acc).id },
+                parts = parts, onParts = { parts = it },
+                cash = cash, onCash = { cash = it },
+                month = month, onMonth = { monthKey = it.year * 100 + it.monthValue },
+                cat = cat, onCat = { cat = it },
+                onDone = { onDone(current()) }, onRemove = { onRemove(initial) }, onLaunch = onLaunch, onBill = onBill,
             )
-            Spacer(Modifier.height(12.dp))
-            AmountField(amount, { amount = it }, label = Res.s(R.string.sim_amount))
+        }
+    }
+}
 
-            FieldLabel(Res.s(R.string.sim_pay_with))
-            SourceChips(l.activeAccounts, l.activeCards, source, { sourceCode = if (it is Source.Card) -it.id else (it as Source.Acc).id })
-            val card = (source as? Source.Card)?.let { l.card[it.id] }
-            Spacer(Modifier.height(8.dp))
-            Stepper(
-                parts, { parts = it }, 1..PurchaseSim.MAX_PARTS,
-                Res.s(if (card != null) R.string.tx_parcelas else R.string.sim_parts_account),
-                format = { if (it == 1) Res.s(R.string.tx_vista) else Res.s(R.string.bill_installments_n, it) },
+/**
+ * O que a folha de uma compra mostra (RF-SIM-01 e 03), sem guardar nada: a `PurchaseSheet` guarda os campos, e a
+ * demonstração de "Simular compras" (RF-GUI-09) desenha estas mesmas peças no instante do filme. [p] é a compra como
+ * está agora (para "Lançar" e "Virar conta fixa"). [nameTyping]: só nas demonstrações, o campo do nome com a cor de
+ * quando está sendo escrito (a cena não recebe foco de verdade).
+ */
+@Composable
+internal fun ColumnScope.PurchaseSheetContent(
+    isNew: Boolean, l: Ledger, p: SimPurchase,
+    name: String, onName: (String) -> Unit,
+    amount: Long, onAmount: (Long) -> Unit,
+    source: Source?, onSource: (Source) -> Unit,
+    parts: Int, onParts: (Int) -> Unit,
+    cash: Long, onCash: (Long) -> Unit,
+    month: YearMonth, onMonth: (YearMonth) -> Unit,
+    cat: Long?, onCat: (Long) -> Unit,
+    onDone: () -> Unit, onRemove: () -> Unit,
+    onLaunch: (SimPurchase) -> Unit, onBill: (SimPurchase) -> Unit,
+    nameTyping: Boolean = false,
+) {
+    val today = l.today
+    Text(Res.s(if (isNew) R.string.sim_sheet_new else R.string.sim_sheet_edit), style = MaterialTheme.typography.titleLarge)
+    Text(Res.s(R.string.sim_sheet_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+    OutlinedTextField(
+        name, onName, label = { Text(Res.s(R.string.sim_name)) }, placeholder = { Text(Res.s(R.string.sim_name_hint)) },
+        singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        colors = if (nameTyping) typingColors() else OutlinedTextFieldDefaults.colors(),
+        modifier = Modifier.fillMaxWidth().demoMark("name"),
+    )
+    Spacer(Modifier.height(12.dp))
+    AmountField(amount, onAmount, label = Res.s(R.string.sim_amount), modifier = Modifier.demoMark("amount"))
+
+    FieldLabel(Res.s(R.string.sim_pay_with))
+    Column(Modifier.demoMark("chips")) {
+        SourceChips(l.activeAccounts, l.activeCards, source, onSource)
+        val card = (source as? Source.Card)?.let { l.card[it.id] }
+        Spacer(Modifier.height(8.dp))
+        Stepper(
+            parts, onParts, 1..PurchaseSim.MAX_PARTS,
+            Res.s(if (card != null) R.string.tx_parcelas else R.string.sim_parts_account),
+            modifier = Modifier.demoMark("stepper"),
+            format = { if (it == 1) Res.s(R.string.tx_vista) else Res.s(R.string.bill_installments_n, it) },
+        )
+        if (card != null) {
+            val inv = CardMath.invoiceFor(card, PurchaseSim.dateOf(today, month))
+            val per = if (parts > 1 && amount > 0) Res.s(R.string.tx_1x, parts, Money.format(CardMath.split(amount, parts).last())) else ""
+            Text(
+                Res.s(R.string.tx_entra_fatura_vence, Dates.monthInSentence(inv), Dates.short(CardMath.dueDate(card, inv)), per),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
             )
-            if (card != null) {
-                val inv = CardMath.invoiceFor(card, PurchaseSim.dateOf(today, month))
-                val per = if (parts > 1 && amount > 0) Res.s(R.string.tx_1x, parts, Money.format(CardMath.split(amount, parts).last())) else ""
-                Text(
-                    Res.s(R.string.tx_entra_fatura_vence, Dates.monthInSentence(inv), Dates.short(CardMath.dueDate(card, inv)), per),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-            if (parts > 1) {
-                Spacer(Modifier.height(12.dp))
-                AmountField(cash, { cash = it }, label = Res.s(R.string.bill_cash_price))
-            }
+        }
+    }
+    if (parts > 1) {
+        Spacer(Modifier.height(12.dp))
+        AmountField(cash, onCash, label = Res.s(R.string.bill_cash_price))
+    }
 
-            FieldLabel(Res.s(R.string.sim_month))
-            val last = today.ym().plusMonths((PurchaseSim.MONTHS_AHEAD - 1).toLong())
-            MonthSelector(
-                Dates.monthYear(month, today),
-                onPrev = { if (month.isAfter(today.ym())) month.minusMonths(1).let { monthKey = it.year * 100 + it.monthValue } },
-                onNext = { if (month.isBefore(last)) month.plusMonths(1).let { monthKey = it.year * 100 + it.monthValue } },
-                nextEnabled = month.isBefore(last),
-                prevEnabled = month.isAfter(today.ym()),
-            )
+    FieldLabel(Res.s(R.string.sim_month))
+    val last = today.ym().plusMonths((PurchaseSim.MONTHS_AHEAD - 1).toLong())
+    MonthSelector(
+        Dates.monthYear(month, today),
+        onPrev = { if (month.isAfter(today.ym())) onMonth(month.minusMonths(1)) },
+        onNext = { if (month.isBefore(last)) onMonth(month.plusMonths(1)) },
+        nextEnabled = month.isBefore(last),
+        prevEnabled = month.isAfter(today.ym()),
+    )
 
-            FieldLabel(Res.s(R.string.plan_categoria))
-            CategoryGrid(l.categories(CategoryKind.EXPENSE), cat, { cat = it.id })
+    FieldLabel(Res.s(R.string.plan_categoria))
+    CategoryGrid(l.categories(CategoryKind.EXPENSE), cat, { onCat(it.id) })
 
-            Spacer(Modifier.height(20.dp))
-            CryoButton(onClick = { onDone(current()) }, enabled = amount > 0, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Text(Res.s(if (isNew) R.string.sim_add_this else R.string.sim_done))
-            }
-            if (amount > 0) {
-                // RF-SIM-03: quando a pessoa decide. O formulário abre preenchido; só lá algo é salvo.
-                FieldLabel(Res.s(R.string.sim_decided))
-                val p = current()
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    if (p.canLaunch) OutlinedButton(onClick = { onLaunch(p) }, modifier = Modifier.weight(1f)) { Text(Res.s(R.string.sim_launch), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    OutlinedButton(onClick = { onBill(p) }, modifier = Modifier.weight(1f)) { Text(Res.s(R.string.sim_to_bill), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-                Text(
-                    Res.s(if (p.canLaunch) R.string.sim_decided_hint else R.string.sim_decided_hint_carne),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            if (!isNew) {
-                TextButton(onClick = { onRemove(initial) }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) {
-                    Text(Res.s(R.string.sim_remove), color = MaterialTheme.colorScheme.error)
-                }
-            }
+    Spacer(Modifier.height(20.dp))
+    CryoButton(onClick = onDone, enabled = amount > 0, modifier = Modifier.fillMaxWidth().height(56.dp).demoMark("addThis")) {
+        Text(Res.s(if (isNew) R.string.sim_add_this else R.string.sim_done))
+    }
+    if (amount > 0) {
+        // RF-SIM-03: quando a pessoa decide. O formulário abre preenchido; só lá algo é salvo.
+        FieldLabel(Res.s(R.string.sim_decided))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            if (p.canLaunch) OutlinedButton(onClick = { onLaunch(p) }, modifier = Modifier.weight(1f)) { Text(Res.s(R.string.sim_launch), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            OutlinedButton(onClick = { onBill(p) }, modifier = Modifier.weight(1f)) { Text(Res.s(R.string.sim_to_bill), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        Text(
+            Res.s(if (p.canLaunch) R.string.sim_decided_hint else R.string.sim_decided_hint_carne),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+    if (!isNew) {
+        TextButton(onClick = onRemove, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) {
+            Text(Res.s(R.string.sim_remove), color = MaterialTheme.colorScheme.error)
         }
     }
 }

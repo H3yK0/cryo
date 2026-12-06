@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo
 
+import io.github.h3yk0.cryo.data.db.Debt
+import io.github.h3yk0.cryo.data.db.DebtSide
 import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.data.db.TxType
 import io.github.h3yk0.cryo.domain.GuideCount
@@ -130,13 +132,16 @@ class GuidePlannerTest {
         Lesson.PHRASE -> rich to counted(GuideCount.PHRASE)
         Lesson.VOICE -> rich to counted(GuideCount.VOICE)
         Lesson.EDIT -> rich to counted(GuideCount.EDIT)
+        Lesson.CALCULATOR -> rich to counted(GuideCount.CALCULATOR)
         Lesson.CATEGORIES -> rich to counted(GuideCount.CATEGORIES)
         Lesson.CARD -> rich.copy(cardPayments = 1) to GuideLog()
         Lesson.BILLS -> rich.copy(bills = 1) to GuideLog()
         Lesson.BUDGETS -> rich.copy(budgets = 1) to GuideLog()
         Lesson.MONTH -> rich.copy(budgets = 1) to counted(GuideCount.MONTH)
         Lesson.GOALS -> rich.copy(goals = 1) to GuideLog()
+        Lesson.SIMULATE -> rich to counted(GuideCount.SIMULATE)
         Lesson.DEBTS -> rich.copy(debts = 1) to GuideLog()
+        Lesson.RECEIVABLES -> rich.copy(receivables = 1) to GuideLog()
         Lesson.FORECAST -> rich to counted(GuideCount.INSIGHTS, times = 3)
         Lesson.HEALTH -> rich to counted(GuideCount.HEALTH)
         Lesson.RECURRING -> rich to counted(GuideCount.RECURRING)
@@ -193,6 +198,59 @@ class GuidePlannerTest {
         for (i in days) assertTrue("mais de 3 na semana do dia $i", days.count { it in i..i + 6 } <= GuidePlanner.MAX_PER_WEEK)
         assertEquals(GuidePlanner.total - 1, GuidePlanner.progress(rich, g))
         assertNull(GuidePlanner.next(rich, g, day.plusDays(300), GuidePlace.HOME))
+    }
+
+    /**
+     * ERR-101 (RF-GUI-04, RF-PLA-01): desde a 1.9 as dívidas e os investimentos moram em Planejar. A lição deles ganha os
+     * pontos da aba aberta em Planejar, nunca no Início (de quando moravam na Carteira); "Me devem" mora com as dívidas.
+     */
+    @Test fun dividasEInvestimentosMoramEmPlanejar() {
+        for (l in listOf(Lesson.DEBTS, Lesson.RECEIVABLES, Lesson.INVEST)) {
+            assertEquals("$l", GuidePlace.PLAN, l.place)
+            assertEquals("$l em Planejar", GuidePlanner.score(l, rich, null) + 15, GuidePlanner.score(l, rich, GuidePlace.PLAN))
+            assertEquals("$l no Início", GuidePlanner.score(l, rich, null), GuidePlanner.score(l, rich, GuidePlace.HOME))
+        }
+        // Na aba Planejar, com os degraus de baixo já feitos, a dica é das dívidas (antes, a previsão passava na frente).
+        val f = rich.copy(cardPayments = 1, bills = 1, budgets = 1, goals = 1)
+        val g = counted(GuideCount.PHRASE, GuideCount.VOICE, GuideCount.EDIT, GuideCount.CALCULATOR, GuideCount.CATEGORIES, GuideCount.MONTH, GuideCount.SIMULATE)
+        assertEquals(Lesson.DEBTS, GuidePlanner.next(f, g, day, GuidePlace.PLAN))
+        assertEquals(Lesson.RECEIVABLES, GuidePlanner.next(f, g.copy(counts = g.counts + counted(GuideCount.DEBTS).counts), day, GuidePlace.PLAN))
+        // No Início as dívidas não ganham os pontos da aba: a previsão vem antes (antes do conserto, eram as dívidas).
+        assertEquals(Lesson.FORECAST, GuidePlanner.next(f, g, day, GuidePlace.HOME))
+    }
+
+    /** RF-GUI-12: as três lições da 2.0 só falam com quem já anota, e cada uma some quando a pessoa usa o recurso. */
+    @Test fun asTresLicoesNovas() {
+        // A calculadora a partir do terceiro lançamento; simular e "Me devem" com 20.
+        assertFalse(GuidePlanner.useful(Lesson.CALCULATOR, base.copy(txCount = 2)))
+        assertTrue(GuidePlanner.useful(Lesson.CALCULATOR, base.copy(txCount = 3)))
+        for (l in listOf(Lesson.SIMULATE, Lesson.RECEIVABLES)) {
+            assertFalse("$l", GuidePlanner.useful(l, base.copy(txCount = 19)))
+            assertTrue("$l", GuidePlanner.useful(l, base.copy(txCount = 20)))
+        }
+        // Quem já tem alguém em "Me devem" já conhece a lição, mesmo sem nunca ter aberto a parte pelo guia.
+        assertTrue(GuidePlanner.known(Lesson.RECEIVABLES, rich.copy(receivables = 1), GuideLog()))
+        // Uma dívida que a pessoa deve não é "Me devem", e o contrário também.
+        assertFalse(GuidePlanner.known(Lesson.RECEIVABLES, rich.copy(debts = 2), GuideLog()))
+        assertFalse(GuidePlanner.known(Lesson.DEBTS, rich.copy(receivables = 2), GuideLog()))
+        // O primeiro degrau termina na calculadora: com a frase, a voz e a edição feitas, é ela a próxima no Início.
+        assertEquals(Lesson.CALCULATOR, GuidePlanner.next(base, counted(GuideCount.PHRASE, GuideCount.VOICE, GuideCount.EDIT), day, GuidePlace.HOME))
+        assertEquals(21, GuidePlanner.total)
+    }
+
+    /** RF-GUI-01: os fatos dividem quem a pessoa deve (dívidas) de quem deve a ela ("Me devem"). */
+    @Test fun osFatosSeparamOsDoisLadosDaDivida() {
+        val s = Snapshot(
+            txs = listOf(Tx(1, TxType.EXPENSE, 3250, day.minusDays(4), "Almoço", accountId = 1)),
+            debts = listOf(
+                Debt(id = 1, name = "Banco", color = 0, initialBalance = 100_000, startYm = 202611),
+                Debt(id = 2, name = "Ana", color = 0, initialBalance = 5_000, startYm = 202611, side = DebtSide.OWED_TO_ME),
+                Debt(id = 3, name = "Beto", color = 0, initialBalance = 8_000, startYm = 202611, side = DebtSide.OWED_TO_ME),
+            ),
+        )
+        val f = GuideFacts.of(s, day, backupOn = false, lockOn = false, recurringOpen = 0, minutesSinceFirstOpen = 7)
+        assertEquals(1, f.debts)
+        assertEquals(2, f.receivables)
     }
 
     /** RF-GUI-01: os fatos saem dos dados como quantidades e sim/não; nenhum campo guarda texto. */

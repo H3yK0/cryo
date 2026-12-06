@@ -1544,7 +1544,7 @@
     </plurals>
     <string name="sec_wrong_password">पासवर्ड गलत है (या फ़ाइल बदली गई है)। फिर से कोशिश करें।</string>
     <string name="sec_password_needed">यह बैकअप पासवर्ड से सुरक्षित है।</string>
-    <string name="sec_backup_locked_found">यहाँ पासवर्ड से सुरक्षित Cryo बैकअप है। वापस लाने के लिए सेटिंग › बैकअप वापस लाएँ इस्तेमाल करें, जो पासवर्ड पूछेगा।</string>
+    <string name="sec_backup_locked_found">यहाँ पासवर्ड से सुरक्षित Cryo बैकअप है। वापस लाने के लिए सेटिंग्स › बैकअप से वापस लाएँ इस्तेमाल करें, जो पासवर्ड पूछेगा।</string>
     <string name="sec_protect_title">बैकअप को पासवर्ड से सुरक्षित करें</string>
     <string name="sec_protect_on">पासवर्ड के बिना बैकअप पढ़े नहीं जा सकते (AES-256)</string>
     <string name="sec_protect_off">अभी बैकअप खुली फ़ाइलें हैं: इन्हें सुरक्षित जगह रखें</string>
@@ -1887,7 +1887,6 @@
     <string name="prf_color">रंग</string>
     <!-- 1.9: guia Aprender o Cryo (RF-GUI) -->
     <string name="guide_tip">Cryo की सलाह</string>
-    <string name="guide_show">दिखाओ</string>
     <string name="guide_later">अभी नहीं</string>
     <string name="learn_title">Cryo सीखें</string>
     <string name="learn_progress">आप %2$d में से %1$d पहले से जानते हैं</string>
@@ -2649,7 +2648,7 @@
     <string name="cfx_changed">सूची दिखने के बाद इसमें बदलाव हुआ है। कृपया फिर से देखें।</string>
     <string name="icon_emoji_not">यह इमोजी नहीं है। इमोजी कीबोर्ड से कोई इमोजी चुनें।</string>
     <string name="backup_err_cant_preserve">बदलने से पहले क्लाउड बैकअप की कॉपी इस फ़ोन में नहीं रख सका (जगह कम है?)। सुरक्षा के लिए कुछ भी नहीं बदला गया।</string>
-    <string name="backup_err_kept_on_phone">क्लाउड में सहेजना पूरा नहीं हुआ। कुछ भी न खोए, इसलिए आख़िरी सही कॉपी इस फ़ोन में रख ली गई है (सेटिंग › अपने-आप बैकअप देखें)।</string>
+    <string name="backup_err_kept_on_phone">क्लाउड में सहेजना पूरा नहीं हुआ। कुछ भी न खोए, इसलिए आख़िरी सही कॉपी इस फ़ोन में रख ली गई है (सेटिंग्स › ऑटो बैकअप देखें)।</string>
     <string name="backup_recovery_title">इस फ़ोन में रखी कॉपी</string>
     <string name="backup_recovery_when">रखी गई: %1$s</string>
     <string name="backup_recovery_text">क्लाउड में सहेजना पूरा नहीं हुआ, इसलिए Cryo ने पहले वाला बैकअप यहाँ रख लिया। नया बैकअप सहेजकर जाँच लेने के बाद यह कॉपी अपने-आप हट जाएगी।</string>
@@ -2666,4 +2665,51 @@
     <string name="sim_bill_total_cents">यह तय खर्च कुल %1$s (%2$s) है: %4$s की खरीदारी से %3$s कम, क्योंकि कीमत %5$d बराबर हिस्सों में नहीं बँटती। चाहें तो रकम बदल लें।</string>
     <string name="sim_bill_total_less">यह तय खर्च कुल %1$s (%2$s) है: %4$s की खरीदारी से %3$s कम।</string>
     <string name="sim_bill_total_more">यह तय खर्च कुल %1$s (%2$s) है: %4$s की खरीदारी से %3$s ज़्यादा।</string>
+    <string name="lesson_calculator_t">रकम वाले खाने में कैलकुलेटर</string>
+    <string name="lesson_calculator_x">हर रकम वाले खाने के कोने में कैलकुलेटर है: रेस्तरां का बिल जोड़ें या तोहफ़े का हिस्सा बाँटें, Cryo छोड़े बिना।</string>
+    <string name="lesson_simulate_t">खरीदने से पहले हिसाब लगाएँ</string>
+    <string name="lesson_simulate_x">खरीदने से पहले देखें कि एक बार में या किस्तों में, खरीदारी इस महीने में समाती है या नहीं, बिना कुछ दर्ज किए।</string>
+    <string name="lesson_receivables_t">लिखें किसने आपसे उधार लिया</string>
+    <string name="lesson_receivables_x">योजना › कर्ज़ › मुझे लेना है में लिखें कितना उधार दिया और कितना वापस आया। उधार देना खर्च नहीं है और वापस मिलना आमदनी नहीं।</string>
+    <string name="guide_go">वहाँ ले चलो</string>
+    <string name="guide_show_how">कैसे करें, दिखाओ</string>
+    <string name="demo_close">डेमो बंद करें</string>
+    <string name="demo_pause">रोकें</string>
+    <string name="demo_play">चलाएँ</string>
+    <string name="demo_back">एक कदम पीछे</string>
+    <string name="demo_replay">फिर से देखें</string>
+    <string name="demo_prev">पिछला</string>
+    <string name="demo_next">अगला</string>
+    <string name="demo_scene">Cryo की स्क्रीन, छोटे आकार में</string>
+    <string name="demo_go_step">चरण %1$d पर जाएँ</string>
+    <string name="demo_caption">%1$d. %2$s</string>
+    <string name="demo_caption_a11y">चरण %1$d / %2$d: %3$s</string>
+    <string name="demo_tap">“%1$s” पर टैप करें।</string>
+    <string name="demo_home_tap">होम पर “%1$s” पर टैप करें।</string>
+    <string name="demo_phrase_1">होम पर वाक्य वाले खाने पर टैप करें।</string>
+    <string name="demo_phrase_2">जो खर्च किया, वैसे लिखें जैसे आप बोलते।</string>
+    <string name="demo_phrase_3">तीर पर टैप करें। Cryo वाक्य समझ लेता है।</string>
+    <string name="demo_phrase_4">देखें Cryo ने क्या समझा: रकम, श्रेणी और खाता। सब कुछ बदला जा सकता है।</string>
+    <string name="demo_phrase_5">सब ठीक है? “%1$s” पर टैप करें।</string>
+    <string name="demo_phrase_6">हो गया: खर्च अब हाल के लेन-देन में दिख रहा है।</string>
+    <string name="demo_calc_2">रकम वाले खाने के कोने में कैलकुलेटर पर टैप करें।</string>
+    <string name="demo_calc_3">कैलकुलेटर की तरह हिसाब लगाएँ: %1$s।</string>
+    <string name="demo_calc_5">हो गया: नतीजा खाने में आ गया। बाकी देखें और सहेजें।</string>
+    <string name="demo_sim_3">लिखें क्या है और उसकी रकम।</string>
+    <string name="demo_sim_4">भुगतान का तरीका चुनें। कार्ड पर किस्तें भी बना सकते हैं।</string>
+    <string name="demo_sim_5">नीचे जाएँ और “%1$s” पर टैप करें।</string>
+    <string name="demo_sim_6">जवाब तुरंत आता है। तुलना के लिए बंद और चालू करें: कुछ भी सहेजा नहीं जाता।</string>
+    <string name="demo_sim_item">फ्रिज</string>
+    <string name="demo_recv_1">%1$s › %2$s में “%3$s” पर टैप करें।</string>
+    <string name="demo_recv_2">“%1$s” पर टैप करें और लिखें कौन है और उस पर आपके कितने बाकी हैं।</string>
+    <string name="demo_recv_3">%1$s: Cryo खाते से निकला पैसा दर्ज करता है। %2$s: सिर्फ़ बकाया, कोई खाता नहीं बदलता।</string>
+    <string name="demo_recv_4">“%1$s” पर टैप करें: वह व्यक्ति “%2$s” में दिखेगा।</string>
+    <string name="demo_recv_5">पैसा वापस आने पर “%1$s” पर टैप करें। पूरा या थोड़ा, दोनों चलेगा।</string>
+    <string name="demo_recv_6">उधार देना खर्च नहीं और वापस पाना आमदनी नहीं: महीने के अंत में दोनों की अपनी अलग पंक्ति होती है।</string>
+    <string name="demo_recv_name">प्रिया</string>
+    <string name="learn_watch_demo">डेमो देखें</string>
+    <string name="backup_recovery_changed">आपके तय करते समय कॉपी बदल गई (इसी बीच एक बैकअप शुरू हुआ)। कुछ भी नहीं हटाया गया: अभी की कॉपी देखें।</string>
+    <string name="backup_recovery_gone">वह कॉपी पहले ही अपने-आप हट चुकी थी: नया बैकअप सहेजकर जाँच लिया गया।</string>
+    <string name="backup_side_found_locked">इस फ़ोल्डर की %1$s फ़ाइल ऐसे पासवर्ड से सुरक्षित है जिसे यह फ़ोन नहीं खोल पाता। इसे वापस लाने के लिए सेटिंग्स › बैकअप से वापस लाएँ इस्तेमाल करें, जो पासवर्ड पूछेगा; यहाँ से आगे बढ़ने पर इसे बदल दिया जाएगा। उसके बगल में एक पूरा बैकअप (%2$s) है, जो एक अधूरी सेव का है।</string>
+    <string name="backup_err_cloud_conflict">जब Cryo सहेज रहा था, तब किसी दूसरे फ़ोन या ऐप ने क्लाउड की फ़ाइल में एक अलग बैकअप रख दिया। वह वर्ज़न न मिटे, इसलिए Cryo ने उसे नहीं छुआ, और पहले वाली कॉपी इस फ़ोन में रख ली गई (सेटिंग्स › ऑटो बैकअप देखें)।</string>
 </resources>

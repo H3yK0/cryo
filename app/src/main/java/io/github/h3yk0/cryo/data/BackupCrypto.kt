@@ -109,12 +109,38 @@ object BackupCrypto {
         return try { decrypt(env, key) } finally { Arrays.fill(key.bytes, 0) }
     }
 
-    /** Abre com uma chave já derivada (a do backup automático deste aparelho). Null se a chave não é a deste arquivo. */
-    fun decryptWithKey(text: String, key: Key): String? = runCatching {
-        val env = envelope(text)
-        if (env.getString("salt") != b64(key.salt) || env.getInt("iterations") != key.iterations) return null
-        decrypt(env, key)
-    }.getOrNull()
+    /** Abre com uma chave já derivada (a do backup automático deste aparelho). Null se não abrir (ver [openWithKey]). */
+    fun decryptWithKey(text: String, key: Key): String? = (openWithKey(text, key) as? Opened.Ok)?.json
+
+    /** O que aconteceu ao abrir com a chave deste aparelho ([openWithKey]). */
+    sealed interface Opened {
+        data class Ok(val json: String) : Opened
+
+        /** O envelope está inteiro, mas é de outra senha (de outro aparelho, ou de antes de a senha mudar). */
+        data object OtherKey : Opened
+
+        /** O arquivo está incompleto ou estragado: cortado no meio, mexido, base64 ou compactação quebrados. */
+        data object Damaged : Opened
+    }
+
+    /**
+     * ERR-103 (auditoria do backup 7): abre com a chave deste aparelho e diz **por que** não abriu. Antes, tudo virava
+     * "null" e quem chamava tratava como "protegido com outra senha": um backup trancado e cortado no meio (a gravação
+     * caiu depois do campo `cipher`) era tomado por um backup bom de outra senha, e a procura parava antes do backup
+     * inteiro que tinha ficado ao lado. O sal muda a cada senha ([BackupProtection.enable]): com o mesmo sal e as mesmas
+     * voltas, a chave é a mesma, e um GCM que não confere quer dizer arquivo mexido, não outra senha.
+     */
+    fun openWithKey(text: String, key: Key): Opened {
+        val env = try { envelope(text) } catch (e: Exception) { return Opened.Damaged }
+        if (env.optString("salt") != b64(key.salt) || env.optInt("iterations") != key.iterations) return Opened.OtherKey
+        return try { Opened.Ok(decrypt(env, key)) } catch (e: Exception) { Opened.Damaged }
+    }
+
+    /**
+     * ERR-103/ERR-104: o envelope está inteiro (é um JSON completo, com o que precisa para abrir com a senha)? Não abre e
+     * não confere a senha: diz só se o arquivo não foi cortado no meio.
+     */
+    fun wellFormed(text: String): Boolean = runCatching { envelope(text) }.isSuccess
 
     private fun envelope(text: String): JSONObject {
         val env = try { JSONObject(text) } catch (e: Exception) { throw Damaged() }

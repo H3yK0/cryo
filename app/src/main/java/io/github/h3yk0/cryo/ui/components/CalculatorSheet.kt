@@ -75,48 +75,72 @@ import io.github.h3yk0.cryo.domain.Money
 fun CalculatorSheet(start: Long, label: String, onUse: (Long) -> Unit, onDismiss: () -> Unit) {
     // O texto da conta sobrevive a girar o celular (como os outros campos das folhas, ERR-087).
     var expr by rememberSaveable { mutableStateOf(Calculator.start(start)) }
-    val result = remember(expr, AppLocale.signature) { Calculator.evaluate(expr) }
     val haptics = rememberHaptics()
     CryoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-            Text(stringResource(R.string.calc_title), style = MaterialTheme.typography.titleLarge)
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            CalcDisplay(expr, result)
-            val problem = result.problem?.takeIf { it != Problem.EMPTY }
-            if (problem != null) {
-                Text(
-                    stringResource(problemText(problem)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            CalcKeypad { key ->
-                haptics.tap()
-                expr = Calculator.press(expr, key)
-            }
-            Spacer(Modifier.height(16.dp))
-            val cents = result.cents
-            CryoButton(
-                onClick = { if (result.usable && cents != null) onUse(cents) },
-                enabled = result.usable,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) {
-                // A largura toda do botão: medido só pelo tamanho do texto, o valor em árabe (com as marcas de direção que
-                // vêm junto com a moeda) era cortado com reticências mesmo cabendo.
-                Text(
-                    if (result.usable && cents != null) stringResource(R.string.calc_use, Money.format(cents))
-                    else stringResource(R.string.calc_use_none),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            CalculatorContent(
+                expr, label,
+                onKey = { key ->
+                    haptics.tap()
+                    expr = Calculator.press(expr, key)
+                },
+                onUse = onUse,
+            )
         }
     }
+}
+
+/**
+ * O que a folha da calculadora mostra para a conta [expr]: o título, o campo de destino, a conta com o resultado, o
+ * teclado e o "Usar". As demonstrações do "Aprender o Cryo" (RF-GUI-09) desenham o mesmo conteúdo com a conta de cada
+ * instante; as teclas, a conta e o "Usar" ficam marcados para o dedo (`demoMark`, que fora de uma cena não faz nada).
+ */
+@Composable
+internal fun CalculatorContent(expr: String, label: String, onKey: (Key) -> Unit, onUse: (Long) -> Unit) {
+    val result = remember(expr, AppLocale.signature) { Calculator.evaluate(expr) }
+    Text(stringResource(R.string.calc_title), style = MaterialTheme.typography.titleLarge)
+    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    Box(Modifier.demoMark("calc_display")) { CalcDisplay(expr, result) }
+    val problem = result.problem?.takeIf { it != Problem.EMPTY }
+    if (problem != null) {
+        Text(
+            stringResource(problemText(problem)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    Spacer(Modifier.height(14.dp))
+    CalcKeypad(onKey)
+    Spacer(Modifier.height(16.dp))
+    val cents = result.cents
+    CryoButton(
+        onClick = { if (result.usable && cents != null) onUse(cents) },
+        enabled = result.usable,
+        modifier = Modifier.fillMaxWidth().height(56.dp).demoMark("calc_use"),
+    ) {
+        // A largura toda do botão: medido só pelo tamanho do texto, o valor em árabe (com as marcas de direção que
+        // vêm junto com a moeda) era cortado com reticências mesmo cabendo.
+        Text(
+            if (result.usable && cents != null) stringResource(R.string.calc_use, Money.format(cents))
+            else stringResource(R.string.calc_use_none),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** O nome da marca de cada tecla nas demonstrações ("calc_3", "calc_point", "calc_plus"...). */
+internal fun calcMark(key: Key): String = when (key) {
+    is Key.Digit -> "calc_${key.d}"
+    Key.Point -> "calc_point"
+    is Key.Sign -> "calc_" + key.op.name.lowercase()
+    Key.Percent -> "calc_percent"
+    Key.Delete -> "calc_delete"
+    Key.Clear -> "calc_clear"
 }
 
 private fun problemText(p: Problem): Int = when (p) {
@@ -229,14 +253,14 @@ private fun CalcKeypad(onKey: (Key) -> Unit) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val keyW = (maxWidth - gap * 3) / 4
             @Composable
-            fun digit(d: Int, w: Dp = keyW) = CalcKey(d.toString(), null, KeyKind.DIGIT, w, keyH) { onKey(Key.Digit(d)) }
+            fun digit(d: Int, w: Dp = keyW) = CalcKey(d.toString(), null, KeyKind.DIGIT, w, keyH, mark = Key.Digit(d)) { onKey(Key.Digit(d)) }
 
             @Composable
-            fun op(o: Op, h: Dp = keyH) = CalcKey(Calculator.symbol(o), opName(o), KeyKind.OP, keyW, h) { onKey(Key.Sign(o)) }
+            fun op(o: Op, h: Dp = keyH) = CalcKey(Calculator.symbol(o), opName(o), KeyKind.OP, keyW, h, mark = Key.Sign(o)) { onKey(Key.Sign(o)) }
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    CalcKey("C", stringResource(R.string.calc_key_clear), KeyKind.CLEAR, keyW, keyH) { onKey(Key.Clear) }
-                    CalcKey("%", stringResource(R.string.calc_key_percent), KeyKind.OP, keyW, keyH) { onKey(Key.Percent) }
+                    CalcKey("C", stringResource(R.string.calc_key_clear), KeyKind.CLEAR, keyW, keyH, mark = Key.Clear) { onKey(Key.Clear) }
+                    CalcKey("%", stringResource(R.string.calc_key_percent), KeyKind.OP, keyW, keyH, mark = Key.Percent) { onKey(Key.Percent) }
                     op(Op.DIVIDE)
                     op(Op.TIMES)
                 }
@@ -252,8 +276,8 @@ private fun CalcKeypad(onKey: (Key) -> Unit) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     digit(0, w = keyW * 2 + gap)
-                    CalcKey(sep.toString(), sepName, KeyKind.DIGIT, keyW, keyH) { onKey(Key.Point) }
-                    CalcKey("", stringResource(R.string.calc_key_delete), KeyKind.CLEAR, keyW, keyH, Icons.AutoMirrored.Rounded.Backspace) {
+                    CalcKey(sep.toString(), sepName, KeyKind.DIGIT, keyW, keyH, mark = Key.Point) { onKey(Key.Point) }
+                    CalcKey("", stringResource(R.string.calc_key_delete), KeyKind.CLEAR, keyW, keyH, Icons.AutoMirrored.Rounded.Backspace, mark = Key.Delete) {
                         onKey(Key.Delete)
                     }
                 }
@@ -270,6 +294,7 @@ private fun CalcKey(
     width: Dp,
     height: Dp,
     icon: ImageVector? = null,
+    mark: Key? = null,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -283,6 +308,7 @@ private fun CalcKey(
     Box(
         Modifier
             .size(width, height)
+            .then(if (mark != null) Modifier.demoMark(calcMark(mark)) else Modifier)
             .pressScale(interaction, 0.94f)
             .clip(shape)
             .background(bg)

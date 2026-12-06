@@ -34,8 +34,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.h3yk0.cryo.data.AppSettings
 import io.github.h3yk0.cryo.data.Backup
+import io.github.h3yk0.cryo.data.BackupCrypto
 import io.github.h3yk0.cryo.data.BackupPolicy
 import io.github.h3yk0.cryo.data.ThemeMode
+import io.github.h3yk0.cryo.data.Vault
 import io.github.h3yk0.cryo.data.db.Account
 import io.github.h3yk0.cryo.ui.LocalNav
 import io.github.h3yk0.cryo.ui.Navigator
@@ -43,6 +45,7 @@ import io.github.h3yk0.cryo.ui.components.LocalContainer
 import io.github.h3yk0.cryo.ui.components.LocalSettings
 import io.github.h3yk0.cryo.ui.screens.AutoBackupScreen
 import io.github.h3yk0.cryo.ui.theme.CryoTheme
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -316,6 +319,87 @@ class BackupFlowTest {
         assertEquals(io.github.h3yk0.cryo.data.FolderMode.REPLACE, current().folderMode)
         assertEquals(full, Backup.import(File(dir, BackupPolicy.SINGLE_NAME).readText()).snapshot.txs.size)
         assertEquals("o backup do lado continua lá", json, File(dir, side).readText())
+    }
+
+    /**
+     * ERR-102 (auditoria do backup 7): a confirmação "Descartar a cópia?" estava aberta quando um backup guardou uma cópia
+     * mais nova no lugar (e, na segunda vez, quando um backup usou a cópia). Confirmar não apaga a cópia de agora: a
+     * tela avisa que ela mudou e continua mostrando a de agora. Sem nada no meio, o descarte funciona.
+     */
+    @Test fun descartarUmaCopiaQueMudouNaoApagaADeAgora() {
+        val uri = doc("nuvem.json").toString()
+        val first = runBlocking { Backup.export(c.repo.loadOnce(), exportedAt = System.currentTimeMillis() - 7_200_000) }.toByteArray()
+        c.backupRecovery.save(uri, "cryo-backup.json · Nuvem", first, at = System.currentTimeMillis() - 7_200_000, base = null)
+        val said = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val job = c.appScope.launch { c.messages.collect { said += it.text } }
+        val changed = "A cópia mudou enquanto você decidia"
+        show()
+        rule.waitUntil(10_000) { runCatching { scrollTo("Descartar") }.isSuccess }
+
+        rule.onNodeWithText("Descartar").performClick()
+        rule.waitUntil(10_000) { dialogWith("Descartar a cópia?") }
+        // Nesse meio-tempo, um backup guardou uma cópia mais nova no lugar da que a pessoa está vendo.
+        val newer = runBlocking { Backup.export(c.repo.loadOnce(), exportedAt = System.currentTimeMillis()) }.toByteArray()
+        c.backupRecovery.save(uri, "cryo-backup.json · Nuvem", newer, at = System.currentTimeMillis() - 3_600_000, base = null)
+        confirm("Descartar")
+        rule.waitUntil(10_000) { said.any { it.startsWith(changed) } }
+        assertTrue("a cópia mais nova continua guardada", newer.contentEquals(c.backupRecovery.find(uri)?.let { c.backupRecovery.bytes(it) }))
+
+        // De novo: agora um backup usa a cópia (e cai) enquanto a confirmação está aberta.
+        said.clear()
+        rule.waitUntil(10_000) { runCatching { scrollTo("Descartar") }.isSuccess }
+        rule.onNodeWithText("Descartar").performClick()
+        rule.waitUntil(10_000) { dialogWith("Descartar a cópia?") }
+        c.backupRecovery.protecting(uri) { }
+        confirm("Descartar")
+        rule.waitUntil(10_000) { said.any { it.startsWith(changed) } }
+        assertNotNull("a cópia continua guardada", c.backupRecovery.find(uri))
+
+        // Sem nada no meio, a cópia sai.
+        rule.waitUntil(10_000) { runCatching { scrollTo("Descartar") }.isSuccess }
+        rule.onNodeWithText("Descartar").performClick()
+        rule.waitUntil(10_000) { dialogWith("Descartar a cópia?") }
+        confirm("Descartar")
+        rule.waitUntil(10_000) { c.backupRecovery.all().isEmpty() }
+        job.cancel()
+    }
+
+    /**
+     * ERR-103 (auditoria do backup 7): o cryo-backup.json da pasta está trancado com uma senha que este celular não abre (a
+     * senha mudou), e o backup novo, com a senha de agora, ficou inteiro ao lado. Antes, a tela só pedia para substituir
+     * e escondia o backup do lado; agora oferece restaurá-lo, sem tirar o aviso da senha (e o botão de seguir diz que
+     * substitui).
+     */
+    @Test fun pastaComOutraSenhaOfereceOBackupAoLadoComOAviso() {
+        Vault.softwareWrapForTests = true
+        try {
+            assertTrue(c.backupProtection.enable("senha de agora".toCharArray(), iterations = 1_000))
+            val full = txCount()
+            val now = System.currentTimeMillis()
+            val side = "cryo-backup-2026-12-05-221500-new.json"
+            File(dir, side).writeText(c.backupProtection.seal(runBlocking { Backup.export(c.repo.loadOnce(), exportedAt = now) }, now))
+            val oldKey = BackupCrypto.deriveKey("senha antiga".toCharArray(), BackupCrypto.newSalt(), iterations = 1_000)
+            val before = now - 86_400_000
+            File(dir, BackupPolicy.SINGLE_NAME).writeText(BackupCrypto.encrypt(runBlocking { Backup.export(c.repo.loadOnce(), exportedAt = before) }, oldKey, before))
+            runBlocking {
+                c.repo.eraseAll()
+                c.repo.saveAccount(Account(name = "Conta principal", initialBalance = 0, color = 0))
+                c.autoBackup.setTarget(io.github.h3yk0.cryo.data.BackupTarget.FOLDER, tree.toString(), "Backups")
+                c.autoBackup.setEnabled(true)
+            }
+            show()
+            rule.onNodeWithText("Substituir sempre o mesmo arquivo").performScrollTo().performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithTextExists("senha que este celular não abre") }
+            assertTrue(rule.onAllNodesWithTextExists(side))
+            assertTrue("seguir substitui o arquivo da outra senha", rule.onAllNodesWithTextExists("Substituir pelos dados deste celular"))
+
+            rule.onNodeWithText("Restaurar este backup").performClick()
+            rule.waitUntil(15_000) { current().folder.lastAt != null }
+            assertEquals(full, txCount())
+        } finally {
+            c.backupProtection.disable()
+            Vault.softwareWrapForTests = false
+        }
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTextExists(text: String): Boolean =

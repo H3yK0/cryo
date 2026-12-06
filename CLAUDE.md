@@ -54,7 +54,7 @@ importação de extratos do banco (OFX, CSV, XLSX, PDF) com conferência antes d
 | 1.7 | 12 | **Publicada no GitHub em 23/11/2026** (o Hanry deu o "pode salvar e publicar": commit `e654824`, push de `versao-1.7` e `main`; a Release `v1.7` com `Cryo-1.7.apk`, SHA-256 `7b8fe0de…157af0`, foi criada por ele). Depois, o GitHub Sponsors (`.github/FUNDING.yml` e o botão nos 14 READMEs, commit `6705f7b`, em `main` e `versao-1.7`). F-Droid: o merge request **!58818** ("Update Cryo to 1.7") reprovou primeiro no build da **1.6, que não saiu reproduzível** (o `classes.dex` diferente); o mantenedor tirou o bloco da 1.6 e o **build da 1.7 passou** (a 1.7 é reproduzível). Falta o aceite. |
 | 1.8 | 13 | **Publicada no GitHub em 03/12/2026** ("publique esta versão": push de `versao-1.8` e `main`; a Release `v1.8`, com `Cryo-1.8.apk`, é do Hanry). Salva em 02/12/2026: o Hanry deu o "pode salvar e commitar" ("a 1.8 é muito grande, vamos lançar ela logo"; as próximas alterações vão para a 1.9). Commit no branch `versao-1.8`, saído do `6705f7b`; push no "publique esta versão" de 03/12/2026. A DLA foi aprovada por ele em 24/11/2026 (PRD 11.1d: as LAs 1, 2 e 4 a 12; a LA3, importar do XPENC, foi para a 1.9). APK de teste `Cryo-1.8.apk` (SHA-256 `5bedaf906c4f3ff7cb2224a931a51b24331ec6ba5984e61bdb373abd107302ac`, 9,7 MB), compilado num clone limpo do commit `90152e3` e entregue em 02/12/2026; compilado de novo em outra pasta, sem a chave e com a assinatura copiada (`apksigcopier`), sai idêntico byte a byte; permissões iguais às da 1.7 (nenhuma de internet). Não precisa de merge request no F-Droid (os mesmos passos de compilação). |
 | 1.9 | 14 | **Publicada no GitHub em 04/12/2026** ("lança a 1.9": push de `versao-1.9` e `main`; a Release `v1.9`, com `Cryo-1.9.apk`, é do Hanry). Testada por ele no mesmo dia (o APK de depuração: "o app tá simplesmente perfeito") e salva com o "pode comitar": commit `720db7f` no branch `versao-1.9`, saído do `4726f85` (os commits seguintes só mexem nos documentos). **Sem a LA11, que passou para a 2.0** (decisão do Hanry, 04/12/2026; as prévias dos ícones e do filtro do emoji esperam o ok dele). Os defeitos que ele achou no teste da 1.8 primeiro (ERR-073 a ERR-086), depois as novidades (PRD 11.1e; na revisão da LA10, o ERR-087). O APK do teste foi o de depuração (`Cryo-1.9-debug.apk`, ID `.debug`, SHA-256 `6a8eff9ea67d2c58d663e6bd31b9d7f7274f03ed29a2623f04f7369a89b33e18`, 31,8 MB por não ser encolhido, assinado com a chave de depuração do contêiner), compilado num clone limpo do `4726f85` com o backup 16 por cima; as permissões e as bibliotecas são as da 1.8 (o manifesto e as dependências não mudaram). A chave voltou ao contêiner no mesmo dia (`keystore/`, fora do git). APK assinado `Cryo-1.9.apk` (SHA-256 `b1d01875d9137da1e3c307777fada020d4895c5be9d412e683126567f87548c7`, 9,9 MB), compilado num clone limpo do commit `720db7f` e entregue em 04/12/2026; compilado de novo em outra pasta, sem a chave e com a assinatura copiada (`apksigcopier`), sai idêntico byte a byte; o certificado é o da seção 2, as permissões são as da 1.8 (nenhuma de internet) e as bibliotecas nativas estão alinhadas a 16 KB. Não precisa de merge request no F-Droid (os mesmos passos de compilação). |
-| 2.0 | 15 (sobe no fechamento) | **Em desenvolvimento desde 04/12/2026** (PRD 11.1f). Começa pelas correções ("comece a 2.0 pelas correções"): a **LA1**, Contas fixas que travavam ao abrir (issue #15, item 8) e o sino do Início (o mesmo remédio), com a DLA aprovada pelo Hanry e **feita em 04/12/2026, sem commit** (o trabalho está nos backups zip entregues a ele; commit-base `75d3713`). A **LA2**, a calculadora no campo de valor, a **LA4**, mais ícones, o emoji como ícone e as 15 categorias sugeridas, e a **LA3**, "Me devem" (banco 7, backup 3), **feitas em 04/12/2026, sem commit**. Em seguida, as correções da auditoria do Goiaba sobre o backup 4 (pedido do Hanry, 04/12/2026: as quatro da 2.0 e as duas pendências da auditoria da 1.9, ERR-090 a ERR-096), **feitas em 04/12/2026, sem commit**, antes da LA5. A **prévia da LA5** (duas demonstrações) foi **aprovada pelo Hanry em 05/12/2026** ("1: certo, aprovados"), com as duas dúvidas da resposta 14 respondidas no mesmo dia (sim nas duas), e as correções da auditoria do backup 6 (o Goiaba e a Maçã, ERR-097 a ERR-100; "Inclua e faça as correções antes de comitar") foram **feitas em 05/12/2026**, com o **commit local** no branch `versao-2.0` (saído do `75d3713`), **sem push**. **Lista fechada** pelo Hanry em 04/12/2026 (a DLA das novidades, no PRD 11.1f, foi **aprovada por ele no mesmo dia**, com 15 respostas; na ordem calculadora → ícones → "Me devem" → Aprender): a correção, a calculadora no campo de valor, as contas a receber, a LA11 da 1.9 e o "Aprender o Cryo" animado; a UPIE e o seletor vão para a 2.1; o iPhone e o XPENC ficam em stand-by. |
+| 2.0 | 15 (sobe no fechamento) | **Em desenvolvimento desde 04/12/2026** (PRD 11.1f). Começa pelas correções ("comece a 2.0 pelas correções"): a **LA1**, Contas fixas que travavam ao abrir (issue #15, item 8) e o sino do Início (o mesmo remédio), com a DLA aprovada pelo Hanry e **feita em 04/12/2026, sem commit** (o trabalho está nos backups zip entregues a ele; commit-base `75d3713`). A **LA2**, a calculadora no campo de valor, a **LA4**, mais ícones, o emoji como ícone e as 15 categorias sugeridas, e a **LA3**, "Me devem" (banco 7, backup 3), **feitas em 04/12/2026, sem commit**. Em seguida, as correções da auditoria do Goiaba sobre o backup 4 (pedido do Hanry, 04/12/2026: as quatro da 2.0 e as duas pendências da auditoria da 1.9, ERR-090 a ERR-096), **feitas em 04/12/2026, sem commit**, antes da LA5. A **prévia da LA5** (duas demonstrações) foi **aprovada pelo Hanry em 05/12/2026** ("1: certo, aprovados"), com as duas dúvidas da resposta 14 respondidas no mesmo dia (sim nas duas), e as correções da auditoria do backup 6 (o Goiaba e a Maçã, ERR-097 a ERR-100; "Inclua e faça as correções antes de comitar") foram **feitas em 05/12/2026**, com o **commit local** no branch `versao-2.0` (saído do `75d3713`), **sem push**. **Lista fechada** pelo Hanry em 04/12/2026 (a DLA das novidades, no PRD 11.1f, foi **aprovada por ele no mesmo dia**, com 15 respostas; na ordem calculadora → ícones → "Me devem" → Aprender): a correção, a calculadora no campo de valor, as contas a receber, a LA11 da 1.9 e o "Aprender o Cryo" animado; a UPIE e o seletor vão para a 2.1; o iPhone e o XPENC ficam em stand-by. A **LA5** (o "Aprender o Cryo" animado, RF-GUI-09..13) está **em andamento desde 05/12/2026**: a base (o tocador, a tela TELA-DEMO, o cartão da dica com três botões e a lista) e 4 das 21 demonstrações (frase, calculadora, simular compras e "Me devem") estão prontas e conferidas quadro a quadro (backup 8); faltam as outras 17. No meio dela, as **correções da auditoria do backup 7** (a Maçã, ERR-102 a ERR-105; "Corrige primeiro") e o **livro de receitas** (PRD 11.8a, PRC-13), **feitos em 05/12/2026**, com o segundo **commit local** no `versao-2.0` (que leva também a base da LA5), **sem push**. |
 
 > **Numeração (decisão do Hanry, 12/11/2026).** A próxima versão pública é a **1.5** e ela junta tudo o que veio depois da 1.4.
 > O trabalho foi feito em cinco etapas, que na época tinham nome de versão mas nunca saíram: **etapa 1** (ícone, profundidade,
@@ -635,19 +635,83 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
     muda); o que ela escolhe é o que fica gravado.
   18 textos novos nas 14 línguas (12 do backup e 6 da conta fixa). O banco continua na versão 7 e o backup na 3 (a
   coluna `debt_adjustments.createdAt` entrou na migração 6→7, que ainda não foi publicada).
+- **As correções da auditoria do backup 7** (a Maçã; pedido do Hanry de 05/12/2026, no meio da LA5: "Corrige primeiro";
+  correção de bugs tem prioridade máxima). ERR-102 a ERR-105, cada uma com a linha no `docs/ERROS.md` e os
+  testes-guarda que falham no código anterior (conferido pondo de volta, de mentira, o comportamento antigo):
+  - **ERR-102** (RF-BKP-12, alta): o "Descartar" da cópia guardada neste celular apaga só a cópia **exata** que a pessoa
+    viu (a mesma descrição e a mesma geração, `BackupRecovery.Copy.epoch`, que muda a cada backup que a usa e fica só
+    na memória) e espera a vez do backup (`AutoBackupRunner.discard`, o mesmo cadeado da substituição);
+    `BackupRecovery.discard` devolve `DONE`, `GONE`, `CHANGED` ou `IN_USE`, e a tela explica (`backup_recovery_gone`,
+    `backup_recovery_changed`). O backup também só apaga a cópia que ele usou (`remove(copy)`). Guardas
+    `AutoBackupTest.descartarEsperaOBackupQueUsaACopia`, `descartarSoApagaACopiaQueAPessoaViu` e
+    `BackupFlowTest.descartarUmaCopiaQueMudouNaoApagaADeAgora`.
+  - **ERR-103** (RF-BKP-12, RF-SEG-04): um backup trancado cortado no meio ou mexido é "danificado", nunca "de outra
+    senha" (`BackupCrypto.openWithKey`: `Ok`, `OtherKey` só com o envelope inteiro e outro sal ou outras voltas,
+    `Damaged`; `BackupCrypto.wellFormed`). Danificado, vazio ou de outra senha, a conferência da pasta olha o backup
+    inteiro ao lado antes de responder; de outra senha, o do lado vem com o aviso da senha e o botão "Substituir"
+    (`PlaceCheck.HasBackup.sideLocked`, `backup_side_found_locked`). Guardas `AutoBackupTest.pastaTrancadaECortadaOfereceOBackupAoLado`,
+    `pastaComOutraSenhaTambemOlhaOBackupAoLado` e `BackupFlowTest.pastaComOutraSenhaOfereceOBackupAoLadoComOAviso`.
+  - **ERR-104** (RF-BKP-12): devolver a cópia para a nuvem nunca grava por cima de um backup inteiro de outro celular
+    (`BackupPolicy.othersBackup`); isso é um conflito (`AutoBackupRunner.CloudConflict`, `backup_err_cloud_conflict`): a
+    nuvem fica como está, a cópia continua guardada neste celular e os próximos backups esperam a pessoa decidir.
+    Limite conhecido: o seletor do Android não tem gravação condicional (sobra uma janela pequena entre olhar e
+    gravar). Guardas `AutoBackupTest.nuvemDevolverACopiaNaoApagaOBackupDeOutroCelular` e
+    `nuvemConflitoDepoisDeDecidirSubstituirOQueEstivesseLa`.
+  - **ERR-105** (achado ao escrever as mensagens): os caminhos de menu nos textos usam, em cada língua, os nomes de
+    verdade das telas (japonês, chinês e hindi apontavam para menus com outro nome). Regra nova:
+    `PrdConformanceTest.caminhosDeMenuComOsNomesDeVerdade` (cada pedaço do caminho em português é um rótulo do
+    strings.xml, e a tradução traz a tradução desse rótulo; as exceções ficam em `MENU_PATH_OUTSIDE`, com o porquê).
+  O **livro de receitas** (PRD 11.8a, PRC-13; pedido permanente do Hanry): os erros resolvidos viram o passo a passo de
+  cada tipo de trabalho (REC-01 a REC-10), e a definição de pronto (PRD 11.4) confere a receita. 4 textos novos nas 14
+  línguas. Banco e backup sem mudança.
+- **O "Aprender o Cryo" animado** (LA5, RF-GUI-09..13, TELA-DEMO `learn/demo/{lesson}`, DS-COMP-32; **em andamento**,
+  sem commit; a prévia de duas demonstrações foi aprovada pelo Hanry em 05/12/2026). Cada lição vira um mini-filme
+  feito com as peças de verdade das telas (como o passeio: nada de vídeo nem de biblioteca), com os dados da pessoa e,
+  quando falta o que a lição precisa, os de exemplo, só na memória e com ids negativos (`domain/LessonDemoData.kt`; a
+  escala de cada moeda saiu do `SampleData` para `domain/SampleScale.kt`).
+  - O tocador (`ui/learn/DemoPlayer.kt`): o palco, a barrinha dos passos, a legenda e os controles (voltar um passo,
+    pausar, ver de novo); no fim, "Ver de novo" e "Ir para" (a tela da lição com o destaque). Parado (RF-GUI-13:
+    "Animações do app" desligada, "Remover animações" ou o leitor de tela), "Anterior" e "Próximo". A linha do tempo
+    anda pelo relógio dos quadros (`withFrameMillis`) e para no fim; o estado (`DemoState`) sobrevive a girar o celular
+    e pausa quando a pessoa sai do app.
+  - As peças (`ui/learn/DemoKit.kt`): `Demo` (os passos com as legendas, a câmera, o dedo, os toques e os destaques),
+    `DemoCam` (a câmera segue a peça pelo nome, nunca por coordenadas; com `fit`, o padrão, ela nunca corta a peça nos
+    lados; `fit = false` só para um close de propósito), `DemoPt` (o dedo), `DemoSpot` (o contorno de uma peça) e a
+    medida da cena em cada instante antes de tocar (os controles só acendem depois dela). A cena só depende do instante,
+    não recebe toques e nunca navega nem grava (`Navigator.None`, `LocalDemoMarks`, `Modifier.demoMark`).
+  - As cenas (`Scenes.kt`) e os roteiros (`DemosStart.kt`: frase e calculadora; `DemosPlan.kt`: simular compras e "Me
+    devem"). `LessonDemos` (em `LessonDemoScreen.kt`) diz quais lições têm demonstração.
+  - O cartão da dica (`GuideTipCard`, RF-GUI-11): "Agora não", "Ir para" (o antigo "Me mostra") e, quando a lição tem
+    demonstração, "Me mostra como", o principal, com o ▶; os três numa linha em 393 dp (imagem 89), descendo para a
+    linha de baixo quando não cabem (`TipButtons`). Na lista do "Aprender o Cryo", a lição com demonstração tem o ▶ e a
+    abre ("ver a demonstração" para o leitor de tela).
+  - As 3 lições novas (RF-GUI-12: a calculadora, simular compras e "Me devem"; 21 ao todo) e 14 contadores no guia. As
+    lições das dívidas e dos investimentos moram em Planejar desde a 1.9 (**ERR-101**, guarda
+    `GuidePlannerTest.dividasEInvestimentosMoramEmPlanejar`).
+  Testes `LessonDemoTest` (as imagens 177 a 201), `LessonDemoDataTest`, `GuidePlannerTest`, `GuideFlowTest` (os três
+  botões, "Me mostra como" e a lista que abre a demonstração) e o `CrashSmokeTest` (as demonstrações nas seis
+  situações). **Faltam as outras 17 demonstrações** (LA5b; os roteiros em rascunho estão no backup 8, em
+  `_sessao/roteiros-la5.md`, fora do repositório) e o fechamento (LA5c).
 
 ### Para a próxima sessão
 
-1. **2.0 em desenvolvimento** (PRD 11.1f), com o **commit local** em `versao-2.0` (05/12/2026, saído do `75d3713`) e
-   **sem push**: o push (e para qual branch) só com o ok do Hanry. Feitas: a **LA1** (Contas fixas e o sino sem travar),
-   a **LA2** (a calculadora no campo de valor), a **LA4** (mais ícones, o emoji como ícone e as 15 categorias sugeridas,
-   com a opção A: no empate de palavra-chave, a sugerida ganha, `CategorySuggestions.winsTie`), a **LA3** ("Me devem",
-   banco 7 e backup 3) e as correções das auditorias dos backups 4 e 6 (ERR-090 a ERR-100, cada uma com o teste-guarda;
-   backup 7; suíte inteira: 1.452 testes, nenhuma falha, 32 só rodam sob pedido).
+1. **2.0 em desenvolvimento** (PRD 11.1f), com **dois commits locais** em `versao-2.0` (05/12/2026, saídos do
+   `75d3713`: o `0006fce`, com as LAs 1 a 4 e as auditorias dos backups 4 e 6, e o seguinte, com a auditoria do backup 7,
+   o livro de receitas e a base da LA5) e **sem push**: o push (e para qual branch) só com o ok do Hanry. Feitas: a
+   **LA1** (Contas fixas e o sino sem travar), a **LA2** (a calculadora no campo de valor), a **LA4** (mais ícones, o
+   emoji como ícone e as 15 categorias sugeridas, com a opção A: no empate de palavra-chave, a sugerida ganha,
+   `CategorySuggestions.winsTie`), a **LA3** ("Me devem", banco 7 e backup 3) e as correções das auditorias dos backups
+   4, 6 e 7 (ERR-090 a ERR-105, cada uma com o teste-guarda; o livro de receitas, PRD 11.8a, PRC-13; backup 9; suíte
+   inteira: 1.485 testes, nenhuma falha, 32 só rodam sob pedido).
    A rolagem da calculadora com o teclado aberto o Hanry confere no celular.
-   **Agora**: o código da **LA5** (RF-GUI-09..13: o "Aprender o Cryo" como um mini-filme, as 21 lições). A prévia de
-   duas demonstrações ("Anotar por frase" e "Simular compras") foi **aprovada pelo Hanry em 05/12/2026** ("1: certo,
-   aprovados"), e as duas dúvidas da resposta 14 foram respondidas por ele no mesmo dia: sim nas duas (os dados reais
+   **Agora**: a **LA5** (RF-GUI-09..13: o "Aprender o Cryo" como um mini-filme, as 21 lições). **Feito** (backup 8,
+   05/12/2026, e no segundo commit local): a base (o tocador, a tela, o cartão da dica com três botões, a lista) e 4
+   demonstrações (frase, calculadora, simular compras e "Me devem"), cada quadro conferido nas imagens 177 a 201.
+   **Falta**: as outras 17 (LA5b), uma de cada vez e conferidas quadro a quadro, com a câmera `fit` e os `DemoSpot`, a
+   partir dos roteiros do rascunho (no backup 8, `_sessao/roteiros-la5.md`); depois os docs, a suíte inteira e o backup
+   (LA5c). O backup 9 vale a partir do `75d3713` (o último commit no GitHub): os commits locais não saíram do contêiner.
+   A prévia de duas demonstrações ("Anotar por frase" e "Simular compras") foi **aprovada pelo Hanry em 05/12/2026**
+   ("1: certo, aprovados"), e as duas dúvidas da resposta 14 foram respondidas por ele no mesmo dia: sim nas duas (os dados reais
    também pela lista do "Aprender o Cryo", com os de exemplo quando falta o que a lição precisa; o botão do fim da
    demonstração também se chama "Ir para"). Recado dele: "não economizar tokens, quero algo bem trabalhado" e, "se for
    necessário e eficiente", coordenar o trabalho com mais agentes. A prévia que ele aprovou foi feita por um teste
@@ -845,6 +909,9 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
   lei ("o que nunca mais pode acontecer") e o teste que guarda. Antes de mexer numa área, ler as linhas dela. Nenhum
   teste-guarda pode ser apagado, desligado ou afrouxado. Todo defeito novo corrigido entra lá no mesmo commit, com teste que
   falha no código anterior. `KnownIssuesTest` confere; a suíte inteira passa antes de qualquer entrega.
+- **Livro de receitas** (pedido do Hanry, 05/12/2026: "O intuito é mitigar retrabalho"; PRD 11.8a, PRC-13): antes de
+  começar um trabalho, ler a receita dele (REC-01 a REC-10: o passo a passo tirado dos erros que já aconteceram). Um erro
+  corrigido que ensinou um jeito novo de trabalhar vira também um passo da receita, no mesmo commit.
 - **O Hanry quer baixar e testar o APK antes de qualquer push** (GitHub, GitLab, F-Droid). Nunca dar push, criar tag ou release
   sem a aprovação explícita dele.
 - Commits com a identidade pública: `Hanry Franco <102742894+H3yK0@users.noreply.github.com>` (nunca o e-mail pessoal).
@@ -872,7 +939,10 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
 - Gravações que andam juntas ficam numa transação só (`db.withTransaction` no repositório): a importação com o acerto do
   saldo e o desfazer dela (ERR-093). Um botão que age sobre o que estava na tela confere de novo, na mesma transação,
   que nada mudou (ERR-091). Substituir um arquivo de backup nunca o abre com "wt" sem uma cópia inteira ao lado (ERR-090)
-  e, na nuvem, sem a cópia guardada antes no celular (`BackupRecovery`, ERR-097).
+  e, na nuvem, sem a cópia guardada antes no celular (`BackupRecovery`, ERR-097). Apagar uma cópia guardada é sempre a
+  cópia exata e na vez do backup (`AutoBackupRunner.discard`, ERR-102); devolver a cópia nunca grava por cima de um
+  backup inteiro de outro celular (conflito, ERR-104); um arquivo trancado que não abre só é "de outra senha" com o
+  envelope inteiro e outro sal (`BackupCrypto.openWithKey`, ERR-103).
 - Os juros de "Me devem" são uma conta, nunca um número guardado à parte (ERR-098): tudo sai de
   `DebtMath.receivableTimeline`, refeita a cada vez a partir dos lançamentos e dos ajustes.
 - Lista com campo de texto: `Modifier.keyboardSpace()` (RNF-ACS-02, ERR-080; o app é de borda a borda e o Android não
@@ -940,6 +1010,8 @@ app/src/main/java/io/github/h3yk0/cryo/
 │                       PurchaseSim.kt (a simulação de compras, só na memória), (2.0) Calculator.kt (a conta
 │                       da calculadora do campo de valor), EmojiIcon.kt (o emoji como ícone da categoria),
 │                       CategorySuggestions.kt (as categorias sugeridas: quais faltam e onde entram),
+│                       LessonDemoData.kt (os dados das demonstrações do "Aprender o Cryo"), SampleScale.kt
+│                       (a escala de cada moeda nos exemplos),
 │                       Debts.kt também com o "Me devem" (DebtMath.payType/moreType pelo lado da dívida),
 │                       engine/ (o motor financeiro: Engine.kt junta tudo; Stats, Recurrences, Outlook, Projection,
 │                       Signals, Health, Wealth, CategoryModel, TxKey),
@@ -959,6 +1031,8 @@ app/src/main/java/io/github/h3yk0/cryo/
                         components/CalculatorSheet.kt (a calculadora do campo de valor) e
                         components/CategoryIcons.kt (os ícones das categorias, a folha "Escolher o ícone" e o emoji)
                         e screens/ReceivableScreens.kt (o "Me devem": a lista, a tela de cada pessoa e o cadastro)
+                        e learn/ (o "Aprender o Cryo" animado: DemoKit.kt = as peças, DemoPlayer.kt = o tocador,
+                        Scenes.kt = as cenas, DemosStart.kt e DemosPlan.kt = os roteiros, LessonDemoScreen.kt = a tela)
 ```
 
 Código nativo (1.5): `app/src/main/cpp/` = `CMakeLists.txt` (opções da compilação reproduzível), `cryo_whisper.cpp` (a ponte
@@ -1062,6 +1136,7 @@ apresentação vista; desde a 1.7, a vista do fluxo do dinheiro `flowView`, o te
 | Análises: previsão, calendário de calor, fluxo | `ui/screens/InsightsScreen.kt`, `ui/components/Charts.kt`, `domain/Analytics.kt` |
 | Dívidas (desde a 1.9, a parte Dívidas de Planejar: `DebtsPart`) | `ui/screens/DebtScreens.kt`, `domain/Debts.kt` |
 | "Me devem" (2.0): "Eu devo \| Me devem" em Planejar › Dívidas, quem te deve, "Recebi", "A receber" no Patrimônio, "Emprestei" no formulário | `ui/screens/ReceivableScreens.kt`, `DebtsPart` em `DebtScreens.kt`, `Ledger.receivableOverview`, `createReceivable`/`receiveBack`/`lendMore` em `data/Repository.kt`, `LendSection` em `ui/tx/TxForm.kt` |
+| "Aprender o Cryo" animado (2.0, LA5): a demonstração de cada lição, o tocador e o cartão da dica com três botões | `ui/learn/` (`DemoPlayer.kt`, `DemoKit.kt`, `Scenes.kt`, `DemosStart.kt`, `DemosPlan.kt`, `LessonDemoScreen.kt`), `domain/LessonDemoData.kt`, `GuideTipCard` e `showLesson` em `ui/components/Guide.kt`, `LearnScreen.kt` |
 | Ajustes, categorias | `ui/screens/SettingsScreens.kt` |
 | Backup automático | `ui/screens/BackupScreens.kt`, `data/AutoBackup.kt`, `data/BackupRecovery.kt` (2.0), `notify/AutoBackupWork.kt` |
 | Importar extrato | `ui/screens/ImportScreen.kt`, `ui/screens/ImportModel.kt`, `importer/`; a transferência para outra conta da pessoa (1.9): `importer/OwnTransfer.kt` |
@@ -1106,7 +1181,7 @@ apresentação vista; desde a 1.7, a vista do fluxo do dinheiro `flowView`, o te
 
 ## 10. Testes
 
-Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 1.450 testes:
+Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 1.490 testes:
 
 | Arquivo | O que cobre |
 |---|---|
@@ -1153,8 +1228,10 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
 | `CalculatorTest`, `CalculatorFlowTest` | 2.0 (LA2, RF-CAL-01..04): a conta (a ordem, a porcentagem como no celular, o arredondamento no centavo e na unidade do iene e do won, o limite do campo, a divisão por zero, o negativo e o zero, as teclas, a conta que começa com o valor do campo, cada língua e teclas sorteadas que nunca quebram a conta; JVM puro); na tela: "Usar" põe o valor no campo, Voltar não muda nada, o porquê quando não dá, os nomes das teclas, girar o celular, a fonte em 200%, o árabe da esquerda para a direita e a calculadora de dentro de outra folha (imagens 162 a 165) |
 | `EmojiIconTest`, `CategoryIconsTest`, `CategoryPickerFlowTest` | 2.0 (LA4, RF-AJU-15 e 16): o emoji guardado no ícone, o último emoji digitado e o filtro B (JVM puro); os 84 ícones em 10 grupos com o nome nas 14 línguas, as 15 sugeridas com as palavras-chave sem repetir no mesmo tipo, a ordem de quem instala, onde a sugerida entra, a que a pessoa já tem não aparece, os ícones novos de necessidade e, no empate de palavra-chave, a sugerida que ganha (opção A; JVM puro); na tela: a folha e o "Salvar", as sugeridas com o + e o desfazer nas duas abas, quem instala agora sem a seção, dois toques que não duplicam, o emoji, o Extrato com o emoji e o backup (imagens 166 a 169) |
 | `ReceivablesTest`, `ReceivablesDataTest`, `ReceivablesFlowTest` | 2.0 (LA3, RF-DIV-10..14, DAD-18): o lado da dívida, quanto falta receber, as parcelas divididas sozinhas, o atraso, emprestar e receber fora do "Saiu", do "Entrou" e dos orçamentos, a linha do fim do mês, o fluxo e o patrimônio (JVM puro); no banco: criar com e sem a saída, receber (com os juros do que volta a mais), emprestar mais, cada um com o desfazer, e o backup com o lado; na tela: "Eu devo \| Me devem", o cadastro "Emprestei agora" e "É de antes", "Recebi" com o desfazer, "Emprestei mais" e o perdão, "A receber" no Patrimônio e a saída que vira "Emprestei" (imagens 170 a 174) |
+| `LessonDemoTest`, `LessonDemoDataTest` | 2.0 (LA5, RF-GUI-09..13): cada demonstração quadro a quadro (imagens 177 a 197: 177 + a ordem da lição, a letra é o passo), o fim com "Ver de novo" e "Ir para" (198), parado com "Anterior" e "Próximo" (199), em árabe (200) e com a fonte em 200% (201); pausar, voltar um passo e a barrinha; passar por todas, do primeiro ao último instante, sem gravar nada; os dados da pessoa e os de exemplo só quando faltam (na moeda dela); os valores escondidos. No `GuideFlowTest`, os três botões da dica (imagem 89), "Me mostra como" e a lista que abrem a demonstração e o "Ir para" do fim |
 | `AutoBackupTest`, `BillFlowTest`, `OwnTransferTest`, `ImportFlowTest`, `OwnTransferFlowTest`, `EmojiIconTest`, `CategoryPickerFlowTest`, `PurchaseSimTest` (os guardas da auditoria do backup 4 da 2.0) | ERR-090 a ERR-096: o backup único que nunca fica sem cópia inteira (na pasta e na nuvem, com a falha que esvazia o arquivo); a sugestão de conta fixa que mudou e não liga nem junta; a linha desmarcada que não fica com o outro lado da transferência; a importação e o desfazer que gravam tudo ou nada (com uma falha de verdade do banco) e a falha do cofre depois de gravar; só emoji de verdade no campo (e a tabela dos pictogramas igual à do Java 21); a conta fixa da simulação com a parcela de sempre; mudar só a arrumação, que faz o backup automático gravar |
 | `AutoBackupTest`, `BackupFlowTest`, `ReceivablesTest`, `ReceivablesDataTest`, `ReceivablesFlowTest`, `MigrationTest`, `PurchaseSimTest`, `SimulateFlowTest` (os guardas da auditoria do backup 6 da 2.0) | ERR-097 a ERR-100: a cópia do backup da nuvem guardada no celular antes de substituir (sem ler ou sem guardar, nada muda; o app fechado no meio; a gravação pela metade sem erro; outro celular; o backup trancado continua trancado; a cópia velha que não volta no lugar da nova), salvar, restaurar e descartar a cópia em Ajustes (imagem 175), o backup inteiro ao lado do arquivo danificado na pasta (176), a arrumação só depois de ler o arquivo novo e o backup de outro celular que fica; os juros de "Me devem" pela folha e pelo formulário, o crédito do extrato, editar, apagar e desfazer, a ordem do mesmo dia e o ajuste com a hora depois da migração; o centavo exato em "Me devem"; o total e a diferença da conta fixa que vem de uma compra, antes do "Salvar" |
+| `AutoBackupTest`, `BackupFlowTest`, `PrdConformanceTest` (os guardas da auditoria do backup 7 da 2.0) | ERR-102 a ERR-105: o "Descartar" que espera o backup que usa a cópia e só apaga a cópia que a pessoa viu (uma mais nova, uma usada de novo, uma em uso, a que já saiu), também pela tela; o backup trancado e cortado (ou mexido) que oferece o backup inteiro ao lado, e o de outra senha que oferece o do lado com o aviso e o "Substituir"; a cópia que não volta por cima do backup de outro celular na nuvem (nem depois de decidir substituir), com os próximos backups esperando, e as regras de "backup de outro celular"; os caminhos de menu com os nomes de verdade nas 14 línguas |
 | `RecurrenceScheduledTest`, `DebtProjectionTest`, `BackupEnvelopeTest`, `WhisperEngineGuardTest` | Auditoria da 1.6 (ERR-060 a ERR-066): agendado × recorrência, parcelas de dívida na projeção, backup aberto com "cipher", fechar o Whisper com contas em andamento (mais os testes novos em `StatementImportTest`, `MonthEndTest`, `WhisperModelStoreTest` e `WhisperHostTest`) |
 | `EngineStabilityTest`, `EngineScalabilityTest`, `EnginePerformanceTest`, `EngineResourcesTest`, `EngineSecurityTest` | Os **500 testes de garantia** (RF-MOT-15), 100 casos cada; o de segurança roda no Robolectric (`ParameterizedRobolectricTestRunner`) |
 
@@ -1177,7 +1254,8 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
   166–169 os ícones das categorias (a folha, as sugeridas, o emoji e o Extrato com o emoji: `CategoryPickerFlowTest`),
   170–174 o "Me devem" (a lista, o cadastro, a tela da pessoa, o formulário com "Emprestei" e o "A receber" no
   Patrimônio: `ReceivablesFlowTest`), 175–176 o backup (a cópia da nuvem guardada no celular e o backup inteiro ao lado
-  do arquivo danificado: `BackupFlowTest`).
+  do arquivo danificado: `BackupFlowTest`), 177–201 as demonstrações do "Aprender o Cryo" (177 + a ordem da lição,
+  com a letra do passo; 198 o fim, 199 parado, 200 em árabe e 201 com a fonte em 200%: `LessonDemoTest`).
 - **`CryoRoot("insights")` num teste com `createAndroidComposeRule`** dá "You must call setGraph() before calling getGraph()":
   ali o `LaunchedEffect` da abertura roda antes do `NavHost` (que fica dentro do `Scaffold`, num subcompose) pôr o grafo. No
   celular a ordem é outra (o NavHost compõe no mesmo quadro). Nos testes, abra `CryoRoot(null)` e toque na aba (veja
@@ -1324,6 +1402,13 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
   ela tinha (`MigrationTest.createVersion1`: as 24 da 1.0, no lugar de então). Na folha dos ícones, o `ColorChooser`
   também é `selectable`: para achar o ícone escolhido, filtre pelos nomes dos ícones (`CategoryPickerFlowTest`). O
   emoji sai colorido nas imagens do Robolectric (com `@GraphicsMode(NATIVE)`).
+- **Demonstrações nos testes** (2.0, LA5): com o relógio andando sozinho (`autoAdvance`), qualquer espera do teste
+  (`fetchSemanticsNodes`, `waitForIdle`) adianta o relógio até a tela parar, e a demonstração toca até o fim. Para
+  conferir um instante, pegue o estado pelo `demoStateForTests` e pause (`playing = false`) ou pule (`jump(t)`), como
+  no `GuideFlowTest.openedDemo` e no `CrashSmokeTest`; para os quadros, o relógio parado (`LessonDemoTest.at`). Depois
+  de um toque com o relógio parado, `sendApplyNotifications` e dois quadros (`LessonDemoTest.settle`). A cena só
+  entra na árvore com `demoSceneSemantics = true`; sem ele, é uma imagem ("A tela do Cryo, em miniatura"), e um
+  "Saldo em contas" da cena não confunde as esperas pelo Início de verdade.
 
 ## 11. Publicar uma versão
 
@@ -1582,7 +1667,7 @@ confirmação; caixa de marcar da conferência sem descrição para leitores de 
 | Arquivo | Para quê |
 |---|---|
 | `docs/PRD.md` | **Documento de requisitos: manda em tudo** (catálogo de telas e requisitos, design system, processo) |
-| `docs/ERROS.md` | **Biblioteca de erros já corrigidos (lei)**: ler antes de mexer; cada linha tem o teste que guarda |
+| `docs/ERROS.md` | **Biblioteca de erros já corrigidos (lei)**: ler antes de mexer; cada linha tem o teste que guarda. O passo a passo de cada tipo de trabalho, tirado desses erros, é o **livro de receitas** (PRD 11.8a, REC-01 a REC-10) |
 | `docs/UPIE.md` | O documento da UPIE (o motor que entende o que aconteceu com o dinheiro, para a 2.0), do Hanry |
 | `README.md` | Apresentação pública (GitHub), em inglês; as outras 9 línguas em `docs/readme/` |
 | `CHANGELOG.md` | Novidades de cada versão, em inglês (em português: `docs/CHANGELOG.pt-BR.md`) |

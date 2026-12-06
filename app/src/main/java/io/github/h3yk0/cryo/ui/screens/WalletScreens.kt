@@ -153,6 +153,8 @@ import io.github.h3yk0.cryo.ui.components.ArrangeSheet
 import io.github.h3yk0.cryo.ui.components.Block
 import io.github.h3yk0.cryo.ui.components.OrganizeButton
 import io.github.h3yk0.cryo.ui.components.arranged
+import androidx.compose.foundation.layout.ColumnScope
+import io.github.h3yk0.cryo.ui.components.demoMark
 
 /* =============================== Carteira =============================== */
 
@@ -525,34 +527,60 @@ fun MoneyActionSheet(
         Column(
             Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 28.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(16.dp))
-            AmountField(amount, { amount = it }, label = amountLabel)
-            if (accountLabel != null && !off) {
-                FieldLabel(accountLabel)
-                AccountChips(l.activeAccounts, acc, { acc = it })
-            }
-            if (offLabel != null && onConfirmOff != null) {
-                Spacer(Modifier.height(8.dp))
-                SwitchRow(offLabel, off, { off = it }, offHint)
-            }
-            if (showDate) {
-                FieldLabel(Res.s(R.string.wallet_data))
-                DateChooser(date, l.today, { date = it })
-            }
-            Spacer(Modifier.height(20.dp))
-            CryoButton(
-                onClick = { if (off && onConfirmOff != null) onConfirmOff(amount, date) else onConfirm(amount, acc, date) },
-                enabled = (amount > 0 || allowZero && amount == 0L) && (off || accountLabel == null || acc != null),
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Icon(Icons.Rounded.Check, null); Spacer(Modifier.width(8.dp)); Text(confirmLabel) }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(Res.s(R.string.wallet_cancelar)) }
+            MoneyActionContent(
+                title, subtitle, l,
+                amount = amount, onAmount = { amount = it }, amountLabel = amountLabel,
+                accountLabel = accountLabel, acc = acc, onAcc = { acc = it },
+                offLabel = offLabel.takeIf { onConfirmOff != null }, offHint = offHint, off = off, onOff = { off = it },
+                showDate = showDate, date = date, onDate = { date = it },
+                confirmLabel = confirmLabel,
+                canConfirm = (amount > 0 || allowZero && amount == 0L) && (off || accountLabel == null || acc != null),
+                onConfirm = { if (off && onConfirmOff != null) onConfirmOff(amount, date) else onConfirm(amount, acc, date) },
+                onDismiss = onDismiss,
+            )
         }
     }
+}
+
+/**
+ * O que a folha de valor mostra (o título, o valor, a conta, a chave "pago por fora", a data e os botões), sem guardar
+ * nada: a `MoneyActionSheet` guarda os campos, e a demonstração de "Me devem" (RF-GUI-09) desenha estas mesmas peças no
+ * instante do filme, com o valor e o botão de confirmar marcados para o dedo. [offLabel] null = sem a chave.
+ */
+@Composable
+internal fun ColumnScope.MoneyActionContent(
+    title: String, subtitle: String?, l: Ledger,
+    amount: Long, onAmount: (Long) -> Unit, amountLabel: String,
+    accountLabel: String?, acc: Long?, onAcc: (Long) -> Unit,
+    offLabel: String?, offHint: String?, off: Boolean, onOff: (Boolean) -> Unit,
+    showDate: Boolean, date: LocalDate, onDate: (LocalDate) -> Unit,
+    confirmLabel: String, canConfirm: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit,
+) {
+    Text(title, style = MaterialTheme.typography.titleLarge)
+    if (subtitle != null) {
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Spacer(Modifier.height(16.dp))
+    AmountField(amount, onAmount, label = amountLabel, modifier = Modifier.demoMark("actionAmount"))
+    if (accountLabel != null && !off) {
+        FieldLabel(accountLabel)
+        AccountChips(l.activeAccounts, acc, onAcc)
+    }
+    if (offLabel != null) {
+        Spacer(Modifier.height(8.dp))
+        SwitchRow(offLabel, off, onOff, offHint)
+    }
+    if (showDate) {
+        FieldLabel(Res.s(R.string.wallet_data))
+        DateChooser(date, l.today, onDate)
+    }
+    Spacer(Modifier.height(20.dp))
+    CryoButton(
+        onClick = onConfirm, enabled = canConfirm,
+        modifier = Modifier.fillMaxWidth().height(56.dp).demoMark("actionConfirm"),
+    ) { Icon(Icons.Rounded.Check, null); Spacer(Modifier.width(8.dp)); Text(confirmLabel) }
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(Res.s(R.string.wallet_cancelar)) }
 }
 
 /* ================================ Conta ================================ */

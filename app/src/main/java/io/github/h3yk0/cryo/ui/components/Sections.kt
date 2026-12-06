@@ -196,7 +196,7 @@ data class ShortcutItem(val label: String, val icon: ImageVector, val onClick: (
 
 /** DS-COMP-15: fila de atalhos redondos, com rolagem para o lado. */
 @Composable
-fun Shortcuts(items: List<ShortcutItem>, modifier: Modifier = Modifier) {
+fun Shortcuts(items: List<ShortcutItem>, modifier: Modifier = Modifier, itemModifier: (Int) -> Modifier = { Modifier }) {
     LazyRow(
         // RF-GES-03: a fileira rola para o lado; o arrasto entre abas não começa nela.
         modifier.fillMaxWidth().noTabSwipe(),
@@ -204,18 +204,19 @@ fun Shortcuts(items: List<ShortcutItem>, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // Pela posição, não pelo rótulo: duas traduções iguais derrubariam o Início ("chave repetida").
-        items(items.size, key = { it }) { Shortcut(items[it]) }
+        // [itemModifier]: as demonstrações do "Aprender o Cryo" marcam cada atalho para o dedo (RF-GUI-09).
+        items(items.size, key = { it }) { Shortcut(items[it], itemModifier(it)) }
     }
 }
 
 /** Um atalho: círculo de 64 dp com o ícone na cor do Cryo e o nome embaixo. O toque inteiro (círculo e nome) é um botão. */
 @Composable
-fun Shortcut(item: ShortcutItem) {
+fun Shortcut(item: ShortcutItem, modifier: Modifier = Modifier) {
     // DS-MOV-08: o círculo encolhe de leve enquanto o dedo está nele.
     val interaction = remember { MutableInteractionSource() }
     val haptics = rememberHaptics()
     Column(
-        Modifier.width(80.dp).clip(MaterialTheme.shapes.medium)
+        modifier.width(80.dp).clip(MaterialTheme.shapes.medium)
             .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), onClick = { haptics.tap(); item.onClick() })
             .semantics { role = Role.Button }
             .padding(vertical = 4.dp),
@@ -278,7 +279,8 @@ fun HomeHeader(
     val d = CryoTheme.depth
     val onContainer = Color.White
     val view = LocalView.current
-    DisposableEffect(dark) {
+    // RF-GUI-09: na cena de uma demonstração, a barra de status de verdade fica como está (ela não é da cena).
+    if (!LocalDemoScene.current) DisposableEffect(dark) {
         val window = (view.context as? Activity)?.window
         val bars = window?.let { WindowCompat.getInsetsController(it, view) }
         bars?.isAppearanceLightStatusBars = false

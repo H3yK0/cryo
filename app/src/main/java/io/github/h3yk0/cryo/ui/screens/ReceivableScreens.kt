@@ -104,6 +104,9 @@ import io.github.h3yk0.cryo.ui.theme.CryoTheme
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import io.github.h3yk0.cryo.ui.components.demoMark
+import io.github.h3yk0.cryo.ui.components.typingColors
 
 /*
  * "Me devem" (2.0, LA3; RF-DIV-10..14, DAD-18): o outro lado das dívidas. A conta é a mesma das dívidas (DebtMath, com os
@@ -197,7 +200,7 @@ internal fun ReceivablesList(l: Ledger) {
 }
 
 @Composable
-private fun ReceivableHero(ov: DebtOverview, hide: Boolean) {
+internal fun ReceivableHero(ov: DebtOverview, hide: Boolean) {
     // Como "Você deve": o número em destaque, sem fundo colorido (calmo, PRI-06).
     val fg = MaterialTheme.colorScheme.onSurface
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -235,11 +238,12 @@ private fun ReceivableHero(ov: DebtOverview, hide: Boolean) {
 }
 
 @Composable
-private fun ReceivableCard(info: DebtInfo, l: Ledger, hide: Boolean, onReceive: () -> Unit) {
+internal fun ReceivableCard(info: DebtInfo, l: Ledger, hide: Boolean, onReceive: () -> Unit) {
     val nav = LocalNav.current
     val d = info.debt
     val look = receivableStatusLook(info, l.today)
-    FlatItem(onClick = { nav.go(Routes.debt(d.id)) }) {
+    // RF-GUI-09: o cartão e o "Recebi" marcados para a demonstração de "Me devem" (fora dela, nada muda).
+    FlatItem(Modifier.demoMark("recv${d.id}"), onClick = { nav.go(Routes.debt(d.id)) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(Icons.Rounded.Handshake, Color(d.color))
             Spacer(Modifier.width(12.dp))
@@ -266,7 +270,10 @@ private fun ReceivableCard(info: DebtInfo, l: Ledger, hide: Boolean, onReceive: 
             Pill(look.text, look.container, look.content)
             Spacer(Modifier.weight(1f))
             if (!info.isPaidOff) {
-                FilledTonalButton(onClick = onReceive, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                FilledTonalButton(
+                    onClick = onReceive, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.demoMark("receive${d.id}"),
+                ) {
                     Text(Res.s(R.string.recv_recebi))
                 }
             }
@@ -534,6 +541,59 @@ internal fun ReceivableDetailScreen(d: Debt, l: Ledger) {
 /* ================================ Cadastro ================================ */
 
 /**
+ * O começo do cadastro de quem me deve (RF-DIV-11), sem guardar nada: quem é, quanto te deve e, no cadastro, de onde veio
+ * o dinheiro ("Emprestei agora", com a conta e quanto saiu, ou "É de antes"). O `ReceivableEditorScreen` guarda os
+ * campos, e a demonstração de "Me devem" (RF-GUI-09) desenha estas mesmas peças no instante do filme, com cada uma
+ * marcada para o dedo. [nameTyping]: só nas demonstrações, o nome com a cor de quando está sendo escrito.
+ */
+@Composable
+internal fun ReceivableTopFields(
+    creating: Boolean, l: Ledger,
+    name: String, onName: (String) -> Unit,
+    balance: Long, onBalance: (Long) -> Unit,
+    lentNow: Boolean, onLentNow: (Boolean) -> Unit,
+    fromAcc: Long?, onFromAcc: (Long) -> Unit,
+    lent: Long, onLent: (Long) -> Unit,
+    nameTyping: Boolean = false,
+) {
+    OutlinedTextField(
+        name, onName, label = { Text(Res.s(R.string.recv_quem_deve)) }, singleLine = true,
+        placeholder = { Text(Res.s(R.string.recv_ex_nome)) },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        colors = if (nameTyping) typingColors() else OutlinedTextFieldDefaults.colors(),
+        modifier = Modifier.fillMaxWidth().demoMark("recvName"),
+    )
+
+    FieldLabel(if (creating) Res.s(R.string.recv_quanto_deve) else Res.s(R.string.recv_falta_receber_hoje))
+    AmountField(balance, onBalance, label = Res.s(R.string.recv_falta_receber), color = CryoTheme.colors.income, modifier = Modifier.demoMark("recvAmount"))
+    if (!creating) {
+        Text(
+            Res.s(R.string.recv_se_mudar), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+
+    if (creating) {
+        FieldLabel(Res.s(R.string.recv_de_onde))
+        Segmented(
+            listOf(true to Res.s(R.string.recv_emprestei_agora), false to Res.s(R.string.recv_e_de_antes)), lentNow, onLentNow,
+            itemModifier = { Modifier.demoMark("recvNow$it") },
+        )
+        Text(
+            if (lentNow) Res.s(R.string.recv_agora_hint) else Res.s(R.string.recv_antes_hint),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp).demoMark("recvHint"),
+        )
+        if (lentNow) {
+            FieldLabel(Res.s(R.string.recv_saiu_conta))
+            Box(Modifier.demoMark("recvFrom")) { AccountChips(l.activeAccounts, fromAcc, onFromAcc) }
+            Spacer(Modifier.height(8.dp))
+            AmountField(lent, onLent, label = Res.s(R.string.recv_quanto_saiu), modifier = Modifier.demoMark("recvLent"))
+        }
+    }
+}
+
+/**
  * RF-DIV-11: anotar (e editar) quem me deve. Quem é; quanto te deve hoje; se o dinheiro saiu agora de uma conta
  * ("Emprestei agora": o Cryo lança a saída) ou se é de antes (só o saldo); o combinado (parcelas, uma data ou sem prazo);
  * o lembrete de cobrar; e a conta em que o dinheiro costuma voltar (a sugestão do "Recebi").
@@ -636,36 +696,14 @@ internal fun ReceivableEditorScreen(existing: Debt?, l: Ledger) {
         },
         onDelete = existing?.let { { confirmDelete = true } },
     ) {
-        OutlinedTextField(
-            name, { name = it }, label = { Text(Res.s(R.string.recv_quem_deve)) }, singleLine = true,
-            placeholder = { Text(Res.s(R.string.recv_ex_nome)) },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth(),
+        ReceivableTopFields(
+            creating, l,
+            name = name, onName = { name = it },
+            balance = balance, onBalance = { balance = it; balanceTouched = true },
+            lentNow = lentNow, onLentNow = { lentNow = it },
+            fromAcc = fromAcc, onFromAcc = { fromAcc = it },
+            lent = lent, onLent = { lent = it; lentTouched = true },
         )
-
-        FieldLabel(if (creating) Res.s(R.string.recv_quanto_deve) else Res.s(R.string.recv_falta_receber_hoje))
-        AmountField(balance, { balance = it; balanceTouched = true }, label = Res.s(R.string.recv_falta_receber), color = CryoTheme.colors.income)
-        if (!creating) {
-            Text(
-                Res.s(R.string.recv_se_mudar), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-
-        if (creating) {
-            FieldLabel(Res.s(R.string.recv_de_onde))
-            Segmented(listOf(true to Res.s(R.string.recv_emprestei_agora), false to Res.s(R.string.recv_e_de_antes)), lentNow, { lentNow = it })
-            Text(
-                if (lentNow) Res.s(R.string.recv_agora_hint) else Res.s(R.string.recv_antes_hint),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            if (lentNow) {
-                FieldLabel(Res.s(R.string.recv_saiu_conta))
-                AccountChips(l.activeAccounts, fromAcc, { fromAcc = it })
-                Spacer(Modifier.height(8.dp))
-                AmountField(lent, { lent = it; lentTouched = true }, label = Res.s(R.string.recv_quanto_saiu))
-            }
-        }
 
         FieldLabel(Res.s(R.string.recv_como_combinaram))
         Segmented(listOf(false to Res.s(R.string.recv_quando_puder), true to Res.s(R.string.debt_parcelas_fixas)), installments, { installments = it })

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.domain
 
+import io.github.h3yk0.cryo.data.db.DebtSide
 import io.github.h3yk0.cryo.data.db.TxType
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -22,13 +23,21 @@ enum class Lesson(val level: GuideLevel, val place: GuidePlace?, val spot: Boole
     PHRASE(GuideLevel.START, GuidePlace.HOME, spot = true),
     VOICE(GuideLevel.START, GuidePlace.HOME, spot = true),
     EDIT(GuideLevel.START, GuidePlace.TXS),
+    // 2.0 (RF-GUI-12): a calculadora do campo de valor. O ponto é o botão dela no Novo lançamento (o "Lançar" do Início).
+    CALCULATOR(GuideLevel.START, GuidePlace.HOME, spot = true),
     CATEGORIES(GuideLevel.ORGANIZE, GuidePlace.TXS),
     CARD(GuideLevel.ORGANIZE, GuidePlace.HOME),
     BILLS(GuideLevel.ORGANIZE, GuidePlace.PLAN),
     BUDGETS(GuideLevel.PLAN, GuidePlace.PLAN),
     MONTH(GuideLevel.PLAN, GuidePlace.PLAN),
     GOALS(GuideLevel.PLAN, GuidePlace.PLAN),
-    DEBTS(GuideLevel.PLAN, GuidePlace.HOME),
+    // 2.0 (RF-GUI-12): simular compras (o atalho "Simular" fica no Início; o bloco, em Planejar › Orçamentos).
+    SIMULATE(GuideLevel.PLAN, GuidePlace.HOME),
+    // ERR-101: desde a 1.9 (RF-PLA-01) as dívidas e os investimentos moram em Planejar, e é lá que a lição ganha os
+    // pontos da tela aberta (RF-GUI-04). Antes ficavam no Início, de quando moravam na Carteira.
+    DEBTS(GuideLevel.PLAN, GuidePlace.PLAN),
+    // 2.0 (RF-GUI-12): "Me devem", ao lado das dívidas (RF-DIV-10).
+    RECEIVABLES(GuideLevel.PLAN, GuidePlace.PLAN),
     FORECAST(GuideLevel.UNDERSTAND, GuidePlace.INSIGHTS),
     HEALTH(GuideLevel.UNDERSTAND, GuidePlace.INSIGHTS),
     RECURRING(GuideLevel.UNDERSTAND, GuidePlace.INSIGHTS),
@@ -36,7 +45,7 @@ enum class Lesson(val level: GuideLevel, val place: GuidePlace?, val spot: Boole
     LOCK(GuideLevel.PROTECT, null),
     IMPORT(GuideLevel.BEYOND, GuidePlace.TXS),
     SHOPPING(GuideLevel.BEYOND, GuidePlace.HOME),
-    INVEST(GuideLevel.BEYOND, GuidePlace.HOME),
+    INVEST(GuideLevel.BEYOND, GuidePlace.PLAN),
 }
 
 /** As únicas coisas que o guia conta por conta própria (RF-GUI-01): o que não dá para deduzir dos dados. */
@@ -52,6 +61,10 @@ object GuideCount {
     const val RECURRING = "recurring"
     const val IMPORT = "import"
     const val SHOPPING = "shopping"
+    // 2.0 (RF-GUI-12): abriu a calculadora, Simular compras e "Me devem".
+    const val CALCULATOR = "calculator"
+    const val SIMULATE = "simulate"
+    const val RECEIVABLES = "receivables"
 }
 
 /**
@@ -71,6 +84,8 @@ data class GuideFacts(
     val budgets: Int = 0,
     val goals: Int = 0,
     val debts: Int = 0,
+    /** 2.0 (RF-GUI-12): quantas pessoas estão em "Me devem" (DAD-18), abertas, recebidas ou arquivadas. */
+    val receivables: Int = 0,
     val investments: Int = 0,
     /** Quantas vezes a pessoa tocou em "Atualizar valor" (rendimentos lançados). */
     val investUpdates: Int = 0,
@@ -109,8 +124,9 @@ data class GuideFacts(
                 bills = s.bills.size,
                 budgets = s.budgets.size,
                 goals = s.goals.size,
-                // Só o que a pessoa deve: "Me devem" (DAD-18) mora no mesmo lugar, e a visita já conta pela GuideCount.DEBTS.
-                debts = s.debts.count { it.side == io.github.h3yk0.cryo.data.db.DebtSide.I_OWE },
+                // Só o que a pessoa deve (DAD-18): quem deve a ela conta à parte, para a lição "Me devem" (RF-GUI-12).
+                debts = s.debts.count { it.side == DebtSide.I_OWE },
+                receivables = s.debts.count { it.side == DebtSide.OWED_TO_ME },
                 investments = investments,
                 investUpdates = s.yields.size,
                 investStaleDays = if (investments == 0) null else investLast?.let { ChronoUnit.DAYS.between(it, today).toInt().coerceAtLeast(0) } ?: Int.MAX_VALUE,
@@ -161,13 +177,16 @@ object GuidePlanner {
             Lesson.PHRASE -> n(GuideCount.PHRASE) > 0
             Lesson.VOICE -> n(GuideCount.VOICE) > 0
             Lesson.EDIT -> n(GuideCount.EDIT) > 0
+            Lesson.CALCULATOR -> n(GuideCount.CALCULATOR) > 0
             Lesson.CATEGORIES -> n(GuideCount.CATEGORIES) > 0
             Lesson.CARD -> f.cardPayments > 0
             Lesson.BILLS -> f.bills > 0
             Lesson.BUDGETS -> f.budgets > 0
             Lesson.MONTH -> n(GuideCount.MONTH) > 0
             Lesson.GOALS -> f.goals > 0
+            Lesson.SIMULATE -> n(GuideCount.SIMULATE) > 0
             Lesson.DEBTS -> f.debts > 0 || n(GuideCount.DEBTS) > 0
+            Lesson.RECEIVABLES -> f.receivables > 0 || n(GuideCount.RECEIVABLES) > 0
             // A aba Análises abre até sem querer: três visitas é quem foi lá para olhar.
             Lesson.FORECAST -> n(GuideCount.INSIGHTS) >= 3
             Lesson.HEALTH -> n(GuideCount.HEALTH) > 0
@@ -188,7 +207,9 @@ object GuidePlanner {
         Lesson.RECURRING -> f.historyDays >= 60 || f.recurringOpen > 0
         Lesson.INVEST -> f.investments > 0
         Lesson.BACKUP, Lesson.LOCK, Lesson.IMPORT -> f.txCount >= 5
-        Lesson.DEBTS, Lesson.SHOPPING -> f.txCount >= 20
+        // A calculadora serve a quem já anota valores; simular e "Me devem", a quem já tem um mês de vida no app.
+        Lesson.CALCULATOR -> f.txCount >= 3
+        Lesson.DEBTS, Lesson.SHOPPING, Lesson.SIMULATE, Lesson.RECEIVABLES -> f.txCount >= 20
         else -> true
     }
 
@@ -238,7 +259,7 @@ object GuidePlanner {
         return best
     }
 
-    /** Quantas lições a pessoa já conhece (para "7 de 18"). */
+    /** Quantas lições a pessoa já conhece (para "7 de 21"). */
     fun progress(f: GuideFacts, g: GuideLog): Int = Lesson.entries.count { known(it, f, g) }
 
     /* ------------------------------- o que muda no histórico ------------------------------- */

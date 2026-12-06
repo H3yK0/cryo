@@ -204,6 +204,8 @@ internal fun DebtsPart(l: Ledger, owed: Boolean = false, onOwed: (Boolean) -> Un
     val c = LocalContainer.current
     // RF-GUI: a lição das dívidas conta a visita a elas (até a 1.8, pela rota da tela própria).
     LaunchedEffect(Unit) { c.guideCount(GuideCount.DEBTS) }
+    // 2.0 (RF-GUI-12): e a visita a "Me devem" conta para a lição dela.
+    LaunchedEffect(owed) { if (owed) c.guideCount(GuideCount.RECEIVABLES) }
     Column(Modifier.fillMaxSize()) {
         Segmented(
             listOf(false to Res.s(R.string.debt_eu_devo), true to Res.s(R.string.debt_me_devem)), owed, onOwed,
@@ -219,7 +221,7 @@ internal fun DebtsPart(l: Ledger, owed: Boolean = false, onOwed: (Boolean) -> Un
 
 /** "Eu devo": as dívidas da pessoa (só o lado [DebtSide.I_OWE]; as quitadas e arquivadas no fim). */
 @Composable
-private fun IOweList(l: Ledger) {
+internal fun IOweList(l: Ledger) {
     val nav = LocalNav.current
     val hide = LocalSettings.current.hideValues
     val ov = l.debtOverview

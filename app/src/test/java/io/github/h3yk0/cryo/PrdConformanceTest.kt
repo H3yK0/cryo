@@ -231,6 +231,60 @@ class PrdConformanceTest {
         assertEquals("Texto escrito no código (leve para res/values/strings.xml e traduza)", emptyList<String>(), found)
     }
 
+    /**
+     * ERR-105 (achado ao corrigir a auditoria do backup 7): um caminho de menu num texto ("Ajustes › Backup automático")
+     * usa, em cada língua, os nomes que a pessoa vê na tela. Cada pedaço do caminho em português é o texto de um menu ou
+     * de uma tela (um rótulo do strings.xml; um contador no fim, "(%1$s)", não conta), e a tradução traz a tradução desse
+     * mesmo rótulo. Antes, o japonês, o chinês e o hindi mandavam a pessoa para menus com outro nome ("设置 › 恢复备份",
+     * onde o menu se chama "从备份恢复"). Um caminho que não é feito de nomes do Cryo entra em [MENU_PATH_OUTSIDE], com o
+     * porquê.
+     */
+    @Test fun caminhosDeMenuComOsNomesDeVerdade() { // RF-LNG-03
+        fun clean(v: String) = v.replace("\\'", "'").replace("\\\"", "\"").replace("\\n", "\n")
+        val count = Regex("""\s*[(（]%1\$[sd][)）]\s*$""")
+        fun bare(v: String) = count.replace(clean(v), "").trim()
+        val base = strings(File(res, "values/strings.xml")).filterKeys { '#' !in it }
+        val folders = APP_LANGS - "values"
+        val tr = folders.associateWith { strings(File(res, "$it/strings.xml")) }
+        val labels = HashMap<String, MutableList<String>>()
+        for ((k, v) in base) {
+            val b = bare(v)
+            if (b.isNotEmpty() && b.length <= 40 && '%' !in b && '\n' !in b) labels.getOrPut(b) { ArrayList() } += k
+        }
+        val opens = "(«“\"'「（"
+        val closes = ",.;:)»”\"」）"
+        val sep = Regex("""\s*›\s*""")
+        val problems = ArrayList<String>()
+        for ((key, raw) in base) {
+            val text = clean(raw)
+            if ('›' !in text || key in MENU_PATH_OUTSIDE) continue
+            val parts = text.split(sep)
+            val head = parts.first()
+            val tail = parts.last()
+            val first = labels.keys.filter { lab ->
+                head.endsWith(lab) && head.dropLast(lab.length).let { it.isEmpty() || it.last().isWhitespace() || it.last() in opens }
+            }.maxByOrNull { it.length }
+            val last = labels.keys.filter { lab ->
+                tail.startsWith(lab) && tail.drop(lab.length).let { it.isEmpty() || it.first().isWhitespace() || it.first() in closes }
+            }.maxByOrNull { it.length }
+            val chain = listOf(first) + parts.subList(1, parts.size - 1).map { m -> m.takeIf { it in labels } } + listOf(last)
+            if (chain.any { it == null }) {
+                problems += "values: $key tem um caminho que não é feito de nomes do Cryo (${chain.map { it ?: "?" }})"
+                continue
+            }
+            val keys = chain.map { labels.getValue(it!!) }
+            for (folder in folders) {
+                val t = tr.getValue(folder)
+                val translated = t[key]?.let(::clean) ?: continue // a falta já é do asDezLinguasTemTodosOsTextos
+                val path = Regex(keys.joinToString("""\s*›\s*""") { ks -> ks.mapNotNull { t[it] }.joinToString("|", "(?:", ")") { Regex.escape(bare(it)) } })
+                if (!path.containsMatchIn(translated)) {
+                    problems += "$folder: $key deveria levar \"${keys.joinToString(" › ") { ks -> bare(t[ks.first()].orEmpty()) }}\""
+                }
+            }
+        }
+        assertEquals("Caminhos de menu com nomes que não existem nas telas", emptyList<String>(), problems)
+    }
+
     @Test fun lojaNasDezLinguas() { // RF-LNG-07
         val base = File(root, "fastlane/metadata/android")
         val problems = STORE_LANGS.flatMap { lang ->
@@ -378,5 +432,12 @@ class PrdConformanceTest {
             "values-ru", "values-uk", "values-ar", "values-iw",
         )
         val STORE_LANGS = listOf("pt-BR", "en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "ja-JP", "ko-KR", "zh-CN", "hi-IN", "ru-RU", "uk", "ar", "iw-IL")
+
+        /** ERR-105: os textos com "›" que não são caminhos pelos menus do Cryo (o [caminhosDeMenuComOsNomesDeVerdade] pula). */
+        val MENU_PATH_OUTSIDE = setOf(
+            "import_app_banco_procure_extrato", // o menu do app do banco, não o do Cryo
+            "import_compras_vieram_com_valor", // "menu" é o dos três pontinhos da conferência
+            "demo_recv_1", // os nomes chegam pelos marcadores, já traduzidos
+        )
     }
 }

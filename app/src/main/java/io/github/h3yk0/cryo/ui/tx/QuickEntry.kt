@@ -5,7 +5,9 @@ package io.github.h3yk0.cryo.ui.tx
 import io.github.h3yk0.cryo.R
 import io.github.h3yk0.cryo.domain.Res
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -86,6 +88,40 @@ fun QuickEntryBar(l: Ledger, modifier: Modifier = Modifier) {
         focus.clearFocus()
     }
 
+    QuickEntryFrame(sendEnabled = text.isNotBlank(), onSend = { submit(text) }, modifier = modifier) {
+        TextField(
+            value = text,
+            onValueChange = { text = it },
+            placeholder = { Text(Res.s(R.string.quick_ex_almoco_25_debito)) },
+            singleLine = true,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            ),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { submit(text) }),
+            modifier = Modifier.weight(1f),
+        )
+    }
+
+    draft?.let { d ->
+        QuickConfirmSheet(d, l, onDismiss = { draft = null }, onSaved = { draft = null; text = "" })
+    }
+}
+
+/**
+ * O desenho do campo de frase (a pílula com o brilho, o campo e a setinha). [field] é o campo de escrever; as demonstrações
+ * do "Aprender o Cryo" (RF-GUI-09) põem ali o texto sendo digitado, com o mesmo desenho, e marcam a pílula e a setinha
+ * ([sendModifier]) para o dedo.
+ */
+@Composable
+internal fun QuickEntryFrame(
+    sendEnabled: Boolean,
+    onSend: () -> Unit,
+    modifier: Modifier = Modifier,
+    sendModifier: Modifier = Modifier,
+    field: @Composable RowScope.() -> Unit,
+) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -93,26 +129,10 @@ fun QuickEntryBar(l: Ledger, modifier: Modifier = Modifier) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 6.dp)) {
             Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-            TextField(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = { Text(Res.s(R.string.quick_ex_almoco_25_debito)) },
-                singleLine = true,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                ),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { submit(text) }),
-                modifier = Modifier.weight(1f),
-            )
+            field()
             // RF-ALC-02: aqui só se escreve; a voz fica no botão do meio da barra de baixo, ao alcance do polegar.
-            FilledIconButton(onClick = { submit(text) }, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Rounded.Send, Res.s(R.string.debt_registrar)) }
+            FilledIconButton(onClick = onSend, enabled = sendEnabled, modifier = sendModifier) { Icon(Icons.AutoMirrored.Rounded.Send, Res.s(R.string.debt_registrar)) }
         }
-    }
-
-    draft?.let { d ->
-        QuickConfirmSheet(d, l, onDismiss = { draft = null }, onSaved = { draft = null; text = "" })
     }
 }
 
@@ -147,38 +167,55 @@ fun QuickConfirmSheet(d: TxDraft, l: Ledger, onDismiss: () -> Unit, onSaved: () 
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Text(
-                Res.s(R.string.quick_foi_isso_que_eu),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            TxForm(d, l, compact = true)
-            Spacer(Modifier.height(20.dp))
-            val problem = d.problem()
-            if (problem != null) {
-                Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(8.dp))
-            }
-            CryoButton(
-                onClick = {
+            QuickConfirmContent(
+                d, l, title,
+                onSave = {
                     c.launch {
                         val r = saveDraft(d, c.repo, l)
                         c.afterSave(r, income = d.type == io.github.h3yk0.cryo.data.db.TxType.INCOME)
                     }
                     onSaved()
                 },
-                enabled = problem == null,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) {
-                Icon(Icons.Rounded.Check, null)
-                Spacer(Modifier.width(8.dp))
-                Text(Res.s(R.string.wallet_salvar))
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(Res.s(R.string.wallet_cancelar)) }
+                onCancel = onDismiss,
+            )
         }
     }
+}
+
+/**
+ * O que a folha de conferir mostra: o título, o formulário curto, o problema (se houver), "Salvar" e "Cancelar". As
+ * demonstrações do "Aprender o Cryo" (RF-GUI-09) desenham a mesma folha e marcam o formulário e o "Salvar" para o dedo.
+ */
+@Composable
+internal fun ColumnScope.QuickConfirmContent(
+    d: TxDraft,
+    l: Ledger,
+    title: String,
+    onSave: () -> Unit,
+    onCancel: () -> Unit,
+    formModifier: Modifier = Modifier,
+    saveModifier: Modifier = Modifier,
+) {
+    Text(title, style = MaterialTheme.typography.titleLarge)
+    Text(
+        Res.s(R.string.quick_foi_isso_que_eu),
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(16.dp))
+    TxForm(d, l, compact = true, modifier = formModifier)
+    Spacer(Modifier.height(20.dp))
+    val problem = d.problem()
+    if (problem != null) {
+        Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(8.dp))
+    }
+    CryoButton(onClick = onSave, enabled = problem == null, modifier = Modifier.fillMaxWidth().height(56.dp).then(saveModifier)) {
+        Icon(Icons.Rounded.Check, null)
+        Spacer(Modifier.width(8.dp))
+        Text(Res.s(R.string.wallet_salvar))
+    }
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(Res.s(R.string.wallet_cancelar)) }
 }
 
 @Composable

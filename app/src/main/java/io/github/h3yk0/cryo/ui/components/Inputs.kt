@@ -43,7 +43,9 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -83,6 +85,7 @@ import io.github.h3yk0.cryo.data.db.Category
 import io.github.h3yk0.cryo.data.db.CreditCard
 import io.github.h3yk0.cryo.domain.Dates
 import io.github.h3yk0.cryo.R
+import io.github.h3yk0.cryo.domain.GuideCount
 import io.github.h3yk0.cryo.domain.Res
 import io.github.h3yk0.cryo.domain.AppLocale
 import io.github.h3yk0.cryo.domain.Money
@@ -96,7 +99,7 @@ import java.time.ZoneOffset
  * Quanto vale cada dígito digitado, em centésimos: 1 com centavos (1 → 0,01), 100 em moedas sem centavos (1 → ¥1),
  * já que guardamos sempre centésimos da unidade (DAD-01, RF-MOE-05).
  */
-private fun digitScale(): Long = when (AppLocale.fractionDigits) {
+internal fun digitScale(): Long = when (AppLocale.fractionDigits) {
     0 -> 100L
     1 -> 10L
     else -> 1L
@@ -129,9 +132,12 @@ fun AmountField(
     color: Color = MaterialTheme.colorScheme.onSurface,
     autoFocus: Boolean = false,
     onDone: (() -> Unit)? = null,
+    calculatorModifier: Modifier = Modifier,
 ) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    // RF-GUI-12: abrir a calculadora conta para a lição dela (fora do app e nas demonstrações, não conta nada).
+    val guideCount = LocalGuideCount.current
     val a11y = stringResource(R.string.amount_a11y, label, Money.format(cents))
     val scale = digitScale()
     val digits = if (cents == 0L) "" else (cents / scale).toString()
@@ -177,8 +183,9 @@ fun AmountField(
             )
         }
         IconButton(
-            onClick = { keyboard?.hide(); calculator = true },
-            modifier = Modifier.align(Alignment.TopEnd),
+            onClick = { keyboard?.hide(); calculator = true; guideCount(GuideCount.CALCULATOR) },
+            // [calculatorModifier]: o ponto da lição da calculadora (RF-GUI-12) e a âncora das demonstrações (RF-GUI-09).
+            modifier = Modifier.align(Alignment.TopEnd).then(calculatorModifier),
         ) {
             Icon(
                 Icons.Rounded.Calculate,
@@ -268,6 +275,8 @@ fun SourceChips(
                 leadingIcon = {
                     Icon(if (sel) Icons.Rounded.Check else accountIcon(a.type), null, Modifier.size(18.dp))
                 },
+                // RF-GUI-09: o dedo das demonstrações acha a conta e o cartão pelo nome (fora delas, nada muda).
+                modifier = Modifier.demoMark("acc${a.id}"),
             )
         }
         cards.forEach { c ->
@@ -277,6 +286,7 @@ fun SourceChips(
                 onClick = { onSelect(Source.Card(c.id)) },
                 label = { Text(Res.s(R.string.home_card_title, c.name)) },
                 leadingIcon = { Icon(if (sel) Icons.Rounded.Check else Icons.Rounded.CreditCard, null, Modifier.size(18.dp)) },
+                modifier = Modifier.demoMark("card${c.id}"),
             )
         }
     }
@@ -336,8 +346,15 @@ fun DatePickerDialogField(initial: LocalDate?, onDismiss: () -> Unit, onPick: (L
 
 /* ============================ Seletores simples ============================ */
 
+/**
+ * Opções lado a lado (escolha única). [itemModifier]: as demonstrações do "Aprender o Cryo" marcam cada opção para o dedo
+ * (RF-GUI-09); fora delas, nada muda.
+ */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> Segmented(
+    options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier,
+    itemModifier: (Int) -> Modifier = { Modifier },
+) {
     val haptics = rememberHaptics()
     SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
         options.forEachIndexed { i, (value, label) ->
@@ -346,6 +363,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
                 onClick = { if (value != selected) haptics.tick(); onSelect(value) },
                 shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
                 label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = itemModifier(i),
             )
         }
     }
@@ -469,6 +487,16 @@ fun FieldLabel(text: String) {
         text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
     )
+}
+
+/**
+ * RF-GUI-09 (2.0): as cores de um campo de texto "sendo escrito" para as cenas das demonstrações, que não recebem foco
+ * de verdade: o contorno e o nome na cor do tema, como no campo com o cursor.
+ */
+@Composable
+internal fun typingColors(): TextFieldColors {
+    val primary = MaterialTheme.colorScheme.primary
+    return OutlinedTextFieldDefaults.colors(unfocusedBorderColor = primary, unfocusedLabelColor = primary)
 }
 
 fun defaultColor(seed: Int) = Palette.pick(seed)

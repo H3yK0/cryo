@@ -32,6 +32,11 @@ import java.util.Properties
  * apaga a cópia de outro. Os arquivos são gravados num nome provisório e só depois renomeados (a troca é inteira ou
  * nada), e a descrição (`.meta`) só aparece depois que os bytes foram conferidos: uma cópia pela metade nunca é tomada
  * por boa.
+ *
+ * ERR-102 (auditoria do backup 7): apagar é sempre de uma cópia **exata** (a mesma descrição e a mesma [Copy.epoch]),
+ * nunca "a cópia deste arquivo". O "Descartar" de Ajustes ([discard]) passa pela vez do backup
+ * ([AutoBackupRunner.discard]) e, quando chega a vez, só apaga se a cópia ainda for a que a pessoa viu: se um backup a
+ * usou nesse meio-tempo (ou guardou uma mais nova no lugar), nada é apagado e a tela mostra a de agora.
  */
 class BackupRecovery(private val dir: File) {
     /** Uma cópia guardada, já conferida (os bytes batem com a impressão digital guardada junto). */
@@ -52,7 +57,25 @@ class BackupRecovery(private val dir: File) {
         val sha256: String,
         internal val key: String,
         internal val file: String,
+        /**
+         * ERR-102 (auditoria do backup 7): quantas vezes um backup já usou esta cópia desde que o app abriu ([protecting]).
+         * Uma cópia lida antes de um backup começar não é mais "a mesma" depois dele: o backup pode ter falhado de novo e
+         * ela ter voltado a ser a única cópia boa. Fica só na memória (uma confirmação aberta não sobrevive ao app fechado).
+         */
+        internal val epoch: Int = 0,
     )
+
+    /** O resultado de [discard]. */
+    enum class Discard {
+        /** A cópia que a pessoa viu foi apagada. */
+        DONE,
+        /** Ela já tinha saído sozinha (um backup novo foi conferido). */
+        GONE,
+        /** Ela mudou desde que a pessoa a viu (um backup a usou ou guardou outra no lugar): nada foi apagado. */
+        CHANGED,
+        /** Um backup está usando esta cópia agora: nada foi apagado. */
+        IN_USE,
+    }
 
     private val _version = MutableStateFlow(0)
 
@@ -67,20 +90,34 @@ class BackupRecovery(private val dir: File) {
      * A cópia que o backup está usando agora (enquanto grava na nuvem): ela só aparece em Ajustes se sobrar depois
      * (a gravação não terminou, ou o app foi fechado no meio, e aí esta marca, que fica só na memória, já não existe).
      */
-    @PublishedApi @Volatile internal var inFlight: String? = null
+    @Volatile internal var inFlight: String? = null
+        private set
 
-    /** Roda [block] com a cópia de [uri] marcada como em uso ([inFlight]); no fim, a tela confere de novo. */
+    /** ERR-102: quantas vezes cada cópia já foi usada por um backup desde que o app abriu (ver [Copy.epoch]). */
+    private val epochs = HashMap<String, Int>()
+
+    /**
+     * Roda [block] com a cópia de [uri] marcada como em uso ([inFlight]) e numa geração nova (ERR-102: uma confirmação
+     * de descarte aberta antes disso já não vale para ela); no fim, a tela confere de novo.
+     */
     inline fun <T> protecting(uri: String, block: () -> T): T {
-        inFlight = keyFor(uri)
+        begin(keyFor(uri))
         try {
             return block()
         } finally {
-            inFlight = null
-            bump()
+            end()
         }
     }
 
-    @PublishedApi internal fun bump() { _version.value++ }
+    @PublishedApi @Synchronized internal fun begin(key: String) {
+        inFlight = key
+        epochs[key] = (epochs[key] ?: 0) + 1
+    }
+
+    @PublishedApi @Synchronized internal fun end() {
+        inFlight = null
+        _version.value++
+    }
 
     /** As cópias que Ajustes oferece: todas as conferidas, menos a que um backup está usando neste momento. */
     fun offered(): List<Copy> = all().filter { it.key != inFlight }
@@ -112,7 +149,7 @@ class BackupRecovery(private val dir: File) {
             n++
         } while (file.exists())
         writeDurably(file, bytes)
-        val copy = Copy(uri, name, at, base, bytes.size, sha256(bytes), key, file.name)
+        val copy = Copy(uri, name, at, base, bytes.size, sha256(bytes), key, file.name, epochs[key] ?: 0)
         try {
             // Conferida no disco antes de valer: só então a descrição aparece (e a cópia passa a existir).
             if (bytes(copy) == null) throw IOException("recovery check")
@@ -137,12 +174,33 @@ class BackupRecovery(private val dir: File) {
         return copy
     }
 
-    /** Apaga a cópia deste arquivo da nuvem (a descrição primeiro: dali em diante ela não existe mais). */
+    /**
+     * O backup apaga a cópia que ele mesmo está usando (ela voltou para a nuvem, ou o backup novo foi conferido, ou ela
+     * sobrou de uma substituição que já terminou). ERR-102: só se ela ainda for exatamente [c] (a descrição e a geração);
+     * devolve se apagou. A descrição sai primeiro: dali em diante ela não existe mais.
+     */
     @Synchronized
-    fun remove(uri: String) = removeKey(keyOf(uri))
+    fun remove(c: Copy): Boolean {
+        if (describe(c.key) != c) return false
+        removeKey(c.key)
+        return true
+    }
 
+    /**
+     * ERR-102 (auditoria do backup 7): o "Descartar" de Ajustes. Apaga só a cópia exata que a pessoa viu, e nunca a que um
+     * backup está usando agora. Antes, apagava "a cópia deste arquivo": com a confirmação aberta quando o backup
+     * automático começava, apagava a cópia que protegia aquela gravação (se a nuvem falhasse, não havia mais o que
+     * devolver) ou uma cópia mais nova que tinha tomado o lugar da que a pessoa viu. Chame pelo
+     * [AutoBackupRunner.discard], que espera a vez do backup.
+     */
     @Synchronized
-    fun remove(c: Copy) = removeKey(c.key)
+    fun discard(c: Copy): Discard {
+        if (inFlight == c.key) return Discard.IN_USE
+        val now = describe(c.key) ?: return Discard.GONE
+        if (now != c) return Discard.CHANGED
+        removeKey(c.key)
+        return Discard.DONE
+    }
 
     private fun removeKey(key: String) {
         val meta = File(dir, key + META)
@@ -152,9 +210,13 @@ class BackupRecovery(private val dir: File) {
         if (had) _version.value++
     }
 
-    private fun load(key: String): Copy? = runCatching {
+    /** A cópia conferida: a descrição e os bytes batendo com ela. */
+    private fun load(key: String): Copy? = describe(key)?.takeIf { bytes(it) != null }
+
+    /** Só a descrição guardada (sem conferir os bytes), com a geração de agora. */
+    private fun describe(key: String): Copy? = runCatching {
         val p = Properties().apply { File(dir, key + META).reader(Charsets.UTF_8).use { load(it) } }
-        val copy = Copy(
+        Copy(
             uri = p.getProperty("uri") ?: return null,
             name = p.getProperty("name").orEmpty(),
             savedAt = p.getProperty("savedAt")?.toLongOrNull() ?: return null,
@@ -163,8 +225,8 @@ class BackupRecovery(private val dir: File) {
             sha256 = p.getProperty("sha256") ?: return null,
             key = key,
             file = p.getProperty("file")?.takeIf { it.startsWith("$key-") && !it.contains('/') } ?: return null,
+            epoch = epochs[key] ?: 0,
         )
-        copy.takeIf { bytes(it) != null }
     }.getOrNull()
 
     /** Grava num nome provisório, força a ida ao disco e só então troca pelo nome de verdade (inteiro ou nada). */

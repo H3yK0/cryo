@@ -42,7 +42,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.PlayCircle
+import io.github.h3yk0.cryo.ui.learn.LessonDemos
 import io.github.h3yk0.cryo.R
+import io.github.h3yk0.cryo.ui.theme.CryoTheme
 import io.github.h3yk0.cryo.domain.GuideFacts
 import io.github.h3yk0.cryo.domain.GuideLevel
 import io.github.h3yk0.cryo.domain.GuideLog
@@ -130,9 +136,11 @@ fun LearnScreen() {
                         )
                         SettingsGroup {
                             Lesson.entries.filter { it.level == level }.forEach { l ->
-                                LessonRow(l, done = GuidePlanner.known(l, facts, log)) {
+                                val demo = LessonDemos.has(l)
+                                LessonRow(l, done = GuidePlanner.known(l, facts, log), demo = demo) {
                                     c.guide.markSeen(l)
-                                    showLesson(l, nav, spots)
+                                    // RF-GUI-11 (2.0): a lição abre a demonstração; sem ela, a tela da lição com o destaque.
+                                    if (demo) nav.go(Routes.learnDemo(l)) else showLesson(l, nav, spots)
                                 }
                             }
                         }
@@ -143,20 +151,36 @@ fun LearnScreen() {
     }
 }
 
+/**
+ * Uma lição da lista. O que a pessoa já conhece leva a marca no canto do ícone (e "Feito" para o leitor de tela); a
+ * lição com demonstração (RF-GUI-09) tem o ▶ no fim, e o leitor de tela diz "toque duas vezes para ver a demonstração".
+ */
 @Composable
-private fun LessonRow(l: Lesson, done: Boolean, onClick: () -> Unit) {
+private fun LessonRow(l: Lesson, done: Boolean, demo: Boolean, onClick: () -> Unit) {
     val state = if (done) Res.s(R.string.learn_done) else ""
+    val watch = Res.s(R.string.learn_watch_demo)
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick)
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClickLabel = if (demo) watch else null, onClick = onClick)
             .semantics(mergeDescendants = true) { if (done) stateDescription = state }
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LessonIcon(l, 40.dp)
+        Box {
+            LessonIcon(l, 40.dp)
+            if (done) {
+                // A marca de "já conhece" no canto do ícone, com um aro da cor do cartão para se destacar dele.
+                Box(
+                    Modifier.align(Alignment.BottomEnd).offset(x = 5.dp, y = 5.dp).size(20.dp)
+                        .background(CryoTheme.depth.card, CircleShape).padding(1.5.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxSize()) }
+            }
+        }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(Res.s(l.titleRes()), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             Text(Res.s(l.textRes(LocalSettings.current.barWrites)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (done) Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        if (demo) Icon(Icons.Rounded.PlayCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
     }
 }

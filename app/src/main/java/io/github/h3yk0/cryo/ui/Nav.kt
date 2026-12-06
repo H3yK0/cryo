@@ -172,11 +172,14 @@ object Routes {
     const val FESTIVE = "settings/festive"
     const val PROFILE = "profile"
     const val LEARN = "learn"
+    /** RF-GUI-09 (2.0, LA5): a demonstração de uma lição (o nome da `Lesson`). */
+    const val LEARN_DEMO = "learn/demo/{lesson}"
     const val IMPORTS = "imports"
 
     /** RF-EXT-12: [month] em AAAAMM (0 = o mês de hoje). */
     fun txs(category: Long = 0, month: Int = 0, out: Boolean = false) = "txs?category=$category&month=$month&out=$out"
     fun plan(tab: Int = 0, owed: Boolean = false) = "plan?tab=$tab" + if (owed) "&side=1" else ""
+    fun learnDemo(l: io.github.h3yk0.cryo.domain.Lesson) = "learn/demo/${l.name}"
     /**
      * [invoice]: a fatura (AAAAMM) em que a compra do cartão entra (RF-CAR-12); 0 = a da data. [preset]: a compra simulada
      * que o formulário começa preenchendo (RF-SIM-03).
@@ -201,30 +204,48 @@ object Routes {
     fun import(account: Long = 0, card: Long = 0) = "import?account=$account&card=$card"
 }
 
-class Navigator(private val nav: NavHostController) {
-    fun go(route: String) = nav.navigate(route) { launchSingleTop = true }
-    fun back() { nav.popBackStack() }
+/**
+ * Leva de uma tela a outra. Sem controlador ([None]) não leva a lugar nenhum: é o das cenas das demonstrações
+ * (RF-GUI-09), em que as peças de verdade aparecem, mas nada se abre (o palco fica com todos os toques).
+ */
+class Navigator(private val nav: NavHostController?) {
+    fun go(route: String) { nav?.navigate(route) { launchSingleTop = true } }
+    fun back() { nav?.popBackStack() }
     /** Troca de aba pela barra inferior (lembra onde a pessoa estava). */
-    fun tab(route: String) = nav.navigate(route) {
-        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+    fun tab(route: String) {
+        val n = nav ?: return
+        n.navigate(route) {
+            popUpTo(n.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
 
     /** Abre uma aba já num ponto específico (ex.: Planejar > Metas), sem restaurar o estado antigo. */
-    fun open(route: String) = nav.navigate(route) {
-        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
+    fun open(route: String) {
+        val n = nav ?: return
+        n.navigate(route) {
+            popUpTo(n.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+        }
     }
 
     /**
      * Volta para o Início fechando o que estiver aberto por cima, **sem guardar para restaurar**. (O [tab] para o Início
      * guardaria as telas fechadas e as reabriria em seguida: é assim que a aba "lembra onde a pessoa estava".)
      */
-    fun home() { nav.popBackStack(nav.graph.findStartDestination().id, inclusive = false) }
+    fun home() {
+        val n = nav ?: return
+        n.popBackStack(n.graph.findStartDestination().id, inclusive = false)
+    }
 
     /** Escolhe sozinho: rotas de aba abrem como aba; o resto empilha uma tela nova. */
     fun smart(route: String) = if (route.startsWith("plan") || route.startsWith("txs")) open(route) else go(route)
+
+    companion object {
+        /** O que não leva a lugar nenhum (as cenas das demonstrações). */
+        val None = Navigator(null)
+    }
 }
 
 val LocalNav = staticCompositionLocalOf<Navigator> { error("Navigator ausente") }
@@ -326,9 +347,12 @@ fun CryoRoot(openOnStart: String?) {
             Routes.HEALTH -> GuideCount.HEALTH
             Routes.RECURRING -> GuideCount.RECURRING
             Routes.IMPORT -> GuideCount.IMPORT
+            // 2.0 (RF-GUI-12): Simular compras (pelo atalho do Início ou pelo bloco de Planejar).
+            Routes.SIMULATE -> GuideCount.SIMULATE
             else -> null
         }?.let(c::guideCount)
     }
+    val guideCounter: (String) -> Unit = remember(c) { { key -> c.guideCount(key) } }
     val guidePlace = when (currentPattern) {
         Routes.HOME -> GuidePlace.HOME
         Routes.TXS -> GuidePlace.TXS
@@ -354,6 +378,7 @@ fun CryoRoot(openOnStart: String?) {
         LocalNav provides navigator,
         io.github.h3yk0.cryo.ui.components.LocalTabSwipe provides swipe,
         io.github.h3yk0.cryo.ui.components.LocalGuideSpots provides guideSpots,
+        io.github.h3yk0.cryo.ui.components.LocalGuideCount provides guideCounter,
         io.github.h3yk0.cryo.ui.components.LocalFabLift provides fabLift,
     ) {
         Scaffold(
@@ -530,6 +555,9 @@ fun CryoRoot(openOnStart: String?) {
                 composable(Routes.SETTINGS) { SettingsScreen() }
                 composable(Routes.PROFILE) { io.github.h3yk0.cryo.ui.screens.ProfileScreen() }
                 composable(Routes.LEARN) { io.github.h3yk0.cryo.ui.screens.LearnScreen() }
+                composable(Routes.LEARN_DEMO, arguments = listOf(navArgument("lesson") { type = NavType.StringType })) { e ->
+                    io.github.h3yk0.cryo.ui.learn.LessonDemoScreen(e.arguments?.getString("lesson").orEmpty())
+                }
                 composable(Routes.AUTO_BACKUP) { AutoBackupScreen() }
                 composable(
                     Routes.IMPORT,
@@ -576,6 +604,7 @@ fun CryoRoot(openOnStart: String?) {
             io.github.h3yk0.cryo.ui.components.GuideHost(
                 guidePlace, ready = ledger != null, blocked = askReminder,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = pad.calculateBottomPadding()),
+                hasDemo = io.github.h3yk0.cryo.ui.learn.LessonDemos::has,
             )
           }
         }
@@ -602,7 +631,13 @@ private val MIC_RISE = 22.dp
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VoiceTabBar(currentPattern: String?, navigator: Navigator, onListen: () -> Unit, onType: () -> Unit, writes: Boolean = false) {
+internal fun VoiceTabBar(
+    currentPattern: String?, navigator: Navigator?, onListen: () -> Unit, onType: () -> Unit, writes: Boolean = false,
+    // RF-GUI-09: as demonstrações do "Aprender o Cryo" desenham a mesma barra (sem [navigator]: a cena não navega) e marcam
+    // as abas e o botão do meio para o dedo.
+    tabModifier: (Int) -> Modifier = { Modifier },
+    micModifier: Modifier = Modifier,
+) {
     val d = CryoTheme.depth
     val haptics = rememberHaptics()
     Box(Modifier.fillMaxWidth()) {
@@ -615,8 +650,9 @@ private fun VoiceTabBar(currentPattern: String?, navigator: Navigator, onListen:
             tabs.forEachIndexed { i, t ->
                 if (i == 2) Spacer(Modifier.weight(1f))
                 NavigationBarItem(
+                    modifier = tabModifier(i),
                     selected = currentPattern == t.pattern,
-                    onClick = { if (currentPattern != t.pattern) haptics.tick(); navigator.tab(t.route) },
+                    onClick = { if (currentPattern != t.pattern) haptics.tick(); navigator?.tab(t.route) },
                     icon = { Icon(t.icon, null) },
                     label = { io.github.h3yk0.cryo.ui.components.CappedFontScale { Text(stringResource(t.label), maxLines = 1, softWrap = false) } },
                 )
@@ -632,6 +668,7 @@ private fun VoiceTabBar(currentPattern: String?, navigator: Navigator, onListen:
         Box(
             Modifier.align(Alignment.TopCenter)
                 .size(68.dp)
+                .then(micModifier)
                 .guideTarget(Lesson.VOICE)
                 .pressScale(interaction, 0.92f)
                 .raised(CircleShape, primary, shadowColor = primary.copy(alpha = 0.42f), glow = 14.dp)

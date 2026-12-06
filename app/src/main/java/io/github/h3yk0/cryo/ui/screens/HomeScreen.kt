@@ -291,7 +291,7 @@ private val NUMBER_BLOCKS = setOf("mes", "blocos", "recentes")
  * tela lê "Abrir os avisos" (e quantos são novos).
  */
 @Composable
-private fun InboxBell(unseen: Int, newInsight: Boolean, onClick: () -> Unit) {
+internal fun InboxBell(unseen: Int, newInsight: Boolean, onClick: () -> Unit) {
     val desc = if (unseen > 0) Res.s(R.string.inbox_open_count, Num.int(unseen.toLong())) else Res.s(R.string.inbox_open)
     IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = desc }) {
         BadgedBox(
@@ -451,22 +451,25 @@ private fun homeTiles(l: Ledger, nav: io.github.h3yk0.cryo.ui.Navigator, hide: B
 /** RF-INI-21: quantas movimentações recentes o Início mostra (o resto fica no Extrato). */
 private const val MAX_ROWS = 4
 
-/** RF-INI-12: as ações mais usadas, na ordem do dia a dia. "Fatura" só aparece com cartão. */
-private fun homeShortcuts(l: Ledger, nav: io.github.h3yk0.cryo.ui.Navigator, onShopping: (() -> Unit)?): List<ShortcutItem> = listOfNotNull(
-    ShortcutItem(Res.s(R.string.home_shortcut_new), Icons.Rounded.Add) { nav.go(Routes.txNew()) },
+/**
+ * RF-INI-12: as ações mais usadas, na ordem do dia a dia. "Fatura" só aparece com cartão. Sem [nav] (as demonstrações do
+ * "Aprender o Cryo", RF-GUI-09), os atalhos são só o desenho.
+ */
+internal fun homeShortcuts(l: Ledger, nav: io.github.h3yk0.cryo.ui.Navigator?, onShopping: (() -> Unit)?): List<ShortcutItem> = listOfNotNull(
+    ShortcutItem(Res.s(R.string.home_shortcut_new), Icons.Rounded.Add) { nav?.go(Routes.txNew()) },
     // RF-SIM-04: "Simular" logo depois de "Lançar" (pedido do Hanry: a simulação "pode assumir protagonismo na tela inicial").
-    ShortcutItem(Res.s(R.string.home_shortcut_simulate), Icons.Rounded.Calculate) { nav.go(Routes.SIMULATE) },
-    ShortcutItem(Res.s(R.string.home_shortcut_import), Icons.Rounded.UploadFile) { nav.go(Routes.import()) },
-    ShortcutItem(Res.s(R.string.home_shortcut_transfer), Icons.Rounded.SwapHoriz) { nav.go(Routes.txNew(TxType.TRANSFER)) },
+    ShortcutItem(Res.s(R.string.home_shortcut_simulate), Icons.Rounded.Calculate) { nav?.go(Routes.SIMULATE) },
+    ShortcutItem(Res.s(R.string.home_shortcut_import), Icons.Rounded.UploadFile) { nav?.go(Routes.import()) },
+    ShortcutItem(Res.s(R.string.home_shortcut_transfer), Icons.Rounded.SwapHoriz) { nav?.go(Routes.txNew(TxType.TRANSFER)) },
     // RF-AVI-10: "Vou às compras" (o modo compras ao vivo).
     onShopping?.let { ShortcutItem(Res.s(R.string.home_shortcut_shopping), Icons.Rounded.ShoppingCart, onClick = it) },
     l.activeCards.takeIf { it.isNotEmpty() }?.let { cards ->
-        ShortcutItem(Res.s(R.string.home_shortcut_invoice), Icons.Rounded.CreditCard) { if (cards.size == 1) nav.go(Routes.card(cards.single().id)) else nav.go(Routes.WALLET) }
+        ShortcutItem(Res.s(R.string.home_shortcut_invoice), Icons.Rounded.CreditCard) { if (cards.size == 1) nav?.go(Routes.card(cards.single().id)) else nav?.go(Routes.WALLET) }
     },
-    ShortcutItem(Res.s(R.string.home_shortcut_bills), Icons.Rounded.EventRepeat) { nav.open(Routes.plan(1)) },
-    ShortcutItem(Res.s(R.string.home_shortcut_goals), Icons.Rounded.Savings) { nav.open(Routes.plan(2)) },
-    ShortcutItem(Res.s(R.string.home_shortcut_budgets), Icons.Rounded.PieChart) { nav.open(Routes.plan(0)) },
-    ShortcutItem(Res.s(R.string.home_shortcut_debts), Icons.Rounded.RequestQuote) { nav.open(Routes.plan(4)) },
+    ShortcutItem(Res.s(R.string.home_shortcut_bills), Icons.Rounded.EventRepeat) { nav?.open(Routes.plan(1)) },
+    ShortcutItem(Res.s(R.string.home_shortcut_goals), Icons.Rounded.Savings) { nav?.open(Routes.plan(2)) },
+    ShortcutItem(Res.s(R.string.home_shortcut_budgets), Icons.Rounded.PieChart) { nav?.open(Routes.plan(0)) },
+    ShortcutItem(Res.s(R.string.home_shortcut_debts), Icons.Rounded.RequestQuote) { nav?.open(Routes.plan(4)) },
 )
 
 private fun fmt(v: Long, hide: Boolean) = if (hide) Money.HIDDEN else Money.format(v)
@@ -483,7 +486,7 @@ fun invoiceStatusText(st: InvoiceStatus, due: java.time.LocalDate, l: Ledger): S
 
 /** RF-INI-02/03: o saldo em contas, o maior número da tela, e o patrimônio logo abaixo (toque leva à Carteira). */
 @Composable
-private fun BalanceBlock(
+internal fun BalanceBlock(
     l: Ledger, onClick: () -> Unit,
     health: io.github.h3yk0.cryo.domain.engine.Health? = null, onHealth: () -> Unit = {},
 ) {

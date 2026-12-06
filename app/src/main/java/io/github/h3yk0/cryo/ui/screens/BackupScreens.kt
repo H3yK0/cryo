@@ -392,8 +392,15 @@ fun AutoBackupScreen() {
             onConfirm = {
                 discarding = null
                 c.safely {
-                    withContext(Dispatchers.IO) { c.backupRecovery.remove(copy) }
-                    c.message(Res.s(R.string.backup_recovery_discarded))
+                    // ERR-102 (auditoria do backup 7): pela vez do backup, e só a cópia exata que a pessoa viu. Se um backup a
+                    // usou nesse meio-tempo (ou guardou outra no lugar), nada é apagado e o cartão mostra a de agora.
+                    c.message(
+                        when (c.backupRunner.discard(copy)) {
+                            BackupRecovery.Discard.DONE -> Res.s(R.string.backup_recovery_discarded)
+                            BackupRecovery.Discard.GONE -> Res.s(R.string.backup_recovery_gone)
+                            BackupRecovery.Discard.CHANGED, BackupRecovery.Discard.IN_USE -> Res.s(R.string.backup_recovery_changed)
+                        },
+                    )
                 }
             },
             onDismiss = { discarding = null },
@@ -415,7 +422,7 @@ fun AutoBackupScreen() {
         when (val check = p.check) {
             is PlaceCheck.HasBackup -> ExistingBackupDialog(
                 check.found, p.t, overwrites = p.overwrites && check.atRisk,
-                replaceMode = p.t == BackupTarget.FOLDER && p.overwrites, side = check.side,
+                replaceMode = p.t == BackupTarget.FOLDER && p.overwrites, side = check.side, sideLocked = check.sideLocked,
                 onRestore = {
                     pending = null
                     running = true
@@ -620,9 +627,10 @@ fun ExistingBackupDialog(
     onKeep: () -> Unit,
     onCancel: () -> Unit,
     side: String? = null,
+    sideLocked: Boolean = false,
 ) {
     BasicAlertDialog(onDismissRequest = onCancel) {
-        ExistingBackupContent(found, target, overwrites, replaceMode, onRestore, onKeep, onCancel, side)
+        ExistingBackupContent(found, target, overwrites, replaceMode, onRestore, onKeep, onCancel, side, sideLocked)
     }
 }
 
@@ -639,6 +647,8 @@ fun ExistingBackupContent(
     onCancel: () -> Unit,
     /** ERR-097 (auditoria do backup 6): o backup veio do arquivo ao lado de um cryo-backup.json danificado (o nome dele). */
     side: String? = null,
+    /** ERR-103 (auditoria do backup 7): o cryo-backup.json está trancado com outra senha (não danificado): o aviso fica. */
+    sideLocked: Boolean = false,
 ) {
     val keepLabel = if (overwrites) Res.s(R.string.backup_substituir_pelos_dados_deste) else Res.s(R.string.backup_continuar_sem_restaurar)
     Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -652,7 +662,9 @@ fun ExistingBackupContent(
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
             Text(
-                if (side != null) Res.s(R.string.backup_side_found, BackupPolicy.SINGLE_NAME, side)
+                if (side != null) {
+                    Res.s(if (sideLocked) R.string.backup_side_found_locked else R.string.backup_side_found, BackupPolicy.SINGLE_NAME, side)
+                }
                 else (if (target == BackupTarget.FOLDER) Res.s(R.string.backup_esta_pasta) else Res.s(R.string.backup_este_arquivo)) +
                     Res.s(R.string.backup_ja_tem_backup_cryo),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

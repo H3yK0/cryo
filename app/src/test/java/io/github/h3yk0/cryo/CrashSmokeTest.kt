@@ -76,8 +76,15 @@ import io.github.h3yk0.cryo.domain.WidgetConfig
 import io.github.h3yk0.cryo.ui.components.ArrangeGroup
 import io.github.h3yk0.cryo.ui.components.ArrangeSheet
 import io.github.h3yk0.cryo.ui.widget.WidgetConfigScreen
+import io.github.h3yk0.cryo.domain.Lesson
+import io.github.h3yk0.cryo.ui.learn.DemoState
+import io.github.h3yk0.cryo.ui.learn.LessonDemoScreen
+import io.github.h3yk0.cryo.ui.learn.LessonDemos
+import io.github.h3yk0.cryo.ui.learn.demoStateForTests
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -90,7 +97,8 @@ import org.robolectric.annotation.GraphicsMode
  * RNF-EST-01 (1.7, LA1 da 1.7): nenhuma tela fecha nem trava. Cada teste abre **todas** as telas do app, uma de cada vez,
  * numa situação difícil (sem dado nenhum, com os dados de exemplo, com os valores escondidos, no escuro, em árabe, com a
  * fonte em 200%), rola até o fim (o que está fora da tela só é desenhado ao rolar) e falha dizendo qual tela quebrou.
- * As telas de detalhe também abrem com um código que não existe (o aviso de uma conta já apagada, por exemplo).
+ * As telas de detalhe também abrem com um código que não existe (o aviso de uma conta já apagada, por exemplo). As
+ * demonstrações do "Aprender o Cryo" (2.0, RF-GUI-09) passam pelo instante de cada passo e pelo fim.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -102,10 +110,16 @@ class CrashSmokeTest {
     private val day = LocalDate.now()
     private val base = AppSettings(onboardingDone = true, dynamicColor = false, userName = "Marina")
 
+    /** A demonstração que está na tela (parada: quem anda pela linha do tempo é o teste). */
+    private var demoState: DemoState? = null
+
     @Before fun setUp() {
         io.github.h3yk0.cryo.domain.engine.EngineRunner.inline = true
+        demoStateForTests = { it.playing = false; demoState = it }
         c = AppContainer(ApplicationProvider.getApplicationContext())
     }
+
+    @After fun tearDown() { demoStateForTests = null }
 
     private fun seed() {
         runBlocking {
@@ -143,7 +157,7 @@ class CrashSmokeTest {
         val bill = s.bills.firstOrNull()?.id ?: missing
         val tx = s.txs.firstOrNull()?.id ?: missing
         val cat = s.categories.firstOrNull()?.id ?: missing
-        return listOf(
+        val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
             "inicio" to { HomeScreen() },
             "central de avisos" to { InboxScreen() },
             "extrato" to { TransactionsScreen(null) },
@@ -270,6 +284,11 @@ class CrashSmokeTest {
                 io.github.h3yk0.cryo.ui.theme.CryoThemeFor(io.github.h3yk0.cryo.ui.theme.ThemeChoice.Preset(io.github.h3yk0.cryo.ui.theme.ThemeColor.GRAFITE), dark = false) { HomeScreen() }
             },
         )
+        // RF-GUI-09 (2.0): as demonstrações do "Aprender o Cryo" e um atalho antigo, com o nome de uma lição que não
+        // existe (a tela volta sozinha).
+        val demos: List<Pair<String, @Composable () -> Unit>> =
+            Lesson.entries.filter(LessonDemos::has).map { l -> "demonstração ${l.name}" to @Composable { LessonDemoScreen(l.name) } }
+        return screens + demos + listOf<Pair<String, @Composable () -> Unit>>("demonstração que não existe" to { LessonDemoScreen("NAO_EXISTE") })
     }
 
     /** As datas festivas ligadas só nesta tela (o TestApp as desliga), num dia de festa. */
@@ -293,11 +312,22 @@ class CrashSmokeTest {
                 }
             }
         }
+        var demos = 0
         for (i in list.indices) {
             val name = list[i].first
             try {
+                demoState = null
                 rule.runOnUiThread { index.intValue = i }
                 rule.waitForIdle()
+                // RF-GUI-09: a demonstração no instante que resume cada passo e no fim (a linha do tempo inteira, de 100
+                // em 100 ms, fica com o LessonDemoTest).
+                demoState?.let { d ->
+                    demos++
+                    for (t in d.demo.steps.map { it.still } + d.demo.total) {
+                        rule.runOnUiThread { d.jump(t); if (t < d.demo.total) d.playing = false }
+                        rule.waitForIdle()
+                    }
+                }
                 // O que fica fora da tela só é desenhado ao rolar: rola cada lista até o fim. Rolar a primeira pode tirar a
                 // segunda da tela (a fileira de atalhos do Início): por isso a lista é buscada de novo a cada vez.
                 for (k in 0 until 3) {
@@ -314,6 +344,8 @@ class CrashSmokeTest {
                 throw AssertionError("A tela \"$name\" quebrou: ${e::class.simpleName}: ${e.message}", e)
             }
         }
+        // Cada demonstração abriu de verdade (e o atalho antigo, não).
+        assertEquals(Lesson.entries.count(LessonDemos::has), demos)
     }
 
     @Test fun semDadoNenhum() = openAll(base)
