@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ import io.github.h3yk0.cryo.ui.Navigator
 import io.github.h3yk0.cryo.ui.components.LocalContainer
 import io.github.h3yk0.cryo.ui.components.LocalSettings
 import io.github.h3yk0.cryo.ui.screens.AutoBackupScreen
+import io.github.h3yk0.cryo.ui.screens.SettingsScreen
 import io.github.h3yk0.cryo.ui.theme.CryoTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -107,7 +109,7 @@ class BackupFlowTest {
         rule.waitUntil(10_000) { (c.repo.snapshot.value?.txs?.size ?: 0) > 50 }
     }
 
-    private fun show() {
+    private fun show(screen: @Composable () -> Unit = { AutoBackupScreen() }) {
         rule.setContent {
             CryoTheme(mode = ThemeMode.LIGHT, dynamicColor = false) {
                 val nav = rememberNavController()
@@ -117,7 +119,7 @@ class BackupFlowTest {
                     LocalContainer provides c, LocalSettings provides settings, LocalNav provides navigator,
                     LocalActivityResultRegistryOwner provides owner,
                 ) {
-                    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) { AutoBackupScreen() }
+                    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) { screen() }
                 }
             }
         }
@@ -445,6 +447,56 @@ class BackupFlowTest {
     }
 
     private fun kept(uri: Uri): ByteArray? = c.backupRecovery.find(uri.toString())?.let { c.backupRecovery.bytes(it) }
+
+    /** Rola a lista até o texto (os itens fora da tela não estão na árvore). */
+    private fun scrollToText(t: String) {
+        rule.waitUntil(10_000) { rule.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(t))
+        rule.waitForIdle()
+    }
+
+    /**
+     * ERR-107 (a revisão de todos os pontos de gravação pela regra única, REC-03): o backup salvo à mão em Ajustes, e a
+     * planilha, só dizem que salvaram depois de lidos de volta, inteiros e iguais. Antes, uma gravação que parava no meio
+     * sem erro nenhum (o app da nuvem aceitou tudo e guardou só a metade) mostrava "Backup salvo", e a pessoa ficava com
+     * um backup quebrado achando que tinha um bom. O arquivo pela metade (o começo do que foi gravado) sai.
+     */
+    @Test fun backupSalvoAMaoSoDizSalvoDepoisDeLerDeVolta() {
+        show { SettingsScreen() }
+        val (said, job) = listen()
+        try {
+            answerFile = doc("meu-backup.json")
+            TestDocsProvider.halfWrites = 1
+            scrollToText("Salvar uma cópia agora")
+            rule.onNodeWithText("Salvar uma cópia agora").performClick()
+            rule.waitUntil(10_000) { said.isNotEmpty() }
+            assertEquals(listOf("Não foi possível salvar o arquivo"), said.toList())
+            TestDocsProvider.settleAll()
+            assertFalse("o backup pela metade não fica na pasta com cara de bom", File(dir, "meu-backup.json").exists())
+
+            // De novo, inteiro: aí sim, e o arquivo abre com tudo.
+            said.clear()
+            rule.onNodeWithText("Salvar uma cópia agora").performClick()
+            rule.waitUntil(10_000) { said.isNotEmpty() }
+            assertEquals(listOf("Backup salvo"), said.toList())
+            assertEquals(txCount(), Backup.import(File(dir, "meu-backup.json").readText()).snapshot.txs.size)
+
+            // A planilha também só diz que exportou com o arquivo inteiro.
+            said.clear()
+            answerFile = doc("planilha.csv")
+            TestDocsProvider.halfWrites = 1
+            scrollToText("Exportar planilha (CSV)")
+            rule.onNodeWithText("Exportar planilha (CSV)").performClick()
+            rule.waitUntil(10_000) { said.isNotEmpty() }
+            assertEquals(listOf("Não foi possível salvar o arquivo"), said.toList())
+            said.clear()
+            rule.onNodeWithText("Exportar planilha (CSV)").performClick()
+            rule.waitUntil(10_000) { said.isNotEmpty() }
+            assertEquals(listOf("Planilha exportada"), said.toList())
+        } finally {
+            job.cancel()
+        }
+    }
 
     /**
      * ERR-104 (reauditoria do backup 10): enquanto este celular substituía o backup da nuvem, outro celular gravou o dele

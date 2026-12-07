@@ -519,6 +519,28 @@ object SafFiles {
         out.use { it.write(bytes); it.flush() }
     }
 
+    /**
+     * ERR-107: grava [bytes] num arquivo que a pessoa escolheu (o backup salvo à mão, a planilha, a cópia guardada salva em
+     * outro lugar) e só devolve true depois de ler de volta e achar o arquivo inteiro e igual: uma gravação que para no
+     * meio sem erro nenhum não pode dizer que salvou (e uma inteira é sucesso, mesmo se o app de arquivos respondeu com
+     * erro depois). Se não ficou inteiro e o que está lá é vazio ou só o começo do que foi gravado (a prova, pelo
+     * conteúdo, de que é a gravação que acabou de falhar), o arquivo pela metade sai, para não ficar um backup quebrado
+     * com cara de bom; outro conteúdo, ou sem dar para ler, fica como está.
+     */
+    fun writeConfirmed(resolver: ContentResolver, uri: Uri, bytes: ByteArray): Boolean {
+        runCatching { writeBytes(resolver, uri, bytes) }
+        val back = try {
+            readBytes(resolver, uri, bytes.size)
+        } catch (e: Exception) {
+            return false
+        }
+        if (back != null && back.contentEquals(bytes)) return true
+        if (back != null && (BackupPolicy.isBlank(back) || BackupPolicy.isStrictPrefix(back, bytes))) {
+            runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+        }
+        return false
+    }
+
     /** O texto do arquivo, ou null se não abriu ou é maior que um backup pode ser (um arquivo enorme não estoura a memória). */
     fun read(resolver: ContentResolver, uri: Uri): String? =
         readBytes(resolver, uri, Backup.MAX_BYTES)?.toString(Charsets.UTF_8)

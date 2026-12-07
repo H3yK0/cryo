@@ -36,11 +36,34 @@ class TestDocsProvider : DocumentsProvider() {
         @Volatile var truncateFails = 0
         @Volatile var truncateFailsOnly: String? = null
 
+        /**
+         * ERR-107: a gravação que para no meio **sem erro nenhum** (o app da nuvem aceitou tudo e guardou só a metade): as
+         * próximas [halfWrites] aberturas para gravar deixam no arquivo só a primeira metade do que for gravado. A metade
+         * chega ao arquivo na próxima vez que ele for aberto (ou com [settleAll]), como quando o app termina de enviar.
+         */
+        @Volatile var halfWrites = 0
+        private val pending = java.util.concurrent.ConcurrentHashMap<File, File>()
+
+        /** Faz chegar aos arquivos as gravações pela metade que ainda não chegaram ([halfWrites]). */
+        fun settleAll() {
+            pending.keys.toList().forEach(::settle)
+        }
+
+        private fun settle(f: File) {
+            val tmp = pending.remove(f) ?: return
+            val all = tmp.readBytes()
+            f.writeBytes(all.copyOf(all.size / 2))
+            tmp.delete()
+        }
+
         fun install(folder: File) {
             dir = folder.also { it.mkdirs() }
             failWrites = false
             truncateFails = 0
             truncateFailsOnly = null
+            halfWrites = 0
+            pending.values.forEach { it.delete() }
+            pending.clear()
             val info = ProviderInfo().apply {
                 authority = AUTHORITY
                 exported = true
@@ -85,6 +108,14 @@ class TestDocsProvider : DocumentsProvider() {
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
         val f = file(documentId)
         if (!f.parentFile!!.isDirectory) throw FileNotFoundException(documentId)
+        settle(f)
+        if (mode.contains('w') && halfWrites > 0) {
+            halfWrites--
+            if (!f.exists() || mode.contains('t')) f.writeBytes(ByteArray(0))
+            val tmp = File.createTempFile("meia-", ".tmp", dir.parentFile)
+            pending[f] = tmp
+            return ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.parseMode("wt"))
+        }
         if (failWrites && mode.contains('w')) return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
         if (mode.contains('w') && truncateFails > 0 && (truncateFailsOnly == null || f.name == truncateFailsOnly)) {
             truncateFails--
@@ -105,6 +136,7 @@ class TestDocsProvider : DocumentsProvider() {
     }
 
     override fun deleteDocument(documentId: String) {
+        pending.remove(file(documentId))?.delete() // a metade que ainda não tinha chegado vai junto
         if (!file(documentId).delete()) throw FileNotFoundException(documentId)
     }
 

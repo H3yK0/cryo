@@ -185,14 +185,9 @@ fun AutoBackupScreen() {
         savingCopy = null
         if (dest != null && from != null) c.safely {
             val bytes = withContext(Dispatchers.IO) { c.backupRecovery.find(from)?.let { c.backupRecovery.bytes(it) } }
-            val ok = bytes != null && withContext(Dispatchers.IO) {
-                runCatching {
-                    SafFiles.writeBytes(ctx.contentResolver, dest, bytes)
-                    // ERR-104 (reauditoria do backup 10): a cópia salva em outro lugar só conta depois de lida de volta,
-                    // inteira e igual (uma gravação que para no meio sem erro nenhum não pode dizer "Cópia salva").
-                    SafFiles.readBytes(ctx.contentResolver, dest, Backup.MAX_BYTES)?.contentEquals(bytes) == true
-                }.getOrDefault(false)
-            }
+            // ERR-104 (reauditoria do backup 10) e ERR-107: a cópia salva em outro lugar só conta depois de lida de volta,
+            // inteira e igual (uma gravação que para no meio sem erro nenhum não pode dizer "Cópia salva").
+            val ok = bytes != null && withContext(Dispatchers.IO) { SafFiles.writeConfirmed(ctx.contentResolver, dest, bytes) }
             c.message(
                 when {
                     bytes == null -> Res.s(R.string.settings_nao_consegui_ler_arquivo)

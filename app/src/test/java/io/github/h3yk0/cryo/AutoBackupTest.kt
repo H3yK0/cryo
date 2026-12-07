@@ -23,6 +23,7 @@ import io.github.h3yk0.cryo.data.FolderMode
 import io.github.h3yk0.cryo.data.FolderPlan
 import io.github.h3yk0.cryo.data.PlaceCheck
 import io.github.h3yk0.cryo.data.SafBackupStorage
+import io.github.h3yk0.cryo.data.SafFiles
 import io.github.h3yk0.cryo.data.Vault
 import io.github.h3yk0.cryo.data.db.Account
 import io.github.h3yk0.cryo.data.db.Tx
@@ -1966,6 +1967,37 @@ class AutoBackupTest {
         addExpense(3_000)
         assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
         assertEquals("só a mais nova fica", 1, copies().size)
+    }
+
+    /**
+     * ERR-107: a gravação conferida ([SafFiles.writeConfirmed], a do backup salvo à mão, da planilha e da cópia salva em
+     * outro lugar) só diz que salvou com o arquivo inteiro e igual. O arquivo pela metade (o começo do que foi gravado)
+     * sai; outro conteúdo que ficou lá nunca é apagado.
+     */
+    @Test fun gravacaoConferidaSoDizSalvoComOArquivoInteiro() {
+        val cr = ctx.contentResolver
+        fun docOf(name: String) = DocumentsContract.buildDocumentUri(TestDocsProvider.AUTHORITY, "${TestDocsProvider.ROOT}/$name")
+        val bytes = Backup.export(runBlocking { c.repo.loadOnce() }, exportedAt = now).toByteArray(Charsets.UTF_8)
+
+        File(dir, "salvo.json").createNewFile()
+        TestDocsProvider.halfWrites = 1
+        assertFalse(SafFiles.writeConfirmed(cr, docOf("salvo.json"), bytes))
+        TestDocsProvider.settleAll()
+        assertFalse("o arquivo pela metade saiu", File(dir, "salvo.json").exists())
+
+        File(dir, "salvo.json").createNewFile()
+        assertTrue(SafFiles.writeConfirmed(cr, docOf("salvo.json"), bytes))
+        assertTrue(bytes.contentEquals(File(dir, "salvo.json").readBytes()))
+
+        // A gravação nem começou (o arquivo só abriu para leitura) e o que está lá é de outra pessoa: fica como está.
+        File(dir, "outro.json").writeText("de outra pessoa")
+        TestDocsProvider.failWrites = true
+        try {
+            assertFalse(SafFiles.writeConfirmed(cr, docOf("outro.json"), bytes))
+        } finally {
+            TestDocsProvider.failWrites = false
+        }
+        assertEquals("de outra pessoa", File(dir, "outro.json").readText())
     }
 
     @Test fun trocarDestinoZeraOHistorico() = runBlocking {

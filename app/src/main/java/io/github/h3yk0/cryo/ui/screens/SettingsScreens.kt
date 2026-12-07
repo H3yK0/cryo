@@ -623,8 +623,12 @@ fun openLink(ctx: Context, url: String) {
     }
 }
 
+/**
+ * ERR-107: o backup salvo à mão e a planilha só dizem que salvaram depois de lidos de volta, inteiros e iguais
+ * ([SafFiles.writeConfirmed]): uma gravação que para no meio sem erro nenhum não pode dizer "Backup salvo".
+ */
 private suspend fun writeText(ctx: Context, uri: Uri, text: String): Boolean = withContext(Dispatchers.IO) {
-    runCatching { SafFiles.write(ctx.contentResolver, uri, text) }.isSuccess
+    SafFiles.writeConfirmed(ctx.contentResolver, uri, text.toByteArray(Charsets.UTF_8))
 }
 
 @Composable
