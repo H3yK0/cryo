@@ -377,7 +377,8 @@ class BackupFlowTest {
      * ERR-103 (auditoria do backup 7): o cryo-backup.json da pasta está trancado com uma senha que este celular não abre (a
      * senha mudou), e o backup novo, com a senha de agora, ficou inteiro ao lado. Antes, a tela só pedia para substituir
      * e escondia o backup do lado; agora oferece restaurá-lo, sem tirar o aviso da senha (e o botão de seguir diz que
-     * substitui).
+     * substitui). Seguimento (reauditoria do backup 10): o aviso nunca promete que o arquivo trancado está inteiro (sem a
+     * senha, ninguém conferiu o conteúdo); "inteiro" é só o backup do lado, que foi aberto e lido.
      */
     @Test fun pastaComOutraSenhaOfereceOBackupAoLadoComOAviso() {
         Vault.softwareWrapForTests = true
@@ -399,6 +400,7 @@ class BackupFlowTest {
             show()
             rule.onNodeWithText("Substituir sempre o mesmo arquivo").performScrollTo().performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithTextExists("senha que este celular não abre") }
+            assertTrue("sem a senha, o aviso diz que não dá para conferir o arquivo", rule.onAllNodesWithTextExists("sem ela não dá para conferir se ele está inteiro"))
             assertTrue(rule.onAllNodesWithTextExists(side))
             assertTrue("seguir substitui o arquivo da outra senha", rule.onAllNodesWithTextExists("Substituir pelos dados deste celular"))
 
@@ -409,6 +411,40 @@ class BackupFlowTest {
             c.backupProtection.disable()
             Vault.softwareWrapForTests = false
         }
+    }
+
+    /**
+     * ERR-103 (seguimento, reauditoria do backup 10): o cryo-backup.json da pasta está trancado com uma senha que este
+     * celular não abre, e não há backup ao lado. Bem formado não quer dizer inteiro: sem a senha, ninguém conferiu o
+     * conteúdo. O aviso diz isso (nunca promete que o arquivo está bom), "Cancelar" deixa o arquivo como estava, e ele só
+     * é substituído quando a pessoa escolhe "Substituir".
+     */
+    @Test fun arquivoDeOutraSenhaSoESubstituidoPelaEscolhaDaPessoa() {
+        val otherKey = BackupCrypto.deriveKey("senha de outro celular".toCharArray(), BackupCrypto.newSalt(), iterations = 1_000)
+        val at = System.currentTimeMillis() - 86_400_000
+        val theirs = BackupCrypto.encrypt(runBlocking { Backup.export(c.repo.loadOnce(), exportedAt = at) }, otherKey, at)
+        val file = File(dir, BackupPolicy.SINGLE_NAME).apply { writeText(theirs) }
+        runBlocking {
+            c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+            c.autoBackup.setEnabled(true)
+        }
+        show()
+        rule.onNodeWithText("Substituir sempre o mesmo arquivo").performScrollTo().performClick()
+        rule.waitUntil(10_000) { dialogWith("Usar este lugar?") }
+        assertTrue(
+            "o aviso não promete que o arquivo trancado está inteiro",
+            rule.onAllNodes(hasText("Sem essa senha, não dá para conferir se ele está inteiro", substring = true) and hasAnyAncestor(isDialog()), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        confirm("Cancelar")
+        rule.waitUntil(10_000) { !dialogWith("Usar este lugar?") }
+        assertEquals("cancelar deixa o arquivo como estava", theirs, file.readText())
+
+        rule.onNodeWithText("Substituir sempre o mesmo arquivo").performScrollTo().performClick()
+        rule.waitUntil(10_000) { dialogWith("Usar este lugar?") }
+        confirm("Substituir")
+        rule.waitUntil(15_000) { current().folder.lastAt != null }
+        assertEquals("só com a escolha da pessoa o arquivo vira o backup deste celular", txCount(), Backup.import(file.readText()).snapshot.txs.size)
     }
 
     /**

@@ -1670,7 +1670,7 @@
     </plurals>
     <string name="sec_wrong_password">Senha errada (ou o arquivo foi alterado). Tente de novo.</string>
     <string name="sec_password_needed">Este backup é protegido com senha.</string>
-    <string name="sec_backup_locked_found">Aqui tem um backup do Cryo protegido com senha. Para restaurar, use Ajustes › Restaurar backup, que pede a senha.</string>
+    <string name="sec_backup_locked_found">Aqui tem um backup do Cryo protegido com uma senha que este celular não abre. Sem essa senha, não dá para conferir se ele está inteiro. Para restaurar, use Ajustes › Restaurar backup, que pede a senha.</string>
     <string name="sec_protect_title">Proteger backups com senha</string>
     <string name="sec_protect_on">Os backups ficam ilegíveis sem a senha (AES-256)</string>
     <string name="sec_protect_off">Hoje os backups são arquivos abertos: guarde-os em lugar seguro</string>
@@ -2837,7 +2837,7 @@
     <string name="learn_watch_demo">ver a demonstração</string>
     <string name="backup_recovery_changed">A cópia mudou enquanto você decidia (um backup começou nesse meio-tempo). Nada foi apagado: confira a cópia de agora.</string>
     <string name="backup_recovery_gone">Essa cópia já tinha saído sozinha: um backup novo foi gravado e conferido.</string>
-    <string name="backup_side_found_locked">O %1$s desta pasta está protegido com uma senha que este celular não abre. Para restaurá-lo, use Ajustes › Restaurar backup, que pede a senha; se continuar por aqui, ele será substituído. Ao lado dele ficou um backup inteiro (%2$s), de uma gravação que não terminou.</string>
+    <string name="backup_side_found_locked">O %1$s desta pasta está protegido com uma senha que este celular não abre, e sem ela não dá para conferir se ele está inteiro. Para restaurá-lo, use Ajustes › Restaurar backup, que pede a senha; se continuar por aqui, ele será substituído. Ao lado dele ficou um backup inteiro (%2$s), de uma gravação que não terminou.</string>
     <string name="backup_err_cloud_conflict">Enquanto o Cryo gravava, o arquivo da nuvem mudou (outro celular ou app gravou nele). Para não apagar essa versão, o Cryo não mexeu nela. A cópia de antes ficou guardada neste celular, e o Cryo não grava mais nesse arquivo até você decidir: toque em Conferir e decidir (veja em Ajustes › Backup automático).</string>
     <string name="backup_err_too_big">O arquivo que está nesse lugar é grande demais para ser um backup do Cryo, e o Cryo não grava por cima dele. Confira o arquivo ou escolha outro lugar.</string>
     <string name="backup_check_decide">Conferir e decidir</string>

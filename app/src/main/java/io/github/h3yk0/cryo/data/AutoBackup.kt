@@ -1228,8 +1228,10 @@ class AutoBackupRunner(
                 // ERR-097 (auditoria do backup 6): o cryo-backup.json não abre ou ficou vazio (a substituição caiu no
                 // meio, o "wt" já o tinha esvaziado), mas o backup novo pode ter ficado inteiro ao lado: ele é oferecido
                 // para restaurar, com a pessoa decidindo (nada é apagado nem substituído sem ela). ERR-103: o mesmo
-                // quando ele está trancado com uma senha que este celular não abre (a senha mudou no meio do caminho);
-                // aí ele é um backup inteiro, e seguir por aqui o substitui (atRisk: o botão diz "Substituir").
+                // quando ele está trancado com uma senha que este celular não abre (a senha mudou no meio do caminho):
+                // ele pode ser um backup bom, mas sem a senha nada do conteúdo foi conferido (o envelope bem formado não
+                // prova que os dados estão inteiros), e seguir por aqui o substitui (atRisk: o botão diz "Substituir").
+                // O backup do lado só é oferecido depois de aberto e lido inteiro (com a chave deste celular, se trancado).
                 for (f in sides) {
                     val r = runCatching { storage.read(f.uri) }.getOrNull()?.let { (parse(it) as? Parsed.Ok)?.restored } ?: continue
                     if (differs(r)) {
@@ -1258,8 +1260,10 @@ class AutoBackupRunner(
     }
 
     private fun parse(raw: String): Parsed = try {
-        // Protegido com senha: abre com a chave deste aparelho; se não abrir, é de outra senha. ERR-103 (auditoria do
-        // backup 7): a menos que esteja cortado no meio ou mexido, e aí é um backup danificado, não "de outra senha".
+        // Protegido com senha: abre com a chave deste aparelho. ERR-103 (auditoria do backup 7): o envelope que não fecha
+        // (cortado no meio) e, com a senha deste aparelho, o GCM que não confere (mexido) são um backup danificado, não
+        // "de outra senha". Com outra senha (outro sal ou outras voltas), ou sem a proteção ligada aqui, ele fica
+        // "trancado": bem formado não quer dizer inteiro, e sem a chave ninguém conferiu o conteúdo (nem o sal).
         val text = if (BackupCrypto.isEncrypted(raw)) {
             if (!BackupCrypto.wellFormed(raw)) return Parsed.Broken(BackupErrors.DAMAGED)
             when (val opened = protection?.key()?.let { BackupCrypto.openWithKey(raw, it) }) {

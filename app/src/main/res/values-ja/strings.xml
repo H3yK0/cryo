@@ -1515,7 +1515,7 @@
     </plurals>
     <string name="sec_wrong_password">パスワードが違います（またはファイルが変更されています）。もう一度試してください。</string>
     <string name="sec_password_needed">このバックアップはパスワードで保護されています。</string>
-    <string name="sec_backup_locked_found">ここにはパスワードで保護されたCryoのバックアップがあります。復元するには、設定 › バックアップから復元 を使ってください（パスワードを聞かれます）。</string>
+    <string name="sec_backup_locked_found">ここには、この端末では開けないパスワードで保護されたCryoのバックアップがあります。そのパスワードがないと、中身が壊れていないかは確認できません。復元するには、設定 › バックアップから復元 を使ってください（パスワードを聞かれます）。</string>
     <string name="sec_protect_title">バックアップをパスワードで保護</string>
     <string name="sec_protect_on">パスワードがないとバックアップは読めません（AES-256）</string>
     <string name="sec_protect_off">現在バックアップは誰でも読めるファイルです。安全な場所に保管してください</string>
@@ -2668,7 +2668,7 @@
     <string name="learn_watch_demo">デモを見る</string>
     <string name="backup_recovery_changed">決めているあいだにコピーが変わりました（その間にバックアップが始まりました）。何も削除していません。今のコピーを確認してください。</string>
     <string name="backup_recovery_gone">そのコピーはすでに自動で消えていました。新しいバックアップが保存され、確認されました。</string>
-    <string name="backup_side_found_locked">このフォルダーの %1$s は、この端末では開けないパスワードで保護されています。復元するには 設定 › バックアップから復元 を使ってください（パスワードを聞かれます）。ここで続けると、このファイルは置き換えられます。その隣に、終わらなかった保存のときの完全なバックアップ（%2$s）があります。</string>
+    <string name="backup_side_found_locked">このフォルダーの %1$s は、この端末では開けないパスワードで保護されていて、そのパスワードがないと中身が壊れていないかは確認できません。復元するには 設定 › バックアップから復元 を使ってください（パスワードを聞かれます）。ここで続けると、このファイルは置き換えられます。その隣に、終わらなかった保存のときの完全なバックアップ（%2$s）があります。</string>
     <string name="backup_err_cloud_conflict">Cryo が保存している間に、クラウドのファイルが変わりました（別の端末かアプリが書き込みました）。そのバージョンを消さないよう、Cryo は手を付けませんでした。以前のコピーはこの端末に保存しました。あなたが決めるまで、Cryo はそのファイルに書き込みません。「確認して決める」をタップしてください（設定 › 自動バックアップ）。</string>
     <string name="backup_err_too_big">この場所にあるファイルはCryoのバックアップにしては大きすぎるため、Cryoは上書きしません。ファイルを確認するか、別の場所を選んでください。</string>
     <string name="backup_check_decide">確認して決める</string>

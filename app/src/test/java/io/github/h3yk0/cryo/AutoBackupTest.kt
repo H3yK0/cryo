@@ -1044,6 +1044,9 @@ class AutoBackupTest {
 
         File(dir, side).delete()
         assertEquals(PlaceCheck.CantRead(BackupErrors.LOCKED), locked.inspect(BackupTarget.FOLDER, tree, FolderMode.REPLACE))
+        // Seguimento (reauditoria do backup 10): bem formado não é conferido. Sem a senha, o aviso não promete que o
+        // arquivo trancado está inteiro.
+        assertTrue("o aviso não promete que o arquivo trancado está inteiro", BackupErrors.LOCKED.contains("Sem essa senha, não dá para conferir se ele está inteiro"))
     }
 
     /** A gravação na nuvem cai no meio e, nesse meio-tempo, outro celular grava lá um backup inteiro dele ([theirs]). */

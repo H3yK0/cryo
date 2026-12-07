@@ -1544,7 +1544,7 @@
     </plurals>
     <string name="sec_wrong_password">Password errata (o il file è stato modificato). Riprova.</string>
     <string name="sec_password_needed">Questo backup è protetto da password.</string>
-    <string name="sec_backup_locked_found">Qui c\'è un backup di Cryo protetto da password. Per ripristinarlo usa Impostazioni › Ripristina backup, che chiede la password.</string>
+    <string name="sec_backup_locked_found">Qui c\'è un backup di Cryo protetto da una password che questo telefono non apre. Senza quella password non si può verificare se è integro. Per ripristinarlo usa Impostazioni › Ripristina backup, che chiede la password.</string>
     <string name="sec_protect_title">Proteggi i backup con password</string>
     <string name="sec_protect_on">I backup sono illeggibili senza password (AES-256)</string>
     <string name="sec_protect_off">Ora i backup sono file aperti: conservali in un posto sicuro</string>
@@ -2710,7 +2710,7 @@
     <string name="learn_watch_demo">guardare la dimostrazione</string>
     <string name="backup_recovery_changed">La copia è cambiata mentre decidevi (nel frattempo è partito un backup). Non è stato eliminato nulla: controlla la copia attuale.</string>
     <string name="backup_recovery_gone">Quella copia era già sparita da sola: un nuovo backup è stato salvato e controllato.</string>
-    <string name="backup_side_found_locked">Il file %1$s di questa cartella è protetto da una password che questo telefono non apre. Per ripristinarlo usa Impostazioni › Ripristina backup, che chiede la password; se continui da qui, verrà sostituito. Accanto c\'è un backup completo (%2$s), di un salvataggio che non è finito.</string>
+    <string name="backup_side_found_locked">Il file %1$s di questa cartella è protetto da una password che questo telefono non apre, e senza di essa non si può verificare se è integro. Per ripristinarlo usa Impostazioni › Ripristina backup, che chiede la password; se continui da qui, verrà sostituito. Accanto c\'è un backup completo (%2$s), di un salvataggio che non è finito.</string>
     <string name="backup_err_cloud_conflict">Mentre Cryo salvava, il file del cloud è cambiato (un altro telefono o un\'altra app ci ha scritto). Per non cancellare quella versione, Cryo non l\'ha toccata. La copia precedente è stata conservata su questo telefono, e Cryo non scrive più in quel file finché non decidi: tocca Controlla e decidi (vedi Impostazioni › Backup automatico).</string>
     <string name="backup_err_too_big">Il file in quella posizione è troppo grande per essere un backup di Cryo, e Cryo non ci scrive sopra. Controlla il file o scegli un\'altra posizione.</string>
     <string name="backup_check_decide">Controlla e decidi</string>

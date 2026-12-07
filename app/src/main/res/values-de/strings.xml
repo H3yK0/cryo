@@ -1544,7 +1544,7 @@
     </plurals>
     <string name="sec_wrong_password">Falsches Passwort (oder die Datei wurde verändert). Versuch es noch einmal.</string>
     <string name="sec_password_needed">Diese Sicherung ist passwortgeschützt.</string>
-    <string name="sec_backup_locked_found">Hier liegt eine passwortgeschützte Cryo-Sicherung. Zum Wiederherstellen nutze Einstellungen › Sicherung wiederherstellen; dort wird das Passwort abgefragt.</string>
+    <string name="sec_backup_locked_found">Hier liegt eine Cryo-Sicherung, die mit einem Passwort geschützt ist, das dieses Handy nicht öffnen kann. Ohne dieses Passwort lässt sich nicht prüfen, ob sie unversehrt ist. Zum Wiederherstellen nutze Einstellungen › Sicherung wiederherstellen; dort wird das Passwort abgefragt.</string>
     <string name="sec_protect_title">Sicherungen mit Passwort schützen</string>
     <string name="sec_protect_on">Sicherungen sind ohne Passwort nicht lesbar (AES-256)</string>
     <string name="sec_protect_off">Aktuell sind Sicherungen offene Dateien: bewahre sie sicher auf</string>
@@ -2710,7 +2710,7 @@
     <string name="learn_watch_demo">die Vorführung ansehen</string>
     <string name="backup_recovery_changed">Die Kopie hat sich geändert, während du überlegt hast (inzwischen hat ein Backup begonnen). Nichts wurde gelöscht: Sieh dir die aktuelle Kopie an.</string>
     <string name="backup_recovery_gone">Diese Kopie war schon von selbst verschwunden: Ein neues Backup wurde gespeichert und geprüft.</string>
-    <string name="backup_side_found_locked">Die Datei %1$s in diesem Ordner ist mit einem Passwort geschützt, das dieses Handy nicht öffnen kann. Zum Wiederherstellen nutze Einstellungen › Sicherung wiederherstellen, dort wird das Passwort abgefragt; wenn du hier fortfährst, wird sie ersetzt. Daneben liegt ein vollständiges Backup (%2$s) von einem Speichervorgang, der nicht fertig wurde.</string>
+    <string name="backup_side_found_locked">Die Datei %1$s in diesem Ordner ist mit einem Passwort geschützt, das dieses Handy nicht öffnen kann, und ohne es lässt sich nicht prüfen, ob sie unversehrt ist. Zum Wiederherstellen nutze Einstellungen › Sicherung wiederherstellen, dort wird das Passwort abgefragt; wenn du hier fortfährst, wird sie ersetzt. Daneben liegt ein vollständiges Backup (%2$s) von einem Speichervorgang, der nicht fertig wurde.</string>
     <string name="backup_err_cloud_conflict">Während Cryo gespeichert hat, hat sich die Cloud-Datei geändert (ein anderes Handy oder eine App hat hineingeschrieben). Damit diese Version nicht gelöscht wird, hat Cryo sie nicht angerührt. Die vorherige Kopie wurde auf diesem Handy gesichert, und Cryo schreibt erst wieder in diese Datei, wenn du entschieden hast: Tippe auf Prüfen und entscheiden (siehe Einstellungen › Automatische Sicherung).</string>
     <string name="backup_err_too_big">Die Datei an diesem Ort ist zu groß für eine Cryo-Sicherung, und Cryo schreibt nicht darüber. Prüfe die Datei oder wähle einen anderen Ort.</string>
     <string name="backup_check_decide">Prüfen und entscheiden</string>

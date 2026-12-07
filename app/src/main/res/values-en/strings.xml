@@ -1544,7 +1544,7 @@
     </plurals>
     <string name="sec_wrong_password">Wrong password (or the file was changed). Try again.</string>
     <string name="sec_password_needed">This backup is password protected.</string>
-    <string name="sec_backup_locked_found">There\'s a password-protected Cryo backup here. To restore it, use Settings › Restore backup, which asks for the password.</string>
+    <string name="sec_backup_locked_found">There\'s a Cryo backup here, protected with a password this phone can\'t open. Without that password, there\'s no way to check whether it\'s intact. To restore it, use Settings › Restore backup, which asks for the password.</string>
     <string name="sec_protect_title">Protect backups with a password</string>
     <string name="sec_protect_on">Backups can\'t be read without the password (AES-256)</string>
     <string name="sec_protect_off">Right now backups are open files: keep them somewhere safe</string>
@@ -2710,7 +2710,7 @@
     <string name="learn_watch_demo">watch the demo</string>
     <string name="backup_recovery_changed">The copy changed while you were deciding (a backup started in the meantime). Nothing was deleted: check the current copy.</string>
     <string name="backup_recovery_gone">That copy had already gone away on its own: a new backup was saved and checked.</string>
-    <string name="backup_side_found_locked">This folder\'s %1$s is protected with a password this phone can\'t open. To restore it, use Settings › Restore backup, which asks for the password; if you continue here, it will be replaced. Next to it there\'s a whole backup (%2$s), from a save that didn\'t finish.</string>
+    <string name="backup_side_found_locked">This folder\'s %1$s is protected with a password this phone can\'t open, and without it there\'s no way to check whether it\'s intact. To restore it, use Settings › Restore backup, which asks for the password; if you continue here, it will be replaced. Next to it there\'s a whole backup (%2$s), from a save that didn\'t finish.</string>
     <string name="backup_err_cloud_conflict">While Cryo was saving, the cloud file changed (another phone or app wrote to it). So that version isn\'t deleted, Cryo left it alone. The previous copy was kept on this phone, and Cryo won\'t write to that file again until you decide: tap Check and decide (see Settings › Automatic backup).</string>
     <string name="backup_err_too_big">The file in that place is too big to be a Cryo backup, and Cryo won\'t write over it. Check the file or choose another place.</string>
     <string name="backup_check_decide">Check and decide</string>

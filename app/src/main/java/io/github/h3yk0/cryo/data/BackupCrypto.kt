@@ -116,7 +116,11 @@ object BackupCrypto {
     sealed interface Opened {
         data class Ok(val json: String) : Opened
 
-        /** O envelope está inteiro, mas é de outra senha (de outro aparelho, ou de antes de a senha mudar). */
+        /**
+         * O envelope está bem formado e é de outra senha (outro sal ou outras voltas: de outro aparelho, ou de antes de a
+         * senha mudar). **Não quer dizer que o conteúdo esteja inteiro**: sem essa chave, o GCM não foi conferido, e os
+         * dados (até o sal) podem estar mexidos. Nenhum texto nem decisão pode tratar isto como um backup conferido.
+         */
         data object OtherKey : Opened
 
         /** O arquivo está incompleto ou estragado: cortado no meio, mexido, base64 ou compactação quebrados. */
@@ -137,8 +141,9 @@ object BackupCrypto {
     }
 
     /**
-     * ERR-103/ERR-104: o envelope está inteiro (é um JSON completo, com o que precisa para abrir com a senha)? Não abre e
-     * não confere a senha: diz só se o arquivo não foi cortado no meio.
+     * ERR-103/ERR-104: o envelope está bem formado (um JSON completo do Cryo, com o que precisa para abrir com a senha)?
+     * Não abre, não confere a senha e não confere o conteúdo: diz só que o arquivo não foi cortado no meio. Bem formado
+     * não é autenticado: só o GCM, com a chave, confere que nada foi mexido.
      */
     fun wellFormed(text: String): Boolean = runCatching { envelope(text) }.isSuccess
 

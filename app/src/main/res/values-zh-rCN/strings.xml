@@ -1515,7 +1515,7 @@
     </plurals>
     <string name="sec_wrong_password">密码错误（或文件已被修改）。请重试。</string>
     <string name="sec_password_needed">此备份受密码保护。</string>
-    <string name="sec_backup_locked_found">这里有一个受密码保护的 Cryo 备份。要恢复，请使用“设置 › 从备份恢复”，它会要求输入密码。</string>
+    <string name="sec_backup_locked_found">这里有一个 Cryo 备份，受一个这台手机打不开的密码保护。没有这个密码，就无法确认它是否完整无损。要恢复，请使用“设置 › 从备份恢复”，它会要求输入密码。</string>
     <string name="sec_protect_title">用密码保护备份</string>
     <string name="sec_protect_on">没有密码就无法读取备份（AES-256）</string>
     <string name="sec_protect_off">目前备份是未加密的文件：请存放在安全的地方</string>
@@ -2668,7 +2668,7 @@
     <string name="learn_watch_demo">观看演示</string>
     <string name="backup_recovery_changed">在你决定的时候，副本变了（这期间开始了一次备份）。什么都没有删除：请查看现在的副本。</string>
     <string name="backup_recovery_gone">这份副本已经自动删除了：新的备份已保存并核对。</string>
-    <string name="backup_side_found_locked">此文件夹中的 %1$s 受一个这台手机打不开的密码保护。要恢复它，请使用“设置 › 从备份恢复”，它会要求输入密码；如果在这里继续，它将被替换。它旁边有一份完整的备份（%2$s），来自一次未完成的保存。</string>
+    <string name="backup_side_found_locked">此文件夹中的 %1$s 受一个这台手机打不开的密码保护，没有这个密码就无法确认它是否完整无损。要恢复它，请使用“设置 › 从备份恢复”，它会要求输入密码；如果在这里继续，它将被替换。它旁边有一份完整的备份（%2$s），来自一次未完成的保存。</string>
     <string name="backup_err_cloud_conflict">Cryo 保存时，云端文件发生了变化（另一台手机或应用写入了它）。为了不删除那个版本，Cryo 没有动它。之前的副本已保存在这台手机上，在你做出决定之前，Cryo 不会再写入那个文件：请点“查看并决定”（见 设置 › 自动备份）。</string>
     <string name="backup_err_too_big">这个位置的文件太大，不可能是 Cryo 的备份，Cryo 不会覆盖它。请检查这个文件，或选择其他位置。</string>
     <string name="backup_check_decide">查看并决定</string>

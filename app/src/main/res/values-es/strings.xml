@@ -1544,7 +1544,7 @@
     </plurals>
     <string name="sec_wrong_password">Contraseña incorrecta (o el archivo fue modificado). Inténtalo de nuevo.</string>
     <string name="sec_password_needed">Esta copia está protegida con contraseña.</string>
-    <string name="sec_backup_locked_found">Aquí hay una copia de Cryo protegida con contraseña. Para restaurarla, usa Ajustes › Restaurar copia, que pide la contraseña.</string>
+    <string name="sec_backup_locked_found">Aquí hay una copia de Cryo protegida con una contraseña que este teléfono no abre. Sin esa contraseña, no hay forma de comprobar si está intacta. Para restaurarla, usa Ajustes › Restaurar copia, que pide la contraseña.</string>
     <string name="sec_protect_title">Proteger copias con contraseña</string>
     <string name="sec_protect_on">Las copias no se pueden leer sin la contraseña (AES-256)</string>
     <string name="sec_protect_off">Ahora las copias son archivos abiertos: guárdalas en un lugar seguro</string>
@@ -2710,7 +2710,7 @@
     <string name="learn_watch_demo">ver la demostración</string>
     <string name="backup_recovery_changed">La copia cambió mientras decidías (empezó una copia de seguridad entretanto). No se borró nada: revisa la copia actual.</string>
     <string name="backup_recovery_gone">Esa copia ya se había borrado sola: se grabó y se revisó una copia de seguridad nueva.</string>
-    <string name="backup_side_found_locked">El %1$s de esta carpeta está protegido con una contraseña que este teléfono no abre. Para restaurarlo, usa Ajustes › Restaurar copia, que pide la contraseña; si continúas aquí, se reemplazará. A su lado quedó una copia de seguridad completa (%2$s), de una grabación que no terminó.</string>
+    <string name="backup_side_found_locked">El %1$s de esta carpeta está protegido con una contraseña que este teléfono no abre, y sin ella no hay forma de comprobar si está intacto. Para restaurarlo, usa Ajustes › Restaurar copia, que pide la contraseña; si continúas aquí, se reemplazará. A su lado quedó una copia de seguridad completa (%2$s), de una grabación que no terminó.</string>
     <string name="backup_err_cloud_conflict">Mientras Cryo grababa, el archivo de la nube cambió (otro teléfono o app grabó en él). Para no borrar esa versión, Cryo no la tocó. La copia anterior quedó guardada en este teléfono, y Cryo no vuelve a grabar en ese archivo hasta que decidas: toca Revisar y decidir (mira en Ajustes › Copia automática).</string>
     <string name="backup_err_too_big">El archivo que está en ese lugar es demasiado grande para ser una copia de Cryo, y Cryo no graba encima. Revisa el archivo o elige otro lugar.</string>
     <string name="backup_check_decide">Revisar y decidir</string>

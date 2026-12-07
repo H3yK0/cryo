@@ -1544,7 +1544,7 @@
     </plurals>
     <string name="sec_wrong_password">Mot de passe incorrect (ou fichier modifié). Réessayez.</string>
     <string name="sec_password_needed">Cette sauvegarde est protégée par mot de passe.</string>
-    <string name="sec_backup_locked_found">Il y a ici une sauvegarde Cryo protégée par mot de passe. Pour la restaurer, utilisez Réglages › Restaurer une sauvegarde, qui demande le mot de passe.</string>
+    <string name="sec_backup_locked_found">Il y a ici une sauvegarde Cryo protégée par un mot de passe que ce téléphone n\'ouvre pas. Sans ce mot de passe, impossible de vérifier qu\'elle est intacte. Pour la restaurer, utilisez Réglages › Restaurer une sauvegarde, qui demande le mot de passe.</string>
     <string name="sec_protect_title">Protéger les sauvegardes par mot de passe</string>
     <string name="sec_protect_on">Les sauvegardes sont illisibles sans le mot de passe (AES-256)</string>
     <string name="sec_protect_off">Pour l\'instant, les sauvegardes sont des fichiers lisibles : gardez-les en lieu sûr</string>
@@ -2710,7 +2710,7 @@
     <string name="learn_watch_demo">voir la démonstration</string>
     <string name="backup_recovery_changed">La copie a changé pendant que vous décidiez (une sauvegarde a commencé entre-temps). Rien n\'a été supprimé : vérifiez la copie actuelle.</string>
     <string name="backup_recovery_gone">Cette copie avait déjà disparu d\'elle-même : une nouvelle sauvegarde a été enregistrée et vérifiée.</string>
-    <string name="backup_side_found_locked">Le fichier %1$s de ce dossier est protégé par un mot de passe que ce téléphone n\'ouvre pas. Pour le restaurer, utilisez Réglages › Restaurer une sauvegarde, qui demande le mot de passe ; si vous continuez ici, il sera remplacé. À côté se trouve une sauvegarde complète (%2$s), issue d\'un enregistrement qui ne s\'est pas terminé.</string>
+    <string name="backup_side_found_locked">Le fichier %1$s de ce dossier est protégé par un mot de passe que ce téléphone n\'ouvre pas, et sans lui impossible de vérifier qu\'il est intact. Pour le restaurer, utilisez Réglages › Restaurer une sauvegarde, qui demande le mot de passe ; si vous continuez ici, il sera remplacé. À côté se trouve une sauvegarde complète (%2$s), issue d\'un enregistrement qui ne s\'est pas terminé.</string>
     <string name="backup_err_cloud_conflict">Pendant que Cryo enregistrait, le fichier du cloud a changé (un autre téléphone ou une autre app y a écrit). Pour ne pas supprimer cette version, Cryo n\'y a pas touché. La copie précédente a été gardée sur ce téléphone, et Cryo n\'écrira plus dans ce fichier tant que vous n\'aurez pas décidé : touchez Vérifier et décider (voir Réglages › Sauvegarde automatique).</string>
     <string name="backup_err_too_big">Le fichier présent à cet emplacement est trop gros pour être une sauvegarde de Cryo, et Cryo n\'écrit pas par-dessus. Vérifiez le fichier ou choisissez un autre emplacement.</string>
     <string name="backup_check_decide">Vérifier et décider</string>
