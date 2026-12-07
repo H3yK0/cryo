@@ -1512,10 +1512,10 @@
     <string name="backup_invalid_file">O arquivo não é um backup válido.</string>
     <string name="backup_not_cryo_file">Este arquivo não é um backup do Cryo.</string>
     <string name="backup_newer_version">Este backup é de uma versão mais nova do Cryo. Atualize o app.</string>
-    <string name="backup_err_foreign">Esta pasta já tem um arquivo cryo-backup.json que não foi feito por este celular. Para não apagar esse arquivo, o Cryo não o substituiu. Toque em Trocar pasta e escolha esta mesma pasta para decidir o que fazer, ou escolha Guardar várias cópias.</string>
-    <string name="backup_err_changed_folder">O arquivo cryo-backup.json da pasta foi alterado por outro celular ou app depois do último backup. Para não apagar essa versão, o Cryo não o substituiu. Toque em Trocar pasta e escolha esta mesma pasta para decidir o que fazer.</string>
-    <string name="backup_err_changed_cloud">O arquivo na nuvem foi alterado por outro celular ou app depois do último backup. Para não apagar essa versão, o Cryo não o substituiu. Toque em Trocar e escolha o mesmo arquivo para decidir o que fazer.</string>
-    <string name="backup_err_cant_read">Não consegui ler o backup que já está nesse lugar (a nuvem pode estar sem conexão).</string>
+    <string name="backup_err_foreign">Esta pasta já tem um arquivo cryo-backup.json que não foi feito por este celular. Para não apagar esse arquivo, o Cryo não o substituiu. Toque em Conferir e decidir para ver o que fazer, ou escolha Guardar várias cópias.</string>
+    <string name="backup_err_changed_folder">O arquivo cryo-backup.json da pasta não é o último que este celular gravou (outro celular ou app pode ter gravado nele). Para não apagar essa versão, o Cryo não o substituiu. Toque em Conferir e decidir para ver o que fazer.</string>
+    <string name="backup_err_changed_cloud">O arquivo na nuvem não é o último que este celular gravou (outro celular ou app pode ter gravado nele). Para não apagar essa versão, o Cryo não o substituiu. Toque em Conferir e decidir para ver o que fazer.</string>
+    <string name="backup_err_cant_read">Não consegui ler o arquivo que já está nesse lugar (a nuvem pode estar sem conexão). Sem conferir o que tem nele, o Cryo não grava por cima. Tente de novo mais tarde ou escolha outro lugar.</string>
     <string name="backup_err_newer">O backup que já está nesse lugar é de uma versão mais nova do Cryo.</string>
     <string name="backup_err_damaged">O backup que já está nesse lugar parece estar danificado.</string>
     <string name="backup_err_not_cryo">Esta pasta já tem um arquivo cryo-backup.json que não é um backup do Cryo.</string>
@@ -2775,10 +2775,10 @@
     <string name="cfx_changed">Isso mudou depois que a lista apareceu. Confira de novo.</string>
     <string name="icon_emoji_not">Isso não é um emoji. Escolha um no teclado de emojis.</string>
     <string name="backup_err_cant_preserve">Não consegui guardar neste celular uma cópia do backup que está na nuvem antes de substituí-lo (falta espaço?). Para não arriscar, nada foi mudado.</string>
-    <string name="backup_err_kept_on_phone">A gravação na nuvem não terminou. Para nada se perder, a última cópia boa ficou guardada neste celular (veja em Ajustes › Backup automático).</string>
+    <string name="backup_err_kept_on_phone">A gravação na nuvem não terminou. A cópia de antes ficou guardada neste celular, e o Cryo não grava mais nesse arquivo até você decidir: salve a cópia em outro lugar ou toque em Conferir e decidir (veja em Ajustes › Backup automático).</string>
     <string name="backup_recovery_title">Cópia guardada neste celular</string>
     <string name="backup_recovery_when">Guardada %1$s</string>
-    <string name="backup_recovery_text">A gravação na nuvem não terminou, então o Cryo guardou aqui o backup que estava lá antes. Esta cópia sai sozinha quando um backup novo for gravado e conferido.</string>
+    <string name="backup_recovery_text">A gravação na nuvem não terminou, então o Cryo guardou aqui o backup que estava lá antes e não grava mais naquele arquivo sem você decidir. Salve esta cópia em outro lugar, restaure ou descarte. Ela sai sozinha depois que um backup novo for gravado lá e conferido.</string>
     <string name="backup_recovery_save">Salvar uma cópia</string>
     <string name="backup_recovery_discard">Descartar</string>
     <string name="backup_recovery_discard_title">Descartar a cópia?</string>
@@ -2838,5 +2838,7 @@
     <string name="backup_recovery_changed">A cópia mudou enquanto você decidia (um backup começou nesse meio-tempo). Nada foi apagado: confira a cópia de agora.</string>
     <string name="backup_recovery_gone">Essa cópia já tinha saído sozinha: um backup novo foi gravado e conferido.</string>
     <string name="backup_side_found_locked">O %1$s desta pasta está protegido com uma senha que este celular não abre. Para restaurá-lo, use Ajustes › Restaurar backup, que pede a senha; se continuar por aqui, ele será substituído. Ao lado dele ficou um backup inteiro (%2$s), de uma gravação que não terminou.</string>
-    <string name="backup_err_cloud_conflict">Enquanto o Cryo gravava, outro celular ou app pôs um backup diferente no arquivo da nuvem. Para não apagar essa versão, o Cryo não mexeu nela, e a cópia de antes ficou guardada neste celular (veja em Ajustes › Backup automático).</string>
+    <string name="backup_err_cloud_conflict">Enquanto o Cryo gravava, o arquivo da nuvem mudou (outro celular ou app gravou nele). Para não apagar essa versão, o Cryo não mexeu nela. A cópia de antes ficou guardada neste celular, e o Cryo não grava mais nesse arquivo até você decidir: toque em Conferir e decidir (veja em Ajustes › Backup automático).</string>
+    <string name="backup_err_too_big">O arquivo que está nesse lugar é grande demais para ser um backup do Cryo, e o Cryo não grava por cima dele. Confira o arquivo ou escolha outro lugar.</string>
+    <string name="backup_check_decide">Conferir e decidir</string>
 </resources>

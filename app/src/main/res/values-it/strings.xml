@@ -1386,10 +1386,10 @@
     <string name="backup_invalid_file">Il file non è un backup valido.</string>
     <string name="backup_not_cryo_file">Questo file non è un backup di Cryo.</string>
     <string name="backup_newer_version">Questo backup è di una versione più recente di Cryo. Aggiorna l\'app.</string>
-    <string name="backup_err_foreign">Questa cartella ha già un file cryo-backup.json che non è stato fatto da questo telefono. Per non eliminarlo, Cryo non l\'ha sostituito. Tocca Cambia cartella e scegli questa stessa cartella per decidere cosa fare, oppure scegli Conserva più copie.</string>
-    <string name="backup_err_changed_folder">Il file cryo-backup.json della cartella è stato modificato da un altro telefono o app dopo l\'ultimo backup. Per non eliminare quella versione, Cryo non l\'ha sostituito. Tocca Cambia cartella e scegli questa stessa cartella per decidere cosa fare.</string>
-    <string name="backup_err_changed_cloud">Il file nel cloud è stato modificato da un altro telefono o app dopo l\'ultimo backup. Per non eliminare quella versione, Cryo non l\'ha sostituito. Tocca Cambia e scegli lo stesso file per decidere cosa fare.</string>
-    <string name="backup_err_cant_read">Non sono riuscito a leggere il backup già presente in quella posizione (il cloud potrebbe essere offline).</string>
+    <string name="backup_err_foreign">Questa cartella ha già un file cryo-backup.json che non è stato fatto da questo telefono. Per non eliminarlo, Cryo non l\'ha sostituito. Tocca Controlla e decidi per vedere cosa fare, oppure scegli Conserva più copie.</string>
+    <string name="backup_err_changed_folder">Il file cryo-backup.json della cartella non è l\'ultimo salvato da questo telefono (un altro telefono o app potrebbe averlo modificato). Per non eliminare quella versione, Cryo non l\'ha sostituito. Tocca Controlla e decidi per vedere cosa fare.</string>
+    <string name="backup_err_changed_cloud">Il file nel cloud non è l\'ultimo salvato da questo telefono (un altro telefono o app potrebbe averlo modificato). Per non eliminare quella versione, Cryo non l\'ha sostituito. Tocca Controlla e decidi per vedere cosa fare.</string>
+    <string name="backup_err_cant_read">Non sono riuscito a leggere il file già presente in quella posizione (il cloud potrebbe essere offline). Senza controllare cosa contiene, Cryo non ci scrive sopra. Riprova più tardi o scegli un\'altra posizione.</string>
     <string name="backup_err_newer">Il backup già presente in quella posizione è di una versione più recente di Cryo.</string>
     <string name="backup_err_damaged">Il backup già presente in quella posizione sembra danneggiato.</string>
     <string name="backup_err_not_cryo">Questa cartella ha già un file cryo-backup.json che non è un backup di Cryo.</string>
@@ -2648,10 +2648,10 @@
     <string name="cfx_changed">È cambiato dopo che è apparso l\'elenco. Controlla di nuovo.</string>
     <string name="icon_emoji_not">Questa non è un\'emoji. Scegline una dalla tastiera delle emoji.</string>
     <string name="backup_err_cant_preserve">Non sono riuscito a conservare su questo telefono una copia del backup nel cloud prima di sostituirlo (spazio esaurito?). Per sicurezza, non è stato cambiato nulla.</string>
-    <string name="backup_err_kept_on_phone">Il salvataggio nel cloud non è finito. Per non perdere nulla, l’ultima copia buona è stata conservata su questo telefono (vedi Impostazioni › Backup automatico).</string>
+    <string name="backup_err_kept_on_phone">Il salvataggio nel cloud non è finito. La copia precedente è stata conservata su questo telefono, e Cryo non scrive più in quel file finché non decidi: salva la copia altrove o tocca Controlla e decidi (vedi Impostazioni › Backup automatico).</string>
     <string name="backup_recovery_title">Copia conservata su questo telefono</string>
     <string name="backup_recovery_when">Conservata %1$s</string>
-    <string name="backup_recovery_text">Il salvataggio nel cloud non è finito, quindi Cryo ha conservato qui il backup che c’era prima. Questa copia sparisce da sola quando un nuovo backup viene salvato e controllato.</string>
+    <string name="backup_recovery_text">Il salvataggio nel cloud non è finito, quindi Cryo ha conservato qui il backup che c\'era prima e non scrive più in quel file senza una tua decisione. Salva questa copia altrove, ripristinala o eliminala. Sparisce da sola quando un nuovo backup viene salvato lì e controllato.</string>
     <string name="backup_recovery_save">Salva una copia</string>
     <string name="backup_recovery_discard">Elimina</string>
     <string name="backup_recovery_discard_title">Eliminare la copia?</string>
@@ -2711,5 +2711,7 @@
     <string name="backup_recovery_changed">La copia è cambiata mentre decidevi (nel frattempo è partito un backup). Non è stato eliminato nulla: controlla la copia attuale.</string>
     <string name="backup_recovery_gone">Quella copia era già sparita da sola: un nuovo backup è stato salvato e controllato.</string>
     <string name="backup_side_found_locked">Il file %1$s di questa cartella è protetto da una password che questo telefono non apre. Per ripristinarlo usa Impostazioni › Ripristina backup, che chiede la password; se continui da qui, verrà sostituito. Accanto c\'è un backup completo (%2$s), di un salvataggio che non è finito.</string>
-    <string name="backup_err_cloud_conflict">Mentre Cryo salvava, un altro telefono o un\'altra app ha messo un backup diverso nel file del cloud. Per non cancellare quella versione, Cryo non l\'ha toccata, e la copia precedente è stata conservata su questo telefono (vedi Impostazioni › Backup automatico).</string>
+    <string name="backup_err_cloud_conflict">Mentre Cryo salvava, il file del cloud è cambiato (un altro telefono o un\'altra app ci ha scritto). Per non cancellare quella versione, Cryo non l\'ha toccata. La copia precedente è stata conservata su questo telefono, e Cryo non scrive più in quel file finché non decidi: tocca Controlla e decidi (vedi Impostazioni › Backup automatico).</string>
+    <string name="backup_err_too_big">Il file in quella posizione è troppo grande per essere un backup di Cryo, e Cryo non ci scrive sopra. Controlla il file o scegli un\'altra posizione.</string>
+    <string name="backup_check_decide">Controlla e decidi</string>
 </resources>

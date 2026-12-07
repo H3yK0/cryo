@@ -33,9 +33,15 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.h3yk0.cryo.data.AppSettings
+import io.github.h3yk0.cryo.data.AutoBackupRunner
 import io.github.h3yk0.cryo.data.Backup
 import io.github.h3yk0.cryo.data.BackupCrypto
+import io.github.h3yk0.cryo.data.BackupErrors
 import io.github.h3yk0.cryo.data.BackupPolicy
+import io.github.h3yk0.cryo.data.BackupStatus
+import io.github.h3yk0.cryo.data.BackupStorage
+import io.github.h3yk0.cryo.data.BackupTarget
+import io.github.h3yk0.cryo.data.SafBackupStorage
 import io.github.h3yk0.cryo.data.ThemeMode
 import io.github.h3yk0.cryo.data.Vault
 import io.github.h3yk0.cryo.data.db.Account
@@ -59,6 +65,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 
 /** O backup automático usado como uma pessoa usaria: escolher a pasta, escolher a nuvem, restaurar ou desistir. */
@@ -400,6 +407,145 @@ class BackupFlowTest {
             c.backupProtection.disable()
             Vault.softwareWrapForTests = false
         }
+    }
+
+    /**
+     * ERR-104 (reauditoria do backup 10): outro celular grava o backup dele na nuvem bem no meio da gravação deste. A
+     * gravação deste cai, e o arquivo fica com o do outro.
+     */
+    private class OtherPhoneWrites(private val inner: BackupStorage, private val file: File, private val theirs: String) : BackupStorage by inner {
+        // Só a primeira gravação cai: se o Cryo tentasse devolver a cópia sozinho depois (o comportamento antigo), a
+        // segunda gravação passaria e apagaria o backup do outro celular, e o teste veria.
+        private var armed = true
+
+        override fun overwrite(uri: Uri, json: String) {
+            if (!armed) return inner.overwrite(uri, json)
+            armed = false
+            inner.overwrite(uri, json.take(json.length / 2))
+            file.writeText(theirs)
+            throw IOException("a nuvem caiu no meio")
+        }
+    }
+
+    /** A nuvem num arquivo vazio, com o primeiro backup deste celular já gravado lá (os bytes dele). */
+    private fun cloudWithOurBackup(cloud: File): ByteArray {
+        cloud.writeText("")
+        runBlocking {
+            c.autoBackup.setTarget(BackupTarget.CLOUD, doc(cloud.name).toString(), "Nuvem")
+            c.autoBackup.setEnabled(true)
+            assertEquals(BackupStatus.WRITTEN, c.backupRunner.run(force = true).single().status)
+        }
+        return cloud.readBytes()
+    }
+
+    /** O que a tela disse (as mensagens rápidas), para conferir o resultado de um botão. */
+    private fun listen(): Pair<MutableList<String>, kotlinx.coroutines.Job> {
+        val said = java.util.Collections.synchronizedList(mutableListOf<String>())
+        return said to c.appScope.launch { c.messages.collect { said += it.text } }
+    }
+
+    private fun kept(uri: Uri): ByteArray? = c.backupRecovery.find(uri.toString())?.let { c.backupRecovery.bytes(it) }
+
+    /**
+     * ERR-104 (reauditoria do backup 10): enquanto este celular substituía o backup da nuvem, outro celular gravou o dele
+     * lá. Nada volta sozinho por cima do backup do outro: a cópia de antes fica guardada neste celular, e dá para salvá-la
+     * em outro lugar (os mesmos bytes, conferidos lidos de volta). "Fazer backup agora" não passa por cima da decisão que
+     * espera, e "Conferir e decidir" mostra o que está na nuvem antes de qualquer gravação (desistir não muda nada).
+     */
+    @Test fun conflitoNaNuvemSalvaACopiaEmOutroLugar() {
+        val cloudUri = doc("nuvem.json")
+        val cloud = File(dir, "nuvem.json")
+        val ours = cloudWithOurBackup(cloud)
+        // O outro celular tem menos movimentações (outro conteúdo, e a data de agora).
+        val theirs = runBlocking { c.repo.loadOnce().let { Backup.export(it.copy(txs = it.txs.take(10))) } }
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val other = AutoBackupRunner(c.repo, c.autoBackup, OtherPhoneWrites(SafBackupStorage(ctx), cloud, theirs), c.backupRecovery)
+        val r = runBlocking { other.run(force = true) }.single()
+        assertEquals(BackupStatus.FAILED, r.status)
+        assertEquals(BackupErrors.CLOUD_CONFLICT, r.message)
+        assertEquals("o backup do outro celular ficou como está", theirs, cloud.readText())
+        assertTrue("a cópia é o backup de antes, byte a byte", ours.contentEquals(kept(cloudUri)))
+
+        val (said, job) = listen()
+        show()
+        // A cópia é lida por trás: espera ela chegar (o cartão fica no fim da tela, fora da árvore até rolar).
+        rule.waitUntil(10_000) { runCatching { scrollTo("Salvar uma cópia") }.isSuccess }
+        scrollTo("Conferir e decidir")
+        assertTrue("a nuvem diz o que houve", rule.onAllNodesWithTextExists("o arquivo da nuvem mudou"))
+        scrollTo("Descartar")
+        captureScreenRoboImage("screenshots/202_backup_conflito_nuvem.png")
+
+        // Salvar a cópia em outro lugar: só diz "Cópia salva." depois de ler de volta os mesmos bytes.
+        answerFile = doc("outro-lugar.json")
+        rule.onNodeWithText("Salvar uma cópia").performClick()
+        rule.waitUntil(10_000) { "Cópia salva." in said }
+        assertTrue(ours.contentEquals(File(dir, "outro-lugar.json").readBytes()))
+        assertEquals(theirs, cloud.readText())
+        assertTrue("salvar em outro lugar não descarta a cópia", ours.contentEquals(kept(cloudUri)))
+
+        // "Fazer backup agora" não passa por cima da decisão que espera.
+        said.clear()
+        scrollTo("Fazer backup agora")
+        rule.onNodeWithText("Fazer backup agora").performClick()
+        rule.waitUntil(10_000) { BackupErrors.CHANGED_CLOUD in said }
+        assertEquals(theirs, cloud.readText())
+        assertTrue(ours.contentEquals(kept(cloudUri)))
+
+        // "Conferir e decidir" mostra o backup do outro celular antes de gravar qualquer coisa; desistir não muda nada.
+        scrollTo("Conferir e decidir")
+        rule.onNodeWithText("Conferir e decidir").performClick()
+        rule.waitUntil(10_000) { dialogWith("Já existe um backup aqui") }
+        assertTrue("seguir substituiria o backup da nuvem, e o botão diz isso", dialogWith("Substituir pelos dados deste celular"))
+        confirm("Cancelar")
+        rule.waitForIdle()
+        assertEquals(theirs, cloud.readText())
+        assertTrue(ours.contentEquals(kept(cloudUri)))
+        assertEquals(cloudUri.toString(), current().cloud.uri)
+        assertNotNull("a decisão continua esperando", current().cloud.lastError)
+        job.cancel()
+    }
+
+    /**
+     * ERR-104 (reauditoria do backup 10): a gravação na nuvem caiu depois de esvaziar o arquivo. A cópia de antes fica
+     * neste celular e o destino espera a pessoa: nem o backup sozinho nem "Fazer backup agora" gravam naquele arquivo (a
+     * nuvem pode ter recusado por um motivo que ainda vale, e outro celular pode gravar lá). "Conferir e decidir" lê o
+     * arquivo inteiro, vê que não há nada a proteger lá e retoma o backup; conferido o backup novo, a cópia sai.
+     */
+    @Test fun conferirEDecidirRetomaOBackup() {
+        val cloudUri = doc("nuvem.json")
+        val cloud = File(dir, "nuvem.json")
+        val ours = cloudWithOurBackup(cloud)
+        TestDocsProvider.truncateFails = 1
+        val r = runBlocking { c.backupRunner.run(force = true) }.single()
+        assertEquals(BackupStatus.FAILED, r.status)
+        assertEquals(BackupErrors.KEPT_ON_PHONE, r.message)
+        assertEquals("o \"wt\" esvaziou a nuvem", 0L, cloud.length())
+        assertTrue(ours.contentEquals(kept(cloudUri)))
+        assertEquals(BackupStatus.HELD, runBlocking { c.backupRunner.run(force = false) }.single().status)
+        assertEquals("o backup sozinho não grava", 0L, cloud.length())
+
+        val (said, job) = listen()
+        show()
+        rule.waitUntil(10_000) { runCatching { scrollTo("Salvar uma cópia") }.isSuccess }
+
+        // "Fazer backup agora" não passa por cima da pausa: a nuvem continua vazia e a cópia, guardada.
+        scrollTo("Fazer backup agora")
+        rule.onNodeWithText("Fazer backup agora").performClick()
+        rule.waitUntil(10_000) { BackupErrors.KEPT_ON_PHONE in said }
+        assertEquals(0L, cloud.length())
+        assertTrue(ours.contentEquals(kept(cloudUri)))
+
+        // "Conferir e decidir": o arquivo está vazio (nada a proteger lá), e o backup é retomado na hora.
+        said.clear()
+        scrollTo("Conferir e decidir")
+        rule.onNodeWithText("Conferir e decidir").performClick()
+        rule.waitUntil(15_000) { current().cloud.lastError == null && cloud.length() > 0 }
+        assertEquals(txCount(), Backup.import(cloud.readText()).snapshot.txs.size)
+        rule.waitUntil(10_000) { c.backupRecovery.all().isEmpty() }
+        rule.waitUntil(10_000) { "Backup feito na nuvem" in said }
+        rule.waitUntil(10_000) { !rule.onAllNodesWithTextExists("Conferir e decidir") }
+        assertFalse(rule.onAllNodesWithTextExists("Salvar uma cópia"))
+        job.cancel()
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTextExists(text: String): Boolean =

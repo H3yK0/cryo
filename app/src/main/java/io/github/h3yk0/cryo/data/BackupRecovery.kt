@@ -23,8 +23,8 @@ import java.util.Properties
  * nada é aberto para ser guardado) vão para `noBackupFilesDir/backup-recovery/` (fora de qualquer backup do Android),
  * gravados por inteiro e conferidos, e só então a nuvem é tocada.
  *
- * A cópia só sai quando o backup novo é lido de volta inteiro (ou quando a anterior volta inteira para a nuvem). Até
- * lá, ela é a marca de que há uma substituição pendente: o próximo backup não a troca pelo que estiver na nuvem (que
+ * A cópia só sai quando o backup novo é lido de volta inteiro (ou quando a nuvem ainda tem exatamente os bytes dela).
+ * Até lá, ela é a marca de que há uma substituição pendente: o próximo backup não a troca pelo que estiver na nuvem (que
  * pode ser a metade de uma gravação), e Ajustes › Backup automático a oferece (salvar em outro lugar ou restaurar),
  * mesmo sem a nuvem e mesmo depois de reabrir o app.
  *
@@ -37,6 +37,11 @@ import java.util.Properties
  * nunca "a cópia deste arquivo". O "Descartar" de Ajustes ([discard]) passa pela vez do backup
  * ([AutoBackupRunner.discard]) e, quando chega a vez, só apaga se a cópia ainda for a que a pessoa viu: se um backup a
  * usou nesse meio-tempo (ou guardou uma mais nova no lugar), nada é apagado e a tela mostra a de agora.
+ *
+ * ERR-104 (reauditoria do backup 10): a cópia **nunca volta sozinha** para a nuvem. Depois de uma gravação que não
+ * terminou, ela fica aqui e o destino espera a pessoa decidir (salvar em outro lugar, restaurar, descartar ou conferir
+ * o lugar e continuar). À parte das cópias, fica também a tentativa de agora ([saveAttempt]): os bytes do backup que vai
+ * ser gravado, para a metade de uma gravação deste celular ser reconhecida pelo conteúdo, nunca pela data.
  */
 class BackupRecovery(private val dir: File) {
     /** Uma cópia guardada, já conferida (os bytes batem com a impressão digital guardada junto). */
@@ -175,8 +180,8 @@ class BackupRecovery(private val dir: File) {
     }
 
     /**
-     * O backup apaga a cópia que ele mesmo está usando (ela voltou para a nuvem, ou o backup novo foi conferido, ou ela
-     * sobrou de uma substituição que já terminou). ERR-102: só se ela ainda for exatamente [c] (a descrição e a geração);
+     * O backup apaga a cópia que ele mesmo está usando (a nuvem ainda tem exatamente os bytes dela, ou o backup novo foi
+     * conferido, ou ela sobrou de uma substituição que já terminou). ERR-102: só se ela ainda for exatamente [c] (a descrição e a geração);
      * devolve se apagou. A descrição sai primeiro: dali em diante ela não existe mais.
      */
     @Synchronized
@@ -200,6 +205,30 @@ class BackupRecovery(private val dir: File) {
         if (now != c) return Discard.CHANGED
         removeKey(c.key)
         return Discard.DONE
+    }
+
+    /**
+     * ERR-104 (reauditoria do backup 10): guarda os bytes do backup que este celular vai tentar gravar em [uri] (a pasta ou
+     * o arquivo da nuvem), antes de gravar, numa pasta à parte das cópias (nunca aparece em Ajustes). Se a gravação parar
+     * no meio, o que ficou no lugar é o começo exato destes bytes: é assim, pelo conteúdo, que se prova que aquilo é a
+     * metade de uma gravação deste celular ([BackupPolicy.Proof.OUR_PARTIAL]). Uma tentativa por destino (a nova toma o
+     * lugar da anterior), gravada inteira ou nada.
+     */
+    @Synchronized
+    fun saveAttempt(uri: String, bytes: ByteArray) {
+        val d = File(dir, ATTEMPTS)
+        if (!d.isDirectory && !d.mkdirs()) throw IOException("recovery attempt dir")
+        writeDurably(File(d, keyOf(uri) + BIN), bytes)
+    }
+
+    /** A última tentativa guardada para [uri] ([saveAttempt]), ou null. */
+    @Synchronized
+    fun attempt(uri: String): ByteArray? = runCatching { File(File(dir, ATTEMPTS), keyOf(uri) + BIN).takeIf { it.isFile }?.readBytes() }.getOrNull()
+
+    /** Esquece a tentativa de [uri] (o backup foi conferido, ou não deu para guardar a tentativa nova). */
+    @Synchronized
+    fun clearAttempt(uri: String) {
+        File(File(dir, ATTEMPTS), keyOf(uri) + BIN).delete()
     }
 
     private fun removeKey(key: String) {
@@ -231,7 +260,8 @@ class BackupRecovery(private val dir: File) {
 
     /** Grava num nome provisório, força a ida ao disco e só então troca pelo nome de verdade (inteiro ou nada). */
     private fun writeDurably(target: File, bytes: ByteArray) {
-        val tmp = File(dir, target.name + ".tmp")
+        val parent = target.parentFile ?: dir
+        val tmp = File(parent, target.name + ".tmp")
         try {
             FileOutputStream(tmp).use { out ->
                 out.write(bytes)
@@ -243,12 +273,14 @@ class BackupRecovery(private val dir: File) {
             tmp.delete()
         }
         // A troca de nome também precisa chegar ao disco (sem isso, desligar o celular logo depois poderia desfazê-la).
-        runCatching { FileChannel.open(dir.toPath(), StandardOpenOption.READ).use { it.force(true) } }
+        runCatching { FileChannel.open(parent.toPath(), StandardOpenOption.READ).use { it.force(true) } }
     }
 
     companion object {
         private const val META = ".meta"
         private const val BIN = ".bin"
+        /** ERR-104: a pasta das tentativas (fora da lista das cópias: [all] só olha a pasta de cima). */
+        private const val ATTEMPTS = "attempt"
 
         /** Pasta das cópias: fora de qualquer backup do Android, só deste celular. */
         fun dirIn(noBackupFilesDir: File) = File(noBackupFilesDir, "backup-recovery")

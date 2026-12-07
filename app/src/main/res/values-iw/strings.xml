@@ -1412,10 +1412,10 @@
     <string name="backup_invalid_file">הקובץ אינו גיבוי תקין.</string>
     <string name="backup_not_cryo_file">הקובץ הזה אינו גיבוי של Cryo.</string>
     <string name="backup_newer_version">הגיבוי הזה מגרסה חדשה יותר של Cryo. כדאי לעדכן את האפליקציה.</string>
-    <string name="backup_err_foreign">בתיקייה הזו כבר יש קובץ cryo-backup.json שלא נוצר בטלפון הזה. כדי לא למחוק אותו, Cryo לא החליף אותו. להקיש “החלפת תיקייה” ולבחור את אותה תיקייה כדי להחליט מה לעשות, או לבחור “לשמור כמה עותקים”.</string>
-    <string name="backup_err_changed_folder">קובץ cryo-backup.json בתיקייה שונה על ידי טלפון או אפליקציה אחרים אחרי הגיבוי האחרון. כדי לא למחוק את הגרסה הזו, Cryo לא החליף אותו. להקיש “החלפת תיקייה” ולבחור את אותה תיקייה כדי להחליט מה לעשות.</string>
-    <string name="backup_err_changed_cloud">הקובץ בענן שונה על ידי טלפון או אפליקציה אחרים אחרי הגיבוי האחרון. כדי לא למחוק את הגרסה הזו, Cryo לא החליף אותו. להקיש “שינוי” ולבחור את אותו קובץ כדי להחליט מה לעשות.</string>
-    <string name="backup_err_cant_read">לא הצלחנו לקרוא את הגיבוי שכבר נמצא במקום הזה (ייתכן שהענן לא מחובר).</string>
+    <string name="backup_err_foreign">בתיקייה הזו כבר יש קובץ cryo-backup.json שלא נוצר בטלפון הזה. כדי לא למחוק אותו, Cryo לא החליף אותו. להקיש “לבדוק ולהחליט” כדי להחליט מה לעשות, או לבחור “לשמור כמה עותקים”.</string>
+    <string name="backup_err_changed_folder">קובץ cryo-backup.json בתיקייה הוא לא האחרון שהטלפון הזה שמר (ייתכן שטלפון או אפליקציה אחרים כתבו בו). כדי לא למחוק את הגרסה הזו, Cryo לא החליף אותו. להקיש “לבדוק ולהחליט” כדי להחליט מה לעשות.</string>
+    <string name="backup_err_changed_cloud">הקובץ בענן הוא לא האחרון שהטלפון הזה שמר (ייתכן שטלפון או אפליקציה אחרים כתבו בו). כדי לא למחוק את הגרסה הזו, Cryo לא החליף אותו. להקיש “לבדוק ולהחליט” כדי להחליט מה לעשות.</string>
+    <string name="backup_err_cant_read">לא הצלחנו לקרוא את הקובץ שכבר נמצא במקום הזה (ייתכן שהענן לא מחובר). בלי לבדוק מה יש בו, Cryo לא כותב מעליו. כדאי לנסות שוב אחר כך או לבחור מקום אחר.</string>
     <string name="backup_err_newer">הגיבוי שכבר נמצא במקום הזה הוא מגרסה חדשה יותר של Cryo.</string>
     <string name="backup_err_damaged">נראה שהגיבוי שכבר נמצא במקום הזה פגום.</string>
     <string name="backup_err_not_cryo">בתיקייה הזו כבר יש קובץ cryo-backup.json שאינו גיבוי של Cryo.</string>
@@ -2666,10 +2666,10 @@
     <string name="cfx_changed">זה השתנה אחרי שהרשימה הופיעה. בדקו שוב.</string>
     <string name="icon_emoji_not">זה לא אימוג׳י. בחרו אחד במקלדת האימוג׳י.</string>
     <string name="backup_err_cant_preserve">לא הצלחנו לשמור בטלפון הזה עותק של הגיבוי שבענן לפני שהוחלף (אין מקום?). ליתר ביטחון, שום דבר לא שונה.</string>
-    <string name="backup_err_kept_on_phone">השמירה בענן לא הסתיימה. כדי ששום דבר לא יאבד, העותק התקין האחרון נשמר בטלפון הזה (ראו הגדרות › גיבוי אוטומטי).</string>
+    <string name="backup_err_kept_on_phone">השמירה בענן לא הסתיימה. העותק הקודם נשמר בטלפון הזה, ו-Cryo לא יכתוב שוב לקובץ הזה עד שתחליטו: לשמור את העותק במקום אחר או להקיש “לבדוק ולהחליט” (ראו הגדרות › גיבוי אוטומטי).</string>
     <string name="backup_recovery_title">עותק שנשמר בטלפון הזה</string>
     <string name="backup_recovery_when">נשמר %1$s</string>
-    <string name="backup_recovery_text">השמירה בענן לא הסתיימה, אז Cryo שמר כאן את הגיבוי שהיה שם קודם. העותק הזה יימחק מעצמו אחרי שגיבוי חדש יישמר וייבדק.</string>
+    <string name="backup_recovery_text">השמירה בענן לא הסתיימה, אז Cryo שמר כאן את הגיבוי שהיה שם קודם, והוא לא יכתוב שוב לקובץ הזה בלי החלטה שלכם. אפשר לשמור את העותק הזה במקום אחר, לשחזר אותו או למחוק אותו. הוא יימחק מעצמו אחרי שגיבוי חדש יישמר שם וייבדק.</string>
     <string name="backup_recovery_save">שמירת עותק</string>
     <string name="backup_recovery_discard">מחיקה</string>
     <string name="backup_recovery_discard_title">למחוק את העותק?</string>
@@ -2729,5 +2729,7 @@
     <string name="backup_recovery_changed">העותק השתנה בזמן שהחלטת (בינתיים התחיל גיבוי). שום דבר לא נמחק: כדאי לבדוק את העותק הנוכחי.</string>
     <string name="backup_recovery_gone">העותק הזה כבר נמחק מעצמו: גיבוי חדש נשמר ונבדק.</string>
     <string name="backup_side_found_locked">הקובץ %1$s בתיקייה הזו מוגן בסיסמה שהטלפון הזה לא פותח. כדי לשחזר אותו, נכנסים ל“הגדרות › שחזור מגיבוי”, שמבקש את הסיסמה; אם ממשיכים מכאן, הוא יוחלף. לידו נשאר גיבוי מלא (%2$s), משמירה שלא הסתיימה.</string>
-    <string name="backup_err_cloud_conflict">בזמן ש-Cryo שמר, טלפון או אפליקציה אחרים שמו גיבוי אחר בקובץ שבענן. כדי לא למחוק את הגרסה הזו, Cryo לא נגע בה, והעותק הקודם נשמר בטלפון הזה (ראו הגדרות › גיבוי אוטומטי).</string>
+    <string name="backup_err_cloud_conflict">בזמן ש-Cryo שמר, הקובץ שבענן השתנה (טלפון או אפליקציה אחרים כתבו בו). כדי לא למחוק את הגרסה הזו, Cryo לא נגע בה. העותק הקודם נשמר בטלפון הזה, ו-Cryo לא יכתוב שוב לקובץ הזה עד שתחליטו: להקיש “לבדוק ולהחליט” (ראו הגדרות › גיבוי אוטומטי).</string>
+    <string name="backup_err_too_big">הקובץ שנמצא במקום הזה גדול מכדי להיות גיבוי של Cryo, ו-Cryo לא כותב מעליו. כדאי לבדוק את הקובץ או לבחור מקום אחר.</string>
+    <string name="backup_check_decide">לבדוק ולהחליט</string>
 </resources>

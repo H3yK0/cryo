@@ -345,7 +345,8 @@ class AutoBackupTest {
         // nem o "Fazer backup agora" apaga: a pessoa precisa conferir o lugar (escolher a pasta de novo) e decidir
         assertEquals(BackupStatus.HELD, runner.run(force = true).single().status)
         assertEquals("de outro celular", File(dir, BackupPolicy.SINGLE_NAME).readText())
-        runner.adopt(BackupTarget.FOLDER, tree, FolderMode.REPLACE) // conferiu e decidiu substituir
+        // conferiu e decidiu substituir (ERR-104: a decisão vale para o conteúdo exato que a pessoa viu)
+        runner.adopt(BackupTarget.FOLDER, runner.look(BackupTarget.FOLDER, tree, FolderMode.REPLACE).seen)
         File(dir, "intruso.json").writeText("x") // (outros arquivos não importam)
         assertEquals(BackupStatus.WRITTEN, runner.run(force = true).single().status)
         now += 25 * hour
@@ -422,27 +423,49 @@ class AutoBackupTest {
         assertFalse(c.autoBackup.current().folder.owned.any(BackupPolicy::isSide))
     }
 
-    /** ERR-090: na nuvem só existe o arquivo escolhido; se a gravação cai depois de esvaziá-lo, a cópia anterior volta. */
-    @Test fun nuvemDevolveACopiaAnteriorSeAGravacaoFalha() = runBlocking {
+    /**
+     * ERR-090: na nuvem só existe o arquivo escolhido; se a gravação cai depois de esvaziá-lo, a cópia anterior fica
+     * guardada neste celular. ERR-104 (reauditoria do backup 10): nada volta sozinho para a nuvem (antes, a cópia era
+     * devolvida por cima, e o backup seguinte gravava sozinho): nem a conferência seguinte nem o "Fazer backup agora"
+     * gravam ali; o destino espera a pessoa conferir o lugar e decidir.
+     */
+    @Test fun nuvemGuardaACopiaAnteriorSeAGravacaoFalha() = runBlocking {
         addExpense(1_000)
         File(dir, "nuvem.json").writeText("")
         val doc = DocumentsContract.buildDocumentUri(TestDocsProvider.AUTHORITY, "root/nuvem.json")
         c.autoBackup.setTarget(BackupTarget.CLOUD, doc.toString(), "nuvem.json")
         c.autoBackup.setEnabled(true)
         assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
-        val old = File(dir, "nuvem.json").readText()
+        val old = File(dir, "nuvem.json").readBytes()
 
         addExpense(2_000)
         now += 25 * hour
         TestDocsProvider.truncateFails = 1
-        assertEquals(BackupStatus.FAILED, runner.run(force = false).single().status)
-        assertEquals(old, File(dir, "nuvem.json").readText())
-        assertEquals(1, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+        val failed = runner.run(force = false).single()
+        TestDocsProvider.truncateFails = 0
+        assertEquals(BackupStatus.FAILED, failed.status)
+        assertEquals(BackupErrors.KEPT_ON_PHONE, failed.message)
+        assertEquals("a nuvem ficou vazia (a gravação caiu depois de esvaziar)", 0, File(dir, "nuvem.json").length())
+        assertTrue("a cópia anterior ficou neste celular", old.contentEquals(recovery.bytes(recovery.find(doc.toString())!!)))
 
-        // a próxima conferência grava os dados novos (o arquivo continua sendo deste celular)
+        // Nada volta sozinho para a nuvem: nem na conferência seguinte, nem com o "Fazer backup agora".
+        val faulty = Faulty(SafBackupStorage(ctx))
         now += hour
+        val held = restart(faulty).run(force = false).single()
+        assertEquals(BackupStatus.HELD, held.status)
+        assertEquals(BackupErrors.KEPT_ON_PHONE, held.message)
+        assertEquals(BackupStatus.HELD, restart(faulty).run(force = true).single().status)
+        assertEquals("nenhuma gravação automática", 0, faulty.writes)
+        assertEquals(0, File(dir, "nuvem.json").length())
+        assertTrue(old.contentEquals(BackupRecovery(recoveryDir).let { it.bytes(it.find(doc.toString())!!) }))
+
+        // A pessoa confere o lugar e decide: aí sim o backup novo é gravado, e só então a cópia sai.
+        val look = runner.look(BackupTarget.CLOUD, doc, FolderMode.COPIES)
+        assertEquals(BackupPolicy.NOTHING, look.seen)
+        runner.adopt(BackupTarget.CLOUD, look.seen)
         assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
         assertEquals(2, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
     }
 
     /* ============ ERR-097 (auditoria do backup 6): a cópia de recuperação da nuvem e a cópia ao lado na pasta ============ */
@@ -455,18 +478,21 @@ class AutoBackupTest {
      * grava só a metade sem avisar, o app fechado no meio de uma gravação.
      */
     private class Faulty(private val inner: BackupStorage) : BackupStorage by inner {
-        /** A leitura do arquivo inteiro falha (o começo, que só confere a data, continua lendo). */
+        /** A leitura do arquivo inteiro falha (a nuvem sem conexão, o app de arquivos que caiu). */
         var failReads = false
-        /** Nem o começo do arquivo dá para ler (é o que faz a pessoa decidir "substituir o que estiver lá"). */
-        var failReadStart = false
         var partialWrites = 0
         var killOnWrite = false
+        /** A gravação termina inteira e, depois, o app de arquivos responde com erro mesmo assim. */
+        var errorAfterWrite = 0
+        /** Quantas vezes algo foi gravado por cima de um arquivo que já existia (ERR-104: depois de uma falha, zero). */
         var writes = 0
+        /** O que foi gravado por cima, na ordem (ERR-104: nunca a cópia guardada de volta). */
+        val written = mutableListOf<String>()
         override fun read(uri: Uri): String? = if (failReads) throw IOException("leitura falhou") else inner.read(uri)
-        override fun readStart(uri: Uri): String? = if (failReadStart) throw IOException("leitura falhou") else inner.readStart(uri)
         override fun readBytes(uri: Uri): ByteArray? = if (failReads) throw IOException("leitura falhou") else inner.readBytes(uri)
         override fun overwrite(uri: Uri, json: String) {
             writes++
+            written += json
             when {
                 killOnWrite -> {
                     killOnWrite = false
@@ -477,15 +503,13 @@ class AutoBackupTest {
                     partialWrites--
                     inner.overwrite(uri, json.take(json.length / 2))
                 }
+                errorAfterWrite > 0 -> {
+                    errorAfterWrite--
+                    inner.overwrite(uri, json)
+                    throw IOException("a nuvem respondeu com erro depois de gravar tudo")
+                }
                 else -> inner.overwrite(uri, json)
             }
-        }
-        override fun overwriteBytes(uri: Uri, bytes: ByteArray) {
-            writes++
-            if (partialWrites > 0) {
-                partialWrites--
-                inner.overwriteBytes(uri, bytes.copyOf(bytes.size / 2))
-            } else inner.overwriteBytes(uri, bytes)
         }
         override fun create(treeUri: Uri, name: String, json: String): Uri =
             if (partialWrites > 0) {
@@ -510,9 +534,10 @@ class AutoBackupTest {
     private fun cloudBytes() = File(dir, "nuvem.json").readBytes()
 
     /**
-     * ERR-097 (auditoria do backup 6): a nuvem que esvazia o arquivo e falha em toda gravação (inclusive na hora de
-     * devolver a cópia). Antes a cópia anterior ficava só na memória: a nuvem ficava vazia e nada sobrava. Agora ela fica
-     * inteira neste celular, sobrevive a reabrir o app, aparece em Ajustes e só sai depois de um backup novo conferido.
+     * ERR-097 (auditoria do backup 6): a nuvem que esvazia o arquivo e falha na gravação. Antes a cópia anterior ficava só
+     * na memória: a nuvem ficava vazia e nada sobrava. Agora ela fica inteira neste celular, sobrevive a reabrir o app,
+     * aparece em Ajustes e só sai depois de um backup novo conferido. ERR-104 (reauditoria do backup 10): esse backup novo
+     * não é gravado sozinho; a pessoa confere o lugar e decide.
      */
     @Test fun nuvemGuardaACopiaNoCelularAntesDeSubstituir() = runBlocking {
         val doc = cloudWithBackup()
@@ -534,9 +559,18 @@ class AutoBackupTest {
         assertEquals(listOf(doc.toString()), reopened.offered().map { it.uri })
         assertTrue(old.contentEquals(reopened.bytes(reopened.find(doc.toString())!!)))
 
-        // A próxima conferência grava os dados novos e só então a cópia sai.
+        // A próxima conferência não grava sozinha: a cópia continua guardada e o destino espera a pessoa.
         now += hour
-        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        val held = restart().run(force = false).single()
+        assertEquals(BackupStatus.HELD, held.status)
+        assertEquals(BackupErrors.KEPT_ON_PHONE, held.message)
+        assertEquals(0, cloudBytes().size)
+        assertNotNull(BackupRecovery(recoveryDir).find(doc.toString()))
+
+        // A pessoa confere o lugar e decide: o backup novo é gravado e só então a cópia sai.
+        val decided = restart()
+        decided.adopt(BackupTarget.CLOUD, decided.look(BackupTarget.CLOUD, doc, FolderMode.COPIES).seen)
+        assertEquals(BackupStatus.WRITTEN, decided.run(force = false).single().status)
         assertEquals(2, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
         assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
         assertTrue(BackupRecovery(recoveryDir).all().isEmpty())
@@ -573,8 +607,9 @@ class AutoBackupTest {
 
     /**
      * ERR-097 (auditoria do backup 6): o app fechado no meio da gravação (a nuvem com a metade do arquivo novo). Ao abrir de
-     * novo, a cópia guardada é a que vale (nunca a metade que ficou na nuvem): se a próxima gravação também cair, é ela que
-     * volta para a nuvem.
+     * novo, a cópia guardada é a que vale (nunca a metade que ficou na nuvem). ERR-104 (reauditoria do backup 10): a metade
+     * é reconhecida pelo conteúdo (o começo exato da tentativa deste celular, nunca pela data de dentro), e mesmo assim
+     * nada é gravado sozinho por cima dela (antes, a cópia voltava sozinha): o destino espera a pessoa decidir.
      */
     @Test fun nuvemAppFechadoNoMeioGuardaACopia() = runBlocking {
         val doc = cloudWithBackup()
@@ -591,42 +626,56 @@ class AutoBackupTest {
         assertTrue(old.contentEquals(reopened.bytes(reopened.find(doc.toString())!!)))
         assertEquals(1, reopened.offered().size)
 
-        // Reaberto: a gravação cai de novo depois de esvaziar o arquivo, e a cópia de antes (não a metade) volta à nuvem.
+        // Reaberto: nada é gravado sozinho por cima da metade (nem a cópia de volta, nem o backup de novo).
         now += hour
-        TestDocsProvider.truncateFails = 1
-        assertEquals(BackupStatus.FAILED, restart().run(force = false).single().status)
-        TestDocsProvider.truncateFails = 0
-        assertTrue("a nuvem voltou a ter o backup inteiro de antes", old.contentEquals(cloudBytes()))
-        assertNull("a nuvem tem a cópia inteira de novo: a do celular saiu", BackupRecovery(recoveryDir).find(doc.toString()))
+        val writes = faulty.writes
+        val r = restart(faulty).run(force = false).single()
+        assertEquals(BackupStatus.HELD, r.status)
+        assertEquals(BackupErrors.KEPT_ON_PHONE, r.message)
+        assertEquals(BackupStatus.HELD, restart(faulty).run(force = true).single().status)
+        assertEquals("nenhuma gravação automática depois da falha", writes, faulty.writes)
+        assertTrue("a metade continua lá, como estava", half.contentEquals(cloudBytes()))
+        assertTrue(old.contentEquals(BackupRecovery(recoveryDir).let { it.bytes(it.find(doc.toString())!!) }))
 
-        now += hour
-        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        // A pessoa confere o lugar e decide: o backup novo é gravado e só então a cópia sai.
+        val decided = restart()
+        val look = decided.look(BackupTarget.CLOUD, doc, FolderMode.COPIES)
+        assertEquals(BackupPolicy.sha(half), look.seen)
+        decided.adopt(BackupTarget.CLOUD, look.seen)
+        assertEquals(BackupStatus.WRITTEN, decided.run(force = false).single().status)
         assertEquals(2, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
     }
 
     /**
      * ERR-097 (auditoria do backup 6): a nuvem que grava só a metade e não avisa. Antes o Cryo dava por gravado; agora lê
-     * de volta, devolve a cópia anterior e, se nem isso ficar inteiro, guarda a cópia neste celular.
+     * de volta e a cópia anterior fica guardada neste celular. ERR-104 (reauditoria do backup 10): nada é devolvido
+     * sozinho por cima (antes, a cópia voltava para a nuvem e o backup seguinte gravava sozinho): a metade fica como está
+     * até a pessoa conferir e decidir.
      */
     @Test fun nuvemGravacaoPelaMetadeSemErro() = runBlocking {
         val doc = cloudWithBackup()
         val old = cloudBytes()
         val faulty = Faulty(SafBackupStorage(ctx)).apply { partialWrites = 1 }
-        assertEquals(BackupStatus.FAILED, restart(faulty).run(force = false).single().status)
-        assertTrue("a cópia anterior voltou inteira", old.contentEquals(cloudBytes()))
-        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
-
-        now += hour
-        faulty.partialWrites = 2 // o novo e a devolução da cópia, os dois pela metade
         val r = restart(faulty).run(force = false).single()
         assertEquals(BackupStatus.FAILED, r.status)
         assertEquals(BackupErrors.KEPT_ON_PHONE, r.message)
-        val kept = BackupRecovery(recoveryDir).let { it.bytes(it.find(doc.toString())!!) }
-        assertTrue(old.contentEquals(kept))
+        assertEquals("só a gravação do backup novo (nada foi devolvido por cima)", 1, faulty.writes)
+        val half = cloudBytes()
+        assertTrue("a nuvem ficou com a metade", half.isNotEmpty() && !half.contentEquals(old))
+        assertTrue(old.contentEquals(BackupRecovery(recoveryDir).let { it.bytes(it.find(doc.toString())!!) }))
 
         now += hour
-        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertEquals(BackupStatus.HELD, restart(faulty).run(force = false).single().status)
+        assertEquals(BackupStatus.HELD, restart(faulty).run(force = true).single().status)
+        assertEquals(1, faulty.writes)
+        assertTrue(half.contentEquals(cloudBytes()))
+
+        val decided = restart()
+        decided.adopt(BackupTarget.CLOUD, decided.look(BackupTarget.CLOUD, doc, FolderMode.COPIES).seen)
+        assertEquals(BackupStatus.WRITTEN, decided.run(force = false).single().status)
         assertEquals(2, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
     }
 
     /**
@@ -666,12 +715,16 @@ class AutoBackupTest {
         TestDocsProvider.truncateFails = 0
         val kept = recovery.bytes(recovery.find(doc.toString())!!)!!
         assertTrue("exatamente os bytes trancados de antes", old.contentEquals(kept))
-        recoveryDir.listFiles()!!.forEach { f -> assertFalse("${f.name} tem dado aberto", f.readText().contains("Gasto 1000")) }
+        // ERR-104: inclusive a tentativa guardada à parte (o backup novo que ia ser gravado), que também vai trancada.
+        val files = recoveryDir.walkTopDown().filter { it.isFile }.toList()
+        assertTrue("a cópia e a tentativa estão lá", files.size >= 3)
+        files.forEach { f -> assertFalse("${f.name} tem dado aberto", f.readText().contains("Gasto")) }
     }
 
     /**
      * ERR-097 (auditoria do backup 6): uma cópia que sobrou de uma substituição que já terminou (o app fechou entre conferir
-     * o backup novo e apagar a cópia) não volta para a nuvem no lugar do backup mais novo.
+     * o backup novo e apagar a cópia) não toma o lugar do backup mais novo. ERR-104 (reauditoria do backup 10): nada volta
+     * sozinho para a nuvem; a cópia que fica guardada depois da falha é a do backup conferido por último, nunca a velha.
      */
     @Test fun nuvemCopiaVelhaNaoVoltaNoLugarDaNova() = runBlocking {
         val doc = cloudWithBackup()
@@ -680,10 +733,15 @@ class AutoBackupTest {
         recovery.save(doc.toString(), "nuvem.json", "{\"app\":\"Cryo\",\"velho\":true}".toByteArray(), at = now - 50 * hour, base = (st.singleAt ?: 0) - 1)
 
         TestDocsProvider.truncateFails = 1
-        assertEquals(BackupStatus.FAILED, runner.run(force = false).single().status)
+        val r = runner.run(force = false).single()
         TestDocsProvider.truncateFails = 0
-        assertTrue("o backup conferido por último voltou, não a cópia velha", newer.contentEquals(cloudBytes()))
-        assertNull(recovery.find(doc.toString()))
+        assertEquals(BackupStatus.FAILED, r.status)
+        assertEquals(BackupErrors.KEPT_ON_PHONE, r.message)
+        assertEquals("nada foi devolvido sozinho para a nuvem", 0, cloudBytes().size)
+        assertTrue(
+            "a cópia guardada é a do backup conferido por último, não a velha",
+            newer.contentEquals(recovery.bytes(recovery.find(doc.toString())!!)),
+        )
     }
 
     /**
@@ -773,9 +831,11 @@ class AutoBackupTest {
     }
 
     /**
-     * ERR-097 (auditoria do backup 6): o cryo-backup.json não abriu e a pessoa decidiu substituir o que estivesse lá. Isso
-     * vale só para ele: o backup que outro celular deixou ao lado (com outros dados) não é apagado na arrumação. Antes, a
-     * marca de "substituir o que estiver lá" também fazia o do lado parecer deste celular.
+     * ERR-097 (auditoria do backup 6): o cryo-backup.json não abriu e a pessoa decidiu substituí-lo. Isso vale só para ele:
+     * o backup que outro celular deixou ao lado (com outros dados) não é apagado na arrumação. Antes, a marca de
+     * "substituir o que estiver lá" também fazia o do lado parecer deste celular. ERR-104 (reauditoria do backup 10): a
+     * decisão vale para o conteúdo exato que a pessoa viu, e um arquivo ao lado só é deste celular pelo conteúdo (nunca
+     * pelo formato do nome nem pela data).
      */
     @Test fun pastaNaoApagaOBackupQueOutroCelularDeixouAoLado() = runBlocking {
         addExpense(1_000)
@@ -787,12 +847,11 @@ class AutoBackupTest {
         val side = "cryo-backup-2026-09-20-101010-new.json"
         File(dir, side).writeText(theirs)
 
-        val faulty = Faulty(SafBackupStorage(ctx)).apply { failReadStart = true }
-        restart(faulty).adopt(BackupTarget.FOLDER, tree, FolderMode.REPLACE)
-        assertEquals(BackupPolicy.ANY, c.autoBackup.current().folder.adoptHead)
-        faulty.failReadStart = false
+        val look = runner.look(BackupTarget.FOLDER, tree, FolderMode.REPLACE)
+        assertEquals(BackupPolicy.sha(File(dir, BackupPolicy.SINGLE_NAME).readBytes()), look.seen)
+        runner.adopt(BackupTarget.FOLDER, look.seen)
 
-        assertEquals(BackupStatus.WRITTEN, restart(faulty).run(force = false).single().status)
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
         assertEquals(1, Backup.import(File(dir, BackupPolicy.SINGLE_NAME).readText()).snapshot.txs.size)
         assertEquals("o backup do outro celular continua ao lado", theirs, File(dir, side).readText())
     }
@@ -815,10 +874,11 @@ class AutoBackupTest {
     }
 
     /**
-     * ERR-102 (auditoria do backup 7): a pessoa confirma "Descartar" enquanto o backup automático grava na nuvem (a
-     * confirmação estava aberta quando ele começou). Antes, a cópia saía na hora, no meio da gravação: se a nuvem
-     * caísse, não havia mais o que devolver, e o único backup inteiro se perdia. Agora o descarte espera a vez do backup
-     * e, quando ela chega, a cópia já cumpriu o papel (voltou para a nuvem e saiu sozinha).
+     * ERR-102 (auditoria do backup 7): a pessoa confirma "Descartar" enquanto o backup grava na nuvem (a confirmação
+     * estava aberta quando ele começou). Antes, a cópia saía na hora, no meio da gravação: se a nuvem caísse, o único
+     * backup inteiro se perdia. Agora o descarte espera a vez do backup e, quando ela chega, a cópia já não é a que a
+     * pessoa viu (o backup a usou): nada é apagado. ERR-104 (reauditoria do backup 10): a gravação que cai não devolve
+     * nada sozinha para a nuvem; a cópia continua guardada neste celular.
      */
     @Test fun descartarEsperaOBackupQueUsaACopia() = runBlocking {
         val doc = cloudWithBackup()
@@ -826,7 +886,9 @@ class AutoBackupTest {
         TestDocsProvider.truncateFails = 99
         assertEquals(BackupErrors.KEPT_ON_PHONE, runner.run(force = false).single().message)
         TestDocsProvider.truncateFails = 0
-        val seen = recovery.offered().single() // o que a pessoa vê em Ajustes e manda descartar
+        // A pessoa conferiu o lugar e decidiu continuar (é o que faz o backup voltar a gravar ali)...
+        runner.adopt(BackupTarget.CLOUD, runner.look(BackupTarget.CLOUD, doc, FolderMode.COPIES).seen)
+        val seen = recovery.offered().single() // ...e, em Ajustes, a confirmação de descartar ficou aberta
 
         val paused = Paused(SafBackupStorage(ctx))
         val r = AutoBackupRunner(c.repo, c.autoBackup, paused, recovery, clock = { now }, zone = { zone })
@@ -840,8 +902,9 @@ class AutoBackupTest {
 
         paused.proceed.countDown()
         assertEquals(BackupStatus.FAILED, backup.await().status)
-        assertTrue("a cópia voltou inteira para a nuvem", old.contentEquals(cloudBytes()))
-        assertEquals(BackupRecovery.Discard.GONE, discard.await())
+        assertEquals("nada voltou sozinho para a nuvem", 0, cloudBytes().size)
+        assertEquals("o backup usou a cópia: a confirmação antiga não apaga nada", BackupRecovery.Discard.CHANGED, discard.await())
+        assertTrue("a única cópia boa continua guardada", old.contentEquals(recovery.bytes(recovery.find(doc.toString())!!)))
     }
 
     /**
@@ -856,9 +919,12 @@ class AutoBackupTest {
         assertEquals(BackupErrors.KEPT_ON_PHONE, runner.run(force = false).single().message)
         val seen = recovery.offered().single()
 
-        // A confirmação estava aberta e um backup começou, usou a cópia e caiu de novo (a nuvem continua sem o backup).
+        // A confirmação estava aberta e um backup começou: passou pela cópia e segurou de novo (ERR-104: depois de uma
+        // falha, nada é gravado sozinho; a nuvem continua sem o backup), e ela continua sendo a única cópia boa.
         now += hour
-        assertEquals(BackupErrors.KEPT_ON_PHONE, runner.run(force = false).single().message)
+        val again = runner.run(force = false).single()
+        assertEquals(BackupStatus.HELD, again.status)
+        assertEquals(BackupErrors.KEPT_ON_PHONE, again.message)
         TestDocsProvider.truncateFails = 0
         assertEquals(BackupRecovery.Discard.CHANGED, runner.discard(seen))
         val kept = recovery.find(doc.toString())
@@ -972,15 +1038,19 @@ class AutoBackupTest {
 
     /** A gravação na nuvem cai no meio e, nesse meio-tempo, outro celular grava lá um backup inteiro dele ([theirs]). */
     private class OtherPhoneWrites(private val inner: BackupStorage, private val file: File, private val theirs: String) : BackupStorage by inner {
+        /** Gravações depois da que caiu: seria o Cryo gravando de novo, sozinho, por cima do backup do outro celular. */
         var putBacks = 0
+        private var first = true
         override fun overwrite(uri: Uri, json: String) {
+            if (!first) {
+                putBacks++
+                inner.overwrite(uri, json)
+                return
+            }
+            first = false
             inner.overwrite(uri, json.take(json.length / 2))
             file.writeText(theirs)
             throw IOException("a nuvem caiu no meio")
-        }
-        override fun overwriteBytes(uri: Uri, bytes: ByteArray) {
-            putBacks++
-            inner.overwriteBytes(uri, bytes)
         }
     }
 
@@ -1011,9 +1081,11 @@ class AutoBackupTest {
     }
 
     /**
-     * ERR-104 (auditoria do backup 7): a pessoa decidiu "substituir o que estiver lá" sem ter conseguido ler o arquivo, e
-     * a primeira gravação caiu com outro celular gravando nesse meio-tempo. A decisão valia para o que estava lá antes
-     * (que é a cópia guardada), não para o backup que chegou depois: ele fica, e o backup automático segura.
+     * ERR-104 (auditoria do backup 7 e reauditoria do backup 10): a pessoa conferiu o arquivo e decidiu substituí-lo, e a
+     * primeira gravação caiu com outro celular gravando nesse meio-tempo. A decisão valia para o conteúdo exato que ela
+     * viu (que é a cópia guardada), não para o backup que chegou depois: ele fica, e o backup automático segura (nem o
+     * botão grava). Antes da reauditoria, sem conseguir ler o arquivo, a decisão era "substituir o que estiver lá";
+     * agora, sem ler o arquivo inteiro, não há decisão possível.
      */
     @Test fun nuvemConflitoDepoisDeDecidirSubstituirOQueEstivesseLa() = runBlocking {
         addExpense(1_000)
@@ -1022,35 +1094,96 @@ class AutoBackupTest {
         val doc = DocumentsContract.buildDocumentUri(TestDocsProvider.AUTHORITY, "root/nuvem.json")
         c.autoBackup.setTarget(BackupTarget.CLOUD, doc.toString(), "nuvem.json")
         c.autoBackup.setEnabled(true)
-        restart(Faulty(SafBackupStorage(ctx)).apply { failReadStart = true }).adopt(BackupTarget.CLOUD, doc, FolderMode.REPLACE)
-        assertEquals(BackupPolicy.ANY, c.autoBackup.current().cloud.adoptHead)
+        val seenSha = BackupPolicy.sha(before.toByteArray())
+        val look = runner.look(BackupTarget.CLOUD, doc, FolderMode.COPIES)
+        assertEquals(seenSha, look.seen)
+        runner.adopt(BackupTarget.CLOUD, look.seen)
 
         val theirs = Backup.export(c.repo.loadOnce(), exportedAt = now + 3 * hour)
         val storage = OtherPhoneWrites(SafBackupStorage(ctx), File(dir, "nuvem.json"), theirs)
         assertEquals(BackupErrors.CLOUD_CONFLICT, restart(storage).run(force = false).single().message)
+        assertEquals(0, storage.putBacks)
         assertEquals(theirs, File(dir, "nuvem.json").readText())
-        assertNull("a decisão não vale para o backup que chegou depois", c.autoBackup.current().cloud.adoptHead)
+        assertEquals("a decisão continua valendo só para o que a pessoa viu", seenSha, c.autoBackup.current().cloud.adoptSha)
         assertEquals("a cópia guardada é a do que estava lá quando a pessoa decidiu", before, BackupRecovery(recoveryDir).let { String(it.bytes(it.find(doc.toString())!!)!!) })
 
         now += hour
-        assertEquals(BackupStatus.HELD, restart().run(force = false).single().status)
+        val held = restart().run(force = false).single()
+        assertEquals(BackupStatus.HELD, held.status)
+        assertEquals(BackupErrors.CHANGED_CLOUD, held.message)
+        assertEquals(BackupStatus.HELD, restart().run(force = true).single().status)
+        assertEquals(theirs, File(dir, "nuvem.json").readText())
+
+        // Sem conseguir ler o arquivo inteiro, não há o que decidir: a conferência diz por quê e nada passa a valer.
+        val blind = restart(Faulty(SafBackupStorage(ctx)).apply { failReads = true })
+        val unread = blind.look(BackupTarget.CLOUD, doc, FolderMode.COPIES)
+        assertEquals(PlaceCheck.Unreachable(BackupErrors.CANT_READ), unread.check)
+        assertNull(unread.seen)
+        blind.adopt(BackupTarget.CLOUD, unread.seen)
+        assertEquals(seenSha, c.autoBackup.current().cloud.adoptSha)
+        assertEquals(BackupStatus.HELD, restart().run(force = true).single().status)
         assertEquals(theirs, File(dir, "nuvem.json").readText())
     }
 
-    /** ERR-104 (auditoria do backup 7): o que conta como backup de outro celular na hora de devolver a cópia. */
-    @Test fun regrasDoBackupDeOutroCelular() = runBlocking {
-        val s = BackupTargetState(singleAt = 100, attempts = setOf(200, 300))
-        val snap = c.repo.loadOnce()
-        fun plain(at: Long) = Backup.export(snap, exportedAt = at)
+    /**
+     * ERR-104 (reauditoria do backup 10): o que prova que um arquivo pode ser substituído. Sempre o conteúdo inteiro, lido
+     * agora; a data de dentro nunca prova nada (antes, um arquivo com a data do último backup deste celular, ou de uma
+     * tentativa dele, contava como dele, fosse qual fosse o resto).
+     */
+    @Test fun regrasDaProvaPeloConteudo() = runBlocking {
+        addExpense(100)
+        val mine = Backup.export(c.repo.loadOnce(), exportedAt = 500).toByteArray()
+        addExpense(200)
+        val sameDate = Backup.export(c.repo.loadOnce(), exportedAt = 500).toByteArray()
+        assertFalse(mine.contentEquals(sameDate))
+        val sha = BackupPolicy.sha(mine)
+        fun proof(remote: ByteArray, s: BackupTargetState, copySha: String? = null, attempt: ByteArray? = null) =
+            BackupPolicy.proofOf(remote, s, copySha, { attempt })
+
+        // Um arquivo deste celular: só o conteúdo exato. A mesma data com outro conteúdo é outra coisa.
+        assertEquals(BackupPolicy.Proof.MINE, proof(mine, BackupTargetState(lastSha = sha, singleAt = 500)))
+        assertNull("a mesma data não prova nada", proof(sameDate, BackupTargetState(lastSha = sha, singleAt = 500)))
+        assertEquals("um dos últimos que ele gravou", BackupPolicy.Proof.MINE, proof(mine, BackupTargetState(mine = listOf("outro", sha))))
+        assertNull("um byte a mais já é outro arquivo", proof(mine + ' '.code.toByte(), BackupTargetState(lastSha = sha)))
+
+        // A decisão da pessoa: só o que ela viu.
+        assertEquals(BackupPolicy.Proof.ADOPTED, proof(sameDate, BackupTargetState(adoptSha = BackupPolicy.sha(sameDate))))
+        assertNull("a decisão vale só para o que ela viu", proof(sameDate, BackupTargetState(adoptSha = sha, singleAt = 500)))
+        assertEquals(BackupPolicy.Proof.ADOPTED, proof(ByteArray(0), BackupTargetState(adoptSha = BackupPolicy.NOTHING)))
+        assertNull("ela viu o lugar vazio; agora tem um backup lá", proof(mine, BackupTargetState(adoptSha = BackupPolicy.NOTHING)))
+
+        // A cópia guardada e o que foi provado logo antes da última tentativa.
+        assertEquals(BackupPolicy.Proof.SAME_AS_COPY, proof(mine, BackupTargetState(), copySha = sha))
+        assertEquals(BackupPolicy.Proof.PROVEN, proof(mine, BackupTargetState(provenSha = sha)))
+
+        // Vazio: não há o que perder.
+        assertEquals(BackupPolicy.Proof.EMPTY, proof(ByteArray(0), BackupTargetState()))
+        assertEquals(BackupPolicy.Proof.EMPTY, proof(" \n\t\r".toByteArray(), BackupTargetState()))
+
+        // A metade de uma gravação deste celular: o começo exato da tentativa guardada, nunca a data.
+        val half = mine.copyOf(mine.size / 2)
+        assertEquals(BackupPolicy.Proof.OUR_PARTIAL, proof(half, BackupTargetState(), attempt = mine))
+        assertNull("sem a tentativa guardada, a metade não prova nada", proof(half, BackupTargetState(lastSha = sha, singleAt = 500)))
+        assertNull("o começo de outra coisa", proof("{\"app\":\"Outro\"".toByteArray(), BackupTargetState(), attempt = mine))
+        assertTrue(BackupPolicy.isStrictPrefix(half, mine))
+        assertFalse("o arquivo inteiro não é a metade dele", BackupPolicy.isStrictPrefix(mine, mine))
+        assertFalse("vazio não é o começo de nada", BackupPolicy.isStrictPrefix(ByteArray(0), mine))
+        assertFalse(BackupPolicy.isStrictPrefix(half.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }, mine))
+
+        // O que nunca prova: outra senha, outro app, com a data que for.
         val key = BackupCrypto.deriveKey("outra senha".toCharArray(), BackupCrypto.newSalt(), iterations = 1_000)
-        assertTrue(BackupPolicy.othersBackup(plain(999), s, attempt = 400))
-        assertTrue("trancado com outra senha também", BackupPolicy.othersBackup(BackupCrypto.encrypt(plain(999), key, 999), s, attempt = 400))
-        assertFalse("o último deste celular", BackupPolicy.othersBackup(plain(100), s, attempt = 400))
-        assertFalse("uma tentativa deste celular", BackupPolicy.othersBackup(plain(300), s, attempt = 400))
-        assertFalse("esta tentativa", BackupPolicy.othersBackup(plain(400), s, attempt = 400))
-        assertFalse("vazio", BackupPolicy.othersBackup("", s, attempt = 400))
-        assertFalse("a metade de uma gravação", BackupPolicy.othersBackup(plain(999).let { it.take(it.length / 2) }, s, attempt = 400))
-        assertFalse("não é do Cryo", BackupPolicy.othersBackup("{\"app\":\"Outro\",\"exportedAt\":999}", s, attempt = 400))
+        val sealed = BackupCrypto.encrypt(String(mine), key, 500).toByteArray()
+        assertNull("trancado com outra senha", proof(sealed, BackupTargetState(lastSha = sha, singleAt = 500)))
+        assertNull("não é do Cryo", proof("{\"app\":\"Outro\",\"exportedAt\":500}".toByteArray(), BackupTargetState(singleAt = 500)))
+
+        // Quem vem da 1.9: a conferência pelos dados só quando nada mais prova, e só antes do primeiro backup desta versão.
+        var asked = 0
+        val legacy = BackupTargetState(lastHash = "dados", singleAt = 500)
+        assertEquals(BackupPolicy.Proof.LEGACY, BackupPolicy.proofOf(mine, legacy, legacy = { asked++; true }))
+        assertNull(BackupPolicy.proofOf(mine, legacy, legacy = { asked++; false }))
+        assertNull(BackupPolicy.proofOf(mine, legacy.copy(lastSha = "outro"), legacy = { asked++; true }))
+        assertEquals(BackupPolicy.Proof.MINE, BackupPolicy.proofOf(mine, legacy.copy(lastSha = sha), legacy = { asked++; true }))
+        assertEquals(2, asked)
     }
 
     @Test fun arquivoAlteradoPorOutroCelularNaoESubstituido() = runBlocking {
@@ -1072,43 +1205,560 @@ class AutoBackupTest {
         assertEquals(BackupStatus.HELD, runner.run(force = true).single().status) // nem o botão apaga a versão do outro
         assertEquals(other, File(dir, "nuvem.json").readText())
 
-        // a pessoa escolheu o arquivo de novo e decidiu: grava, e o arquivo volta a ser deste celular
-        runner.adopt(BackupTarget.CLOUD, doc, FolderMode.COPIES)
+        // a pessoa conferiu o arquivo de novo e decidiu: grava, e o arquivo volta a ser deste celular
+        runner.adopt(BackupTarget.CLOUD, runner.look(BackupTarget.CLOUD, doc, FolderMode.COPIES).seen)
         assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
         addExpense(10)
         now += 25 * hour
         assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
 
-        // uma gravação deste celular que parou no meio deixa a data da tentativa no arquivo: continua sendo dele
-        val attempt = now + hour
-        c.autoBackup.markWriting(BackupTarget.CLOUD, attempt)
-        File(dir, "nuvem.json").writeText("{\n \"app\": \"Cryo\",\n \"version\": 2,\n \"exportedAt\": $attempt,\n \"accou")
-        c.autoBackup.recordFailure(BackupTarget.CLOUD, attempt, "falhou")
-        now += 2 * hour
-        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
-        assertEquals(3, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+        // ERR-104: o começo de um arquivo com a data do último backup deste celular não é dele (a data nunca prova nada;
+        // antes, a data bastava para ele ser substituído)
+        val lastAt = checkNotNull(c.autoBackup.current().cloud.lastAt)
+        val fake = "{\n \"app\": \"Cryo\",\n \"version\": ${Backup.VERSION},\n \"exportedAt\": $lastAt,\n \"accou"
+        File(dir, "nuvem.json").writeText(fake)
+        addExpense(5)
+        now += 25 * hour
+        val fakeRun = runner.run(force = false).single()
+        assertEquals(BackupStatus.HELD, fakeRun.status)
+        assertEquals(BackupErrors.CHANGED_CLOUD, fakeRun.message)
+        assertEquals(BackupStatus.HELD, runner.run(force = true).single().status)
+        assertEquals(fake, File(dir, "nuvem.json").readText())
+
+        // e a metade de verdade de uma gravação deste celular (num arquivo vazio) continua sendo dele, pelo conteúdo: o
+        // começo exato da tentativa guardada. A gravação seguinte termina o trabalho.
+        File(dir, "nuvem.json").writeText("")
+        try {
+            restart(Faulty(SafBackupStorage(ctx)).apply { killOnWrite = true }).run(force = false)
+            throw AssertionError("o app devia ter sido fechado no meio")
+        } catch (_: Killed) {
+        }
+        assertTrue(File(dir, "nuvem.json").length() > 0)
+        assertNull("era vazio: não havia o que guardar", BackupRecovery(recoveryDir).find(doc.toString()))
+        now += hour
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertEquals(4, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
     }
 
-    @Test fun decisaoValeSoParaOArquivoQueAPessoaViu() = runBlocking {
+    /**
+     * ERR-104 (reauditoria do backup 10): a decisão da pessoa vale só para o conteúdo exato que ela viu (antes, era o
+     * começo do arquivo, ou "o que estiver lá" quando não dava para ler). Uma gravação que falha sem mexer no arquivo não
+     * muda isso; se outro conteúdo aparece lá, o Cryo segura (nem o botão grava); se o que ela viu volta, a decisão volta
+     * a valer, e some depois do backup gravado.
+     */
+    @Test fun decisaoValeSoParaOConteudoVisto() = runBlocking {
         addExpense(100)
-        File(dir, "nuvem.json").writeText(Backup.export(c.repo.loadOnce(), exportedAt = 1L)) // o que a pessoa viu
+        val seenText = Backup.export(c.repo.loadOnce(), exportedAt = 1L) // o que a pessoa viu
+        File(dir, "nuvem.json").writeText(seenText)
         val doc = DocumentsContract.buildDocumentUri(TestDocsProvider.AUTHORITY, "root/nuvem.json")
         c.autoBackup.setTarget(BackupTarget.CLOUD, doc.toString(), "nuvem.json")
         c.autoBackup.setEnabled(true)
-        runner.adopt(BackupTarget.CLOUD, doc, FolderMode.COPIES)
+        val look = runner.look(BackupTarget.CLOUD, doc, FolderMode.COPIES)
+        assertEquals(BackupPolicy.sha(seenText.toByteArray()), look.seen)
+        runner.adopt(BackupTarget.CLOUD, look.seen)
 
-        // a primeira gravação falha; enquanto isso, outro celular grava outra coisa no arquivo
+        // a primeira gravação falha sem mexer no arquivo: ele continua o que ela viu, e uma cópia igual não protege nada
         TestDocsProvider.failWrites = true
-        assertEquals(BackupStatus.FAILED, runner.run(force = true).single().status)
-        TestDocsProvider.failWrites = false
+        val failed = try {
+            runner.run(force = true).single()
+        } finally {
+            TestDocsProvider.failWrites = false
+        }
+        assertEquals(BackupStatus.FAILED, failed.status)
+        assertEquals(seenText, File(dir, "nuvem.json").readText())
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
+
+        // enquanto isso, outro celular grava outra coisa no arquivo: a decisão não vale para ela
         val other = Backup.export(c.repo.loadOnce(), exportedAt = 2L)
         File(dir, "nuvem.json").writeText(other)
+        now += hour
+        val held = runner.run(force = false).single()
+        assertEquals(BackupStatus.HELD, held.status)
+        assertEquals(BackupErrors.CHANGED_CLOUD, held.message)
         assertEquals(BackupStatus.HELD, runner.run(force = true).single().status)
         assertEquals(other, File(dir, "nuvem.json").readText())
 
-        // sem a mudança do outro celular, a decisão continua valendo depois da falha
-        File(dir, "nuvem.json").writeText(Backup.export(c.repo.loadOnce(), exportedAt = 1L))
+        // o que ela viu voltou: a decisão volta a valer, grava, e depois do backup gravado ela sai
+        File(dir, "nuvem.json").writeText(seenText)
         assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        assertEquals(1, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+        assertNull(c.autoBackup.current().cloud.adoptSha)
+    }
+
+    /**
+     * ERR-104 (reauditoria do backup 10), furo 1: um arquivo que não dá para ler inteiro contava como "pode gravar" (um
+     * arquivo maior que o limite de um backup era lido como vazio, e sem conseguir ler a pessoa podia decidir "substituir
+     * o que estiver lá"). Agora a leitura que não termina (falhou, a nuvem sem conexão, maior que o limite) não prova
+     * nada: nada é gravado, nem com o botão; a conferência do lugar diz o motivo e não deixa decidir sem ver.
+     */
+    @Test fun leituraQueNaoTerminaNaoGrava() = runBlocking {
+        val doc = cloudWithBackup()
+        val mine = cloudBytes()
+
+        // A leitura falha (a nuvem sem conexão).
+        val blind = Faulty(SafBackupStorage(ctx)).apply { failReads = true }
+        TestDocsProvider.truncateFails = 99 // se tentasse gravar, a nuvem ficaria vazia
+        try {
+            for (force in listOf(false, true)) {
+                val r = restart(blind).run(force = force).single()
+                assertEquals(BackupStatus.FAILED, r.status)
+                assertEquals(BackupErrors.CANT_CHECK, r.message)
+            }
+        } finally {
+            TestDocsProvider.truncateFails = 0
+        }
+        assertEquals(0, blind.writes)
+        assertTrue(mine.contentEquals(cloudBytes()))
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
+        val unread = restart(blind).look(BackupTarget.CLOUD, doc, FolderMode.COPIES)
+        assertEquals(PlaceCheck.Unreachable(BackupErrors.CANT_READ), unread.check)
+        assertNull("sem ler o arquivo inteiro, não há decisão possível", unread.seen)
+
+        // Maior que um backup pode ser (a leitura para no limite, sem estourar a memória).
+        java.io.RandomAccessFile(File(dir, "nuvem.json"), "rw").use { it.setLength(Backup.MAX_BYTES + 1L) }
+        val faulty = Faulty(SafBackupStorage(ctx))
+        now += hour
+        for (force in listOf(false, true)) {
+            val r = restart(faulty).run(force = force).single()
+            assertEquals(BackupStatus.HELD, r.status)
+            assertEquals(BackupErrors.TOO_BIG, r.message)
+        }
+        assertEquals(0, faulty.writes)
+        assertEquals(Backup.MAX_BYTES + 1L, File(dir, "nuvem.json").length())
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
+        val big = restart().look(BackupTarget.CLOUD, doc, FolderMode.COPIES)
+        assertEquals(PlaceCheck.Unreachable(BackupErrors.TOO_BIG), big.check)
+        assertNull(big.seen)
+        restart().adopt(BackupTarget.CLOUD, big.seen)
+        assertNull("nada passou a poder ser substituído", c.autoBackup.current().cloud.adoptSha)
+        assertEquals(BackupStatus.HELD, restart(faulty).run(force = true).single().status)
+        assertEquals(0, faulty.writes)
+        assertEquals(Backup.MAX_BYTES + 1L, File(dir, "nuvem.json").length())
+
+        // Na pasta, o cryo-backup.json deste celular trocado por um arquivo enorme: também segura, sem nada ao lado.
+        c.autoBackup.setTarget(BackupTarget.CLOUD, null, "")
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setFolderMode(FolderMode.REPLACE)
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        java.io.RandomAccessFile(File(dir, BackupPolicy.SINGLE_NAME), "rw").use { it.setLength(Backup.MAX_BYTES + 1L) }
+        addExpense(3_000)
+        now += 25 * hour
+        val folder = restart(faulty).run(force = true).single()
+        assertEquals(BackupStatus.HELD, folder.status)
+        assertEquals(BackupErrors.TOO_BIG, folder.message)
+        assertEquals(0, faulty.writes)
+        assertEquals(Backup.MAX_BYTES + 1L, File(dir, BackupPolicy.SINGLE_NAME).length())
+        assertEquals("nada ficou ao lado", listOf(BackupPolicy.SINGLE_NAME), names().filter(BackupPolicy::isCryoFile))
+        assertEquals(
+            PlaceCheck.Unreachable(BackupErrors.TOO_BIG),
+            restart().inspect(BackupTarget.FOLDER, tree, FolderMode.REPLACE),
+        )
+    }
+
+    /**
+     * ERR-104 (reauditoria do backup 10), furo 2: a mesma data era tratada como o mesmo conteúdo. Um backup de outro
+     * celular com a data exata do último backup deste (ou de uma tentativa dele que falhou) passava por "é deste celular"
+     * e era substituído. Agora só o conteúdo inteiro prova: na nuvem e na pasta, nada é gravado por cima, nem com o botão.
+     */
+    @Test fun mesmaDataComOutroConteudoNaoESubstituida() = runBlocking {
+        val doc = cloudWithBackup()
+        val file = File(dir, "nuvem.json")
+        val at = checkNotNull(c.autoBackup.current().cloud.singleAt)
+        // Outro celular, com outros dados, grava um backup com a mesma data de dentro.
+        c.repo.saveAccount(Account(name = "Do outro celular", initialBalance = 7_700, color = 0))
+        val theirs = Backup.export(c.repo.loadOnce(), exportedAt = at)
+        assertEquals(at, Backup.import(theirs).exportedAt)
+        file.writeText(theirs)
+        val faulty = Faulty(SafBackupStorage(ctx))
+        for (force in listOf(false, true)) {
+            val r = restart(faulty).run(force = force).single()
+            assertEquals(BackupStatus.HELD, r.status)
+            assertEquals(BackupErrors.CHANGED_CLOUD, r.message)
+        }
+        assertEquals(theirs, file.readText())
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
+
+        // A data de uma tentativa deste celular que falhou também não prova nada.
+        restart().let { it.adopt(BackupTarget.CLOUD, it.look(BackupTarget.CLOUD, doc, FolderMode.COPIES).seen) }
+        now += hour
+        val attemptAt = now
+        TestDocsProvider.failWrites = true
+        try {
+            assertEquals(BackupStatus.FAILED, restart().run(force = true).single().status)
+        } finally {
+            TestDocsProvider.failWrites = false
+        }
+        assertEquals(theirs, file.readText())
+        c.repo.saveAccount(Account(name = "Mais uma do outro celular", initialBalance = 1, color = 0))
+        val theirs2 = Backup.export(c.repo.loadOnce(), exportedAt = attemptAt)
+        file.writeText(theirs2)
+        now += hour
+        for (force in listOf(false, true)) {
+            val r = restart(faulty).run(force = force).single()
+            assertEquals(BackupStatus.HELD, r.status)
+            assertEquals(BackupErrors.CHANGED_CLOUD, r.message)
+        }
+        assertEquals(theirs2, file.readText())
+
+        // Na pasta ("substituir sempre o mesmo"), a mesma coisa.
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setFolderMode(FolderMode.REPLACE)
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = true, only = BackupTarget.FOLDER).single().status)
+        val folderAt = checkNotNull(c.autoBackup.current().folder.singleAt)
+        c.repo.saveAccount(Account(name = "Outra do outro celular", initialBalance = 2, color = 0))
+        val theirs3 = Backup.export(c.repo.loadOnce(), exportedAt = folderAt)
+        File(dir, BackupPolicy.SINGLE_NAME).writeText(theirs3)
+        now += 25 * hour
+        for (force in listOf(false, true)) {
+            val r = restart(faulty).run(force = force, only = BackupTarget.FOLDER).single()
+            assertEquals(BackupStatus.HELD, r.status)
+            assertEquals(BackupErrors.CHANGED_FOLDER, r.message)
+        }
+        assertEquals(theirs3, File(dir, BackupPolicy.SINGLE_NAME).readText())
+        assertEquals("nada ficou ao lado", listOf(BackupPolicy.SINGLE_NAME), names().filter(BackupPolicy::isCryoFile))
+        assertEquals(0, faulty.writes)
+    }
+
+    /** Outro celular grava no arquivo logo depois de o Cryo conferi-lo (entre conferir e gravar). */
+    private class WritesAfterCheck(private val inner: BackupStorage, private val file: File, private val theirs: String) : BackupStorage by inner {
+        private var armed = true
+        var overwrites = 0
+        override fun readBytes(uri: Uri): ByteArray? {
+            val b = inner.readBytes(uri)
+            if (armed) {
+                armed = false
+                file.writeText(theirs)
+            }
+            return b
+        }
+        override fun overwrite(uri: Uri, json: String) {
+            overwrites++
+            inner.overwrite(uri, json)
+        }
+    }
+
+    /**
+     * ERR-104 (reauditoria do backup 10), furo 3: a corrida entre conferir e gravar. Outro celular grava no arquivo logo
+     * depois de o Cryo conferi-lo: o arquivo é lido de novo logo antes de gravar e tem de continuar exatamente igual; se
+     * não, nada é gravado por cima (nem depois de a pessoa ter decidido: a decisão valia para o que ela viu). Limite
+     * conhecido: o seletor do Android não tem gravação condicional; sobra uma janela pequena entre essa última leitura e
+     * a gravação, que a cópia guardada no celular cobre.
+     */
+    @Test fun outroCelularGravandoEntreConferirEGravar() = runBlocking {
+        val doc = cloudWithBackup()
+        val file = File(dir, "nuvem.json")
+        c.repo.saveAccount(Account(name = "Do outro celular", initialBalance = 1, color = 0))
+        val theirs = Backup.export(c.repo.loadOnce(), exportedAt = now + 2 * hour)
+        val race = WritesAfterCheck(SafBackupStorage(ctx), file, theirs)
+        val r = restart(race).run(force = false).single()
+        assertEquals(BackupStatus.HELD, r.status)
+        assertEquals(BackupErrors.CHANGED_CLOUD, r.message)
+        assertEquals(0, race.overwrites)
+        assertEquals(theirs, file.readText())
+        assertNull(
+            "a cópia de agora sai: o que ela tinha não está mais lá, e nenhuma gravação deste celular falhou",
+            BackupRecovery(recoveryDir).find(doc.toString()),
+        )
+        now += hour
+        assertEquals(BackupStatus.HELD, restart().run(force = true).single().status)
+        assertEquals(theirs, file.readText())
+
+        // A pessoa confere e decide substituir o que viu; outro celular grava de novo no meio: a decisão não vale para isso.
+        val look = restart().look(BackupTarget.CLOUD, doc, FolderMode.COPIES)
+        assertEquals(BackupPolicy.sha(theirs.toByteArray()), look.seen)
+        restart().adopt(BackupTarget.CLOUD, look.seen)
+        val theirs2 = Backup.export(c.repo.loadOnce(), exportedAt = now + 3 * hour)
+        val race2 = WritesAfterCheck(SafBackupStorage(ctx), file, theirs2)
+        val again = restart(race2).run(force = true).single()
+        assertEquals(BackupStatus.HELD, again.status)
+        assertEquals(BackupErrors.CHANGED_CLOUD, again.message)
+        assertEquals(0, race2.overwrites)
+        assertEquals(theirs2, file.readText())
+
+        // Conferido de novo e decidido, sem ninguém gravando no meio: aí sim grava.
+        restart().let { it.adopt(BackupTarget.CLOUD, it.look(BackupTarget.CLOUD, doc, FolderMode.COPIES).seen) }
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertEquals(2, Backup.import(file.readText()).snapshot.txs.size)
+
+        // Na pasta ("substituir sempre o mesmo"), o mesmo: o novo, que tinha ido para o lado, sai, e o do outro celular fica.
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setFolderMode(FolderMode.REPLACE)
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = true, only = BackupTarget.FOLDER).single().status)
+        val single = File(dir, BackupPolicy.SINGLE_NAME)
+        addExpense(3_000)
+        now += 25 * hour
+        val theirs3 = Backup.export(c.repo.loadOnce(), exportedAt = now - hour)
+        val race3 = WritesAfterCheck(SafBackupStorage(ctx), single, theirs3)
+        val folder = restart(race3).run(force = false, only = BackupTarget.FOLDER).single()
+        assertEquals(BackupStatus.HELD, folder.status)
+        assertEquals(BackupErrors.CHANGED_FOLDER, folder.message)
+        assertEquals(0, race3.overwrites)
+        assertEquals(theirs3, single.readText())
+        assertEquals("o novo que foi para o lado saiu", listOf(BackupPolicy.SINGLE_NAME), names().filter(BackupPolicy::isCryoFile))
+    }
+
+    /**
+     * ERR-104 (reauditoria do backup 10): depois de uma falha que deixou a cópia guardada, nada é gravado sozinho naquele
+     * arquivo, esteja ele como estiver (vazio, com a metade da tentativa, com o backup de outro celular, com outro conteúdo
+     * e a data da cópia, sem dar para ler, maior que o limite), nem com o botão, nem depois de reabrir o app. A cópia
+     * continua a mesma (nunca é trocada pelo que apareceu lá) e inteira, pronta para ir para outro lugar; só a pessoa,
+     * conferindo o lugar e decidindo, retoma o backup.
+     */
+    @Test fun recuperacaoNuncaGravaSozinha() = runBlocking {
+        val doc = cloudWithBackup()
+        val old = cloudBytes()
+        TestDocsProvider.truncateFails = 1
+        try {
+            assertEquals(BackupErrors.KEPT_ON_PHONE, runner.run(force = false).single().message)
+        } finally {
+            TestDocsProvider.truncateFails = 0
+        }
+        fun kept() = BackupRecovery(recoveryDir).let { r -> r.find(doc.toString())?.let { r.bytes(it) } }
+        assertTrue(old.contentEquals(kept()))
+        val attempt = checkNotNull(BackupRecovery(recoveryDir).attempt(doc.toString()))
+        val copyAt = checkNotNull(Backup.import(String(old)).exportedAt)
+        c.repo.saveAccount(Account(name = "Do outro celular", initialBalance = 9, color = 0))
+        val theirs = Backup.export(c.repo.loadOnce(), exportedAt = now + 2 * hour).toByteArray()
+        val sameDateAsCopy = Backup.export(c.repo.loadOnce(), exportedAt = copyAt).toByteArray()
+
+        val faulty = Faulty(SafBackupStorage(ctx))
+        val states = listOf(
+            Triple("vazio", ByteArray(0), BackupErrors.KEPT_ON_PHONE),
+            Triple("só espaços", " \n".toByteArray(), BackupErrors.KEPT_ON_PHONE),
+            Triple("a metade da tentativa", attempt.copyOf(attempt.size / 2), BackupErrors.KEPT_ON_PHONE),
+            Triple("a tentativa sem o último byte", attempt.copyOf(attempt.size - 1), BackupErrors.KEPT_ON_PHONE),
+            Triple("o backup de outro celular", theirs, BackupErrors.CHANGED_CLOUD),
+            Triple("outro conteúdo com a data da cópia", sameDateAsCopy, BackupErrors.CHANGED_CLOUD),
+        )
+        for ((what, bytes, reason) in states) {
+            File(dir, "nuvem.json").writeBytes(bytes)
+            for (force in listOf(false, true)) {
+                now += hour
+                val r = restart(faulty).run(force = force).single()
+                assertEquals(what, BackupStatus.HELD, r.status)
+                assertEquals(what, reason, r.message)
+            }
+            assertTrue("$what: o arquivo fica como está", bytes.contentEquals(cloudBytes()))
+            assertTrue("$what: a cópia continua a mesma", old.contentEquals(kept()))
+        }
+
+        // Sem conseguir ler, ou maior que um backup pode ser: também nada, e a cópia fica.
+        val blind = Faulty(SafBackupStorage(ctx)).apply { failReads = true }
+        assertEquals(BackupErrors.CANT_CHECK, restart(blind).run(force = true).single().message)
+        java.io.RandomAccessFile(File(dir, "nuvem.json"), "rw").use { it.setLength(Backup.MAX_BYTES + 1L) }
+        assertEquals(BackupErrors.TOO_BIG, restart(faulty).run(force = true).single().message)
+        assertEquals("nenhuma gravação sozinha", 0, faulty.writes + blind.writes)
+        assertTrue(old.contentEquals(kept()))
+        assertEquals("a cópia abre inteira, pronta para ir para outro lugar", 1, Backup.import(String(old)).snapshot.txs.size)
+        assertEquals(listOf(doc.toString()), BackupRecovery(recoveryDir).offered().map { it.uri })
+
+        // Só a pessoa, conferindo o lugar e decidindo, retoma o backup; a cópia sai depois do backup conferido.
+        File(dir, "nuvem.json").writeBytes(theirs)
+        restart().let { it.adopt(BackupTarget.CLOUD, it.look(BackupTarget.CLOUD, doc, FolderMode.COPIES).seen) }
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertNull(kept())
+        assertNull(c.autoBackup.current().cloud.lastError)
+    }
+
+    /**
+     * ERR-104 (reauditoria do backup 10): quando a nuvem já tem exatamente os bytes da cópia guardada, nada é gravado de
+     * novo para "devolvê-la". Se a gravação foi recusada antes de mexer no arquivo, só houve aquela tentativa (e a cópia
+     * igual ao arquivo não fica). Com a cópia esperando, o arquivo que volta a ser exatamente ela retoma o backup sozinho
+     * (o conteúdo é conhecido), com uma gravação só: a do backup novo, nunca a cópia.
+     */
+    @Test fun nuvemComOsBytesDaCopiaNaoGravaDeNovo() = runBlocking {
+        val doc = cloudWithBackup()
+        val old = cloudBytes()
+        val faulty = Faulty(SafBackupStorage(ctx))
+        TestDocsProvider.failWrites = true
+        val refused = try {
+            restart(faulty).run(force = false).single()
+        } finally {
+            TestDocsProvider.failWrites = false
+        }
+        assertEquals(BackupStatus.FAILED, refused.status)
+        assertEquals("só a tentativa do backup novo", 1, faulty.writes)
+        assertFalse("nunca a cópia de volta", faulty.written.single().toByteArray().contentEquals(old))
+        assertTrue(old.contentEquals(cloudBytes()))
+        assertNull("a cópia igual ao arquivo não protege nada", BackupRecovery(recoveryDir).find(doc.toString()))
+        now += hour
+        assertEquals(BackupStatus.WRITTEN, restart(faulty).run(force = false).single().status)
+        assertEquals(2, faulty.writes)
+
+        // Com a cópia esperando (a nuvem ficou vazia), o arquivo volta a ser exatamente ela (pelo histórico da nuvem).
+        val before = cloudBytes()
+        addExpense(3_000)
+        now += 25 * hour
+        TestDocsProvider.truncateFails = 1
+        try {
+            assertEquals(BackupErrors.KEPT_ON_PHONE, restart(faulty).run(force = false).single().message)
+        } finally {
+            TestDocsProvider.truncateFails = 0
+        }
+        assertEquals(3, faulty.writes)
+        File(dir, "nuvem.json").writeBytes(before)
+        now += hour
+        assertEquals(BackupStatus.WRITTEN, restart(faulty).run(force = false).single().status)
+        assertEquals("uma gravação só: a do backup novo", 4, faulty.writes)
+        val last = faulty.written.last()
+        assertFalse("nunca a cópia de volta", last.toByteArray().contentEquals(before) || last.toByteArray().contentEquals(old))
+        assertEquals(last, File(dir, "nuvem.json").readText())
+        assertEquals(3, Backup.import(last).snapshot.txs.size)
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
+    }
+
+    /**
+     * ERR-104 (reauditoria do backup 10): uma gravação que terminou inteira é sucesso, mesmo que a nuvem (ou a pasta)
+     * responda com erro depois, ou só termine de sincronizar mais tarde. Antes, o erro fazia o Cryo "desfazer" a
+     * gravação, devolvendo a cópia antiga por cima do backup novo que já estava inteiro lá.
+     */
+    @Test fun gravacaoInteiraConferidaESucesso() = runBlocking {
+        val doc = cloudWithBackup()
+        val faulty = Faulty(SafBackupStorage(ctx)).apply { errorAfterWrite = 1 }
+        val r = restart(faulty).run(force = false).single()
+        assertEquals(BackupStatus.WRITTEN, r.status)
+        assertEquals("nada foi gravado por cima depois", 1, faulty.writes)
+        assertEquals(2, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+        assertNull("a cópia sai: o backup novo está inteiro lá", BackupRecovery(recoveryDir).find(doc.toString()))
+        assertNull(c.autoBackup.current().cloud.lastError)
+        addExpense(3_000)
+        now += 25 * hour
+        assertEquals("o arquivo é deste celular, pelo conteúdo", BackupStatus.WRITTEN, restart().run(force = false).single().status)
+
+        // A nuvem disse que a gravação ficou pela metade (a cópia ficou e o destino pausou), mas depois terminou de
+        // sincronizar: o arquivo é exatamente o backup que este celular gravou. A cópia já não protege nada, e o backup segue.
+        addExpense(4_000)
+        now += 25 * hour
+        assertEquals(BackupErrors.KEPT_ON_PHONE, restart(Faulty(SafBackupStorage(ctx)).apply { partialWrites = 1 }).run(force = false).single().message)
+        assertNotNull(BackupRecovery(recoveryDir).find(doc.toString()))
+        File(dir, "nuvem.json").writeBytes(checkNotNull(BackupRecovery(recoveryDir).attempt(doc.toString())))
+        now += hour
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertEquals(4, Backup.import(File(dir, "nuvem.json").readText()).snapshot.txs.size)
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
+
+        // Na pasta ("substituir sempre o mesmo"), o mesmo: o arquivo inteiro é sucesso, e o que foi para o lado sai.
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setFolderMode(FolderMode.REPLACE)
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = true, only = BackupTarget.FOLDER).single().status)
+        addExpense(5_000)
+        now += 25 * hour
+        val folderFaulty = Faulty(SafBackupStorage(ctx)).apply { errorAfterWrite = 1 }
+        assertEquals(BackupStatus.WRITTEN, restart(folderFaulty).run(force = false, only = BackupTarget.FOLDER).single().status)
+        assertEquals(1, folderFaulty.writes)
+        assertEquals(5, Backup.import(File(dir, BackupPolicy.SINGLE_NAME).readText()).snapshot.txs.size)
+        assertEquals(listOf(BackupPolicy.SINGLE_NAME), names().filter(BackupPolicy::isCryoFile))
+    }
+
+    /**
+     * ERR-104 (reauditoria do backup 10): quem atualiza da 1.9 (ou da 2.0 antes desta correção) não tem a impressão digital
+     * do arquivo inteiro, só a dos dados do último backup, sem a data. O arquivo que aquela versão gravou continua sendo
+     * reconhecido pelos dados inteiros (o arquivo aberto, com a data zerada, com a arrumação das telas ou sem ela, como a
+     * 1.9 calculava; trancado, aberto com a chave deste celular) e o backup segue sem perguntar nada. A data sozinha
+     * nunca basta: com a mesma data e outros dados, segura.
+     */
+    @Test fun backupDa19ContinuaSemPerguntar() = runBlocking {
+        addExpense(1_000)
+        val doc = DocumentsContract.buildDocumentUri(TestDocsProvider.AUTHORITY, "root/nuvem.json")
+        val file = File(dir, "nuvem.json")
+        val at = now - 30 * hour
+        /** O que a 1.9 deixou: o arquivo e, nos ajustes, só a impressão digital dos dados (sem a arrumação das telas). */
+        suspend fun from19(text: (snap: io.github.h3yk0.cryo.domain.Snapshot) -> String) {
+            val snap = c.repo.loadOnce()
+            file.writeText(text(snap))
+            c.autoBackup.setTarget(BackupTarget.CLOUD, doc.toString(), "nuvem.json")
+            c.autoBackup.recordWritten(BackupTarget.CLOUD, at, BackupPolicy.dataHash(snap), snap.txs.size, single = true)
+            assertNull(c.autoBackup.current().cloud.lastSha)
+        }
+        c.autoBackup.setEnabled(true)
+
+        from19 { Backup.export(it, exportedAt = at, layouts = mapOf(Layouts.INSIGHTS to "fluxo,-calendario")) }
+        addExpense(2_000)
+        val faulty = Faulty(SafBackupStorage(ctx))
+        assertEquals(BackupStatus.WRITTEN, restart(faulty).run(force = false).single().status)
+        assertEquals(2, Backup.import(file.readText()).snapshot.txs.size)
+        assertNotNull("daqui em diante, a prova é o arquivo inteiro", c.autoBackup.current().cloud.lastSha)
+        assertNull(BackupRecovery(recoveryDir).find(doc.toString()))
+
+        // Sem a arrumação das telas no arquivo, também.
+        from19 { Backup.export(it, exportedAt = at) }
+        addExpense(3_000)
+        assertEquals(BackupStatus.WRITTEN, restart(faulty).run(force = false).single().status)
+        assertEquals(3, Backup.import(file.readText()).snapshot.txs.size)
+
+        // Outro celular gravou por cima, com a mesma data e outros dados: segura, nem o botão grava.
+        from19 { Backup.export(it, exportedAt = at) }
+        c.repo.saveAccount(Account(name = "Do outro celular", initialBalance = 5, color = 0))
+        val theirs = Backup.export(c.repo.loadOnce(), exportedAt = at)
+        file.writeText(theirs)
+        val writes = faulty.writes
+        for (force in listOf(false, true)) {
+            val r = restart(faulty).run(force = force).single()
+            assertEquals(BackupStatus.HELD, r.status)
+            assertEquals(BackupErrors.CHANGED_CLOUD, r.message)
+        }
+        assertEquals(writes, faulty.writes)
+        assertEquals(theirs, file.readText())
+
+        // Trancado com a senha deste celular, como a 1.9 gravava com a proteção ligada: aberto só para conferir.
+        Vault.softwareWrapForTests = true
+        ctx.getSharedPreferences("cryo_backup_lock_teste", 0).edit().clear().commit()
+        val protection = BackupProtection(ctx, sandbox = true, vault = Vault(ctx, "cryo-err104-19"))
+        assertTrue(protection.enable("senha forte".toCharArray(), iterations = 1_000))
+        from19 { protection.seal(Backup.export(it, exportedAt = at), at) }
+        addExpense(4_000)
+        assertEquals(BackupStatus.WRITTEN, restart(protection = protection).run(force = false).single().status)
+        assertTrue(BackupCrypto.isEncrypted(file.readText()))
+        assertNotNull(c.autoBackup.current().cloud.lastSha)
+    }
+
+    /**
+     * ERR-104 (reauditoria do backup 10): do lado do cryo-backup.json só sai o que tem prova, pelo conteúdo inteiro, de ser
+     * deste celular: vazio, um arquivo inteiro que ele gravou, ou o começo exato da tentativa dele que parou no meio.
+     * Antes, bastavam o nome no formato do Cryo e a data de dentro: um backup de outro celular deixado ao lado, com a mesma
+     * data de um backup deste, era apagado na arrumação.
+     */
+    @Test fun pastaSoApagaDoLadoComProvaPeloConteudo() = runBlocking {
+        addExpense(1_000)
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setEnabled(true)
+        c.autoBackup.setFolderMode(FolderMode.REPLACE)
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        val ours = File(dir, BackupPolicy.SINGLE_NAME).readBytes()
+        val at = checkNotNull(c.autoBackup.current().folder.singleAt)
+        fun side(h: Int, copyNo: Int = 0): String = BackupPolicy.sideName(LocalDateTime.of(2026, 10, 1, h, 0))
+            .let { if (copyNo == 0) it else it.removeSuffix(".json") + " ($copyNo).json" }
+
+        // Ao lado: o backup inteiro deste celular, um vazio e a metade da tentativa dele (o app fechou no meio)...
+        File(dir, side(1)).writeBytes(ours)
+        File(dir, side(2)).writeText("")
+        val attempt = Backup.export(c.repo.loadOnce(), exportedAt = at + hour).toByteArray()
+        BackupRecovery(recoveryDir).saveAttempt(tree.toString(), attempt)
+        File(dir, side(3)).writeBytes(attempt.copyOf(attempt.size / 2))
+        // ... e o backup de outro celular, inteiro e pela metade, com a data de dentro do backup deste e o mesmo formato de nome.
+        c.repo.saveAccount(Account(name = "Do outro celular", initialBalance = 3, color = 0))
+        val theirs = Backup.export(c.repo.loadOnce(), exportedAt = at)
+        File(dir, side(4, copyNo = 1)).writeText(theirs)
+        File(dir, side(5)).writeText(theirs.take(theirs.length / 2))
+        assertTrue(BackupPolicy.isSide(side(4, copyNo = 1)))
+
+        addExpense(2_000)
+        now += 25 * hour
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertEquals(
+            listOf(BackupPolicy.SINGLE_NAME, side(4, copyNo = 1), side(5)).sorted(),
+            names().filter(BackupPolicy::isCryoFile).sorted(),
+        )
+        assertEquals(theirs, File(dir, side(4, copyNo = 1)).readText())
+        assertEquals(theirs.take(theirs.length / 2), File(dir, side(5)).readText())
+        assertEquals(2, Backup.import(File(dir, BackupPolicy.SINGLE_NAME).readText()).snapshot.txs.size)
+
+        // Nas próximas vezes também: o que é de outro celular nunca sai.
+        addExpense(3_000)
+        now += 25 * hour
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertEquals(theirs, File(dir, side(4, copyNo = 1)).readText())
+        assertTrue(File(dir, side(5)).exists())
     }
 
     @Test fun voltarASubstituirDepoisDeGuardarCopias() = runBlocking {

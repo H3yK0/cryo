@@ -1386,10 +1386,10 @@
     <string name="backup_invalid_file">El archivo no es una copia válida.</string>
     <string name="backup_not_cryo_file">Este archivo no es una copia de Cryo.</string>
     <string name="backup_newer_version">Esta copia es de una versión más nueva de Cryo. Actualiza la app.</string>
-    <string name="backup_err_foreign">Esta carpeta ya tiene un archivo cryo-backup.json que no hizo este móvil. Para no borrarlo, Cryo no lo reemplazó. Toca Cambiar carpeta y elige esta misma carpeta para decidir qué hacer, o elige Guardar varias copias.</string>
-    <string name="backup_err_changed_folder">El archivo cryo-backup.json de la carpeta fue modificado por otro móvil o app después de la última copia. Para no borrar esa versión, Cryo no lo reemplazó. Toca Cambiar carpeta y elige esta misma carpeta para decidir qué hacer.</string>
-    <string name="backup_err_changed_cloud">El archivo de la nube fue modificado por otro móvil o app después de la última copia. Para no borrar esa versión, Cryo no lo reemplazó. Toca Cambiar y elige el mismo archivo para decidir qué hacer.</string>
-    <string name="backup_err_cant_read">No pude leer la copia que ya está en ese lugar (puede que la nube no tenga conexión).</string>
+    <string name="backup_err_foreign">Esta carpeta ya tiene un archivo cryo-backup.json que no hizo este móvil. Para no borrarlo, Cryo no lo reemplazó. Toca Revisar y decidir para ver qué hacer, o elige Guardar varias copias.</string>
+    <string name="backup_err_changed_folder">El archivo cryo-backup.json de la carpeta no es el último que grabó este móvil (otro móvil o app puede haberlo modificado). Para no borrar esa versión, Cryo no lo reemplazó. Toca Revisar y decidir para ver qué hacer.</string>
+    <string name="backup_err_changed_cloud">El archivo de la nube no es el último que grabó este móvil (otro móvil o app puede haberlo modificado). Para no borrar esa versión, Cryo no lo reemplazó. Toca Revisar y decidir para ver qué hacer.</string>
+    <string name="backup_err_cant_read">No pude leer el archivo que ya está en ese lugar (puede que la nube no tenga conexión). Sin revisar lo que tiene, Cryo no graba encima. Inténtalo más tarde o elige otro lugar.</string>
     <string name="backup_err_newer">La copia que ya está en ese lugar es de una versión más nueva de Cryo.</string>
     <string name="backup_err_damaged">La copia que ya está en ese lugar parece estar dañada.</string>
     <string name="backup_err_not_cryo">Esta carpeta ya tiene un archivo cryo-backup.json que no es una copia de Cryo.</string>
@@ -2648,10 +2648,10 @@
     <string name="cfx_changed">Esto cambió después de que apareció la lista. Revísalo de nuevo.</string>
     <string name="icon_emoji_not">Eso no es un emoji. Elige uno en el teclado de emojis.</string>
     <string name="backup_err_cant_preserve">No pude guardar en este teléfono una copia de la copia de seguridad de la nube antes de reemplazarla (¿falta espacio?). Para no arriesgar, no se cambió nada.</string>
-    <string name="backup_err_kept_on_phone">La grabación en la nube no terminó. Para que no se pierda nada, la última copia buena quedó guardada en este teléfono (mira en Ajustes › Copia automática).</string>
+    <string name="backup_err_kept_on_phone">La grabación en la nube no terminó. La copia anterior quedó guardada en este teléfono, y Cryo no vuelve a grabar en ese archivo hasta que decidas: guarda la copia en otro lugar o toca Revisar y decidir (mira en Ajustes › Copia automática).</string>
     <string name="backup_recovery_title">Copia guardada en este teléfono</string>
     <string name="backup_recovery_when">Guardada %1$s</string>
-    <string name="backup_recovery_text">La grabación en la nube no terminó, así que Cryo guardó aquí la copia de seguridad que había antes. Esta copia se borra sola cuando se grabe y se revise una nueva.</string>
+    <string name="backup_recovery_text">La grabación en la nube no terminó, así que Cryo guardó aquí la copia de seguridad que había antes y no vuelve a grabar en ese archivo sin que lo decidas. Guarda esta copia en otro lugar, restáurala o descártala. Se borra sola cuando se grabe allí una nueva y se revise.</string>
     <string name="backup_recovery_save">Guardar una copia</string>
     <string name="backup_recovery_discard">Descartar</string>
     <string name="backup_recovery_discard_title">¿Descartar la copia?</string>
@@ -2711,5 +2711,7 @@
     <string name="backup_recovery_changed">La copia cambió mientras decidías (empezó una copia de seguridad entretanto). No se borró nada: revisa la copia actual.</string>
     <string name="backup_recovery_gone">Esa copia ya se había borrado sola: se grabó y se revisó una copia de seguridad nueva.</string>
     <string name="backup_side_found_locked">El %1$s de esta carpeta está protegido con una contraseña que este teléfono no abre. Para restaurarlo, usa Ajustes › Restaurar copia, que pide la contraseña; si continúas aquí, se reemplazará. A su lado quedó una copia de seguridad completa (%2$s), de una grabación que no terminó.</string>
-    <string name="backup_err_cloud_conflict">Mientras Cryo grababa, otro teléfono o app puso una copia de seguridad distinta en el archivo de la nube. Para no borrar esa versión, Cryo no la tocó, y la copia anterior quedó guardada en este teléfono (mira en Ajustes › Copia automática).</string>
+    <string name="backup_err_cloud_conflict">Mientras Cryo grababa, el archivo de la nube cambió (otro teléfono o app grabó en él). Para no borrar esa versión, Cryo no la tocó. La copia anterior quedó guardada en este teléfono, y Cryo no vuelve a grabar en ese archivo hasta que decidas: toca Revisar y decidir (mira en Ajustes › Copia automática).</string>
+    <string name="backup_err_too_big">El archivo que está en ese lugar es demasiado grande para ser una copia de Cryo, y Cryo no graba encima. Revisa el archivo o elige otro lugar.</string>
+    <string name="backup_check_decide">Revisar y decidir</string>
 </resources>

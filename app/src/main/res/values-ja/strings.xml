@@ -1360,10 +1360,10 @@
     <string name="backup_invalid_file">有効なバックアップファイルではありません。</string>
     <string name="backup_not_cryo_file">このファイルはCryoのバックアップではありません。</string>
     <string name="backup_newer_version">このバックアップは新しいバージョンのCryoで作られています。アプリを更新してください。</string>
-    <string name="backup_err_foreign">このフォルダには、このスマホが作っていないcryo-backup.jsonがあります。消さないようにCryoは置き換えませんでした。「フォルダを変更」で同じフォルダを選んでどうするか決めるか、「複数のコピーを残す」を選んでください。</string>
-    <string name="backup_err_changed_folder">前回のバックアップのあと、フォルダのcryo-backup.jsonがほかのスマホやアプリで変更されました。そのバージョンを消さないよう、Cryoは置き換えませんでした。「フォルダを変更」で同じフォルダを選んでどうするか決めてください。</string>
-    <string name="backup_err_changed_cloud">前回のバックアップのあと、クラウドのファイルがほかのスマホやアプリで変更されました。そのバージョンを消さないよう、Cryoは置き換えませんでした。「変更」で同じファイルを選んでどうするか決めてください。</string>
-    <string name="backup_err_cant_read">この場所にあるバックアップを読み込めませんでした（クラウドが接続されていない可能性があります）。</string>
+    <string name="backup_err_foreign">このフォルダには、このスマホが作っていないcryo-backup.jsonがあります。消さないようにCryoは置き換えませんでした。「確認して決める」でどうするか決めるか、「複数のコピーを残す」を選んでください。</string>
+    <string name="backup_err_changed_folder">フォルダのcryo-backup.jsonは、このスマホが最後に保存したものではありません（ほかのスマホやアプリが書き込んだ可能性があります）。そのバージョンを消さないよう、Cryoは置き換えませんでした。「確認して決める」でどうするか決めてください。</string>
+    <string name="backup_err_changed_cloud">クラウドのファイルは、このスマホが最後に保存したものではありません（ほかのスマホやアプリが書き込んだ可能性があります）。そのバージョンを消さないよう、Cryoは置き換えませんでした。「確認して決める」でどうするか決めてください。</string>
+    <string name="backup_err_cant_read">この場所にあるファイルを読み込めませんでした（クラウドが接続されていない可能性があります）。中身を確認できないうちは、Cryoは上書きしません。あとでもう一度試すか、別の場所を選んでください。</string>
     <string name="backup_err_newer">この場所にあるバックアップは新しいバージョンのCryoで作られています。</string>
     <string name="backup_err_damaged">この場所にあるバックアップは壊れているようです。</string>
     <string name="backup_err_not_cryo">このフォルダには、Cryoのバックアップではないcryo-backup.jsonがすでにあります。</string>
@@ -2606,10 +2606,10 @@
     <string name="cfx_changed">リストが表示されたあとで内容が変わりました。もう一度確認してください。</string>
     <string name="icon_emoji_not">これは絵文字ではありません。絵文字キーボードから選んでください。</string>
     <string name="backup_err_cant_preserve">置き換える前に、クラウドのバックアップのコピーをこの端末に保存できませんでした（空き容量不足？）。安全のため、何も変更していません。</string>
-    <string name="backup_err_kept_on_phone">クラウドへの保存が終わりませんでした。何も失われないよう、最後の正常なコピーをこの端末に保存しました（設定 › 自動バックアップ）。</string>
+    <string name="backup_err_kept_on_phone">クラウドへの保存が終わりませんでした。以前のコピーはこの端末に保存しました。あなたが決めるまで、Cryoはそのファイルに書き込みません。コピーを別の場所に保存するか、「確認して決める」をタップしてください（設定 › 自動バックアップ）。</string>
     <string name="backup_recovery_title">この端末に保存したコピー</string>
     <string name="backup_recovery_when">保存日時: %1$s</string>
-    <string name="backup_recovery_text">クラウドへの保存が終わらなかったため、Cryo は以前のバックアップをここに保存しました。新しいバックアップが保存されて確認されると、このコピーは自動で消えます。</string>
+    <string name="backup_recovery_text">クラウドへの保存が終わらなかったため、Cryo は以前のバックアップをここに保存し、あなたが決めるまでそのファイルには書き込みません。このコピーを別の場所に保存するか、元に戻すか、破棄してください。そこに新しいバックアップが保存されて確認されると、このコピーは自動で消えます。</string>
     <string name="backup_recovery_save">コピーを保存</string>
     <string name="backup_recovery_discard">破棄</string>
     <string name="backup_recovery_discard_title">コピーを破棄しますか？</string>
@@ -2669,5 +2669,7 @@
     <string name="backup_recovery_changed">決めているあいだにコピーが変わりました（その間にバックアップが始まりました）。何も削除していません。今のコピーを確認してください。</string>
     <string name="backup_recovery_gone">そのコピーはすでに自動で消えていました。新しいバックアップが保存され、確認されました。</string>
     <string name="backup_side_found_locked">このフォルダーの %1$s は、この端末では開けないパスワードで保護されています。復元するには 設定 › バックアップから復元 を使ってください（パスワードを聞かれます）。ここで続けると、このファイルは置き換えられます。その隣に、終わらなかった保存のときの完全なバックアップ（%2$s）があります。</string>
-    <string name="backup_err_cloud_conflict">Cryo が保存している間に、別の端末かアプリがクラウドのファイルに別のバックアップを置きました。そのバージョンを消さないよう Cryo は手を付けず、以前のコピーをこの端末に保存しました（設定 › 自動バックアップ）。</string>
+    <string name="backup_err_cloud_conflict">Cryo が保存している間に、クラウドのファイルが変わりました（別の端末かアプリが書き込みました）。そのバージョンを消さないよう、Cryo は手を付けませんでした。以前のコピーはこの端末に保存しました。あなたが決めるまで、Cryo はそのファイルに書き込みません。「確認して決める」をタップしてください（設定 › 自動バックアップ）。</string>
+    <string name="backup_err_too_big">この場所にあるファイルはCryoのバックアップにしては大きすぎるため、Cryoは上書きしません。ファイルを確認するか、別の場所を選んでください。</string>
+    <string name="backup_check_decide">確認して決める</string>
 </resources>

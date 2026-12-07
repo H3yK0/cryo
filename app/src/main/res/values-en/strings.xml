@@ -1386,10 +1386,10 @@
     <string name="backup_invalid_file">The file isn\'t a valid backup.</string>
     <string name="backup_not_cryo_file">This file isn\'t a Cryo backup.</string>
     <string name="backup_newer_version">This backup is from a newer version of Cryo. Update the app.</string>
-    <string name="backup_err_foreign">This folder already has a cryo-backup.json file that wasn\'t made by this phone. To avoid deleting it, Cryo didn\'t replace it. Tap Change folder and pick this same folder to decide what to do, or choose Keep several copies.</string>
-    <string name="backup_err_changed_folder">The cryo-backup.json file in the folder was changed by another phone or app after the last backup. To avoid deleting that version, Cryo didn\'t replace it. Tap Change folder and pick this same folder to decide what to do.</string>
-    <string name="backup_err_changed_cloud">The file in the cloud was changed by another phone or app after the last backup. To avoid deleting that version, Cryo didn\'t replace it. Tap Change and pick the same file to decide what to do.</string>
-    <string name="backup_err_cant_read">Couldn\'t read the backup that\'s already in that place (the cloud may be offline).</string>
+    <string name="backup_err_foreign">This folder already has a cryo-backup.json file that wasn\'t made by this phone. To avoid deleting it, Cryo didn\'t replace it. Tap Check and decide to see what to do, or choose Keep several copies.</string>
+    <string name="backup_err_changed_folder">The cryo-backup.json file in the folder isn\'t the last one this phone saved (another phone or app may have written to it). To avoid deleting that version, Cryo didn\'t replace it. Tap Check and decide to see what to do.</string>
+    <string name="backup_err_changed_cloud">The file in the cloud isn\'t the last one this phone saved (another phone or app may have written to it). To avoid deleting that version, Cryo didn\'t replace it. Tap Check and decide to see what to do.</string>
+    <string name="backup_err_cant_read">Couldn\'t read the file that\'s already in that place (the cloud may be offline). Without checking what\'s in it, Cryo won\'t write over it. Try again later or choose another place.</string>
     <string name="backup_err_newer">The backup that\'s already in that place is from a newer version of Cryo.</string>
     <string name="backup_err_damaged">The backup that\'s already in that place seems to be damaged.</string>
     <string name="backup_err_not_cryo">This folder already has a cryo-backup.json file that isn\'t a Cryo backup.</string>
@@ -2648,10 +2648,10 @@
     <string name="cfx_changed">This changed after the list appeared. Check it again.</string>
     <string name="icon_emoji_not">That\'s not an emoji. Pick one on your emoji keyboard.</string>
     <string name="backup_err_cant_preserve">Couldn\'t keep a copy of the cloud backup on this phone before replacing it (out of space?). To be safe, nothing was changed.</string>
-    <string name="backup_err_kept_on_phone">Saving to the cloud didn\'t finish. So nothing is lost, the last good copy was kept on this phone (see Settings › Automatic backup).</string>
+    <string name="backup_err_kept_on_phone">Saving to the cloud didn\'t finish. The previous copy was kept on this phone, and Cryo won\'t write to that file again until you decide: save the copy somewhere else or tap Check and decide (see Settings › Automatic backup).</string>
     <string name="backup_recovery_title">Copy kept on this phone</string>
     <string name="backup_recovery_when">Kept %1$s</string>
-    <string name="backup_recovery_text">Saving to the cloud didn\'t finish, so Cryo kept here the backup that was there before. This copy goes away on its own once a new backup is saved and checked.</string>
+    <string name="backup_recovery_text">Saving to the cloud didn\'t finish, so Cryo kept here the backup that was there before and won\'t write to that file again without your decision. Save this copy somewhere else, restore it or discard it. It goes away on its own once a new backup is saved there and checked.</string>
     <string name="backup_recovery_save">Save a copy</string>
     <string name="backup_recovery_discard">Discard</string>
     <string name="backup_recovery_discard_title">Discard the copy?</string>
@@ -2711,5 +2711,7 @@
     <string name="backup_recovery_changed">The copy changed while you were deciding (a backup started in the meantime). Nothing was deleted: check the current copy.</string>
     <string name="backup_recovery_gone">That copy had already gone away on its own: a new backup was saved and checked.</string>
     <string name="backup_side_found_locked">This folder\'s %1$s is protected with a password this phone can\'t open. To restore it, use Settings › Restore backup, which asks for the password; if you continue here, it will be replaced. Next to it there\'s a whole backup (%2$s), from a save that didn\'t finish.</string>
-    <string name="backup_err_cloud_conflict">While Cryo was saving, another phone or app put a different backup in the cloud file. So that version isn\'t deleted, Cryo left it alone, and the previous copy was kept on this phone (see Settings › Automatic backup).</string>
+    <string name="backup_err_cloud_conflict">While Cryo was saving, the cloud file changed (another phone or app wrote to it). So that version isn\'t deleted, Cryo left it alone. The previous copy was kept on this phone, and Cryo won\'t write to that file again until you decide: tap Check and decide (see Settings › Automatic backup).</string>
+    <string name="backup_err_too_big">The file in that place is too big to be a Cryo backup, and Cryo won\'t write over it. Check the file or choose another place.</string>
+    <string name="backup_check_decide">Check and decide</string>
 </resources>

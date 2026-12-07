@@ -43,6 +43,7 @@ import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -138,6 +139,8 @@ private class PendingPlace(
     val overwrites: Boolean,
     /** Modo da pasta que passa a valer quando a pessoa confirmar (ao trocar para "substituir sempre o mesmo"). */
     val mode: FolderMode?,
+    /** ERR-104: a impressão digital exata do arquivo que a pessoa viu ([PlaceLook.seen]): só ele pode ser substituído. */
+    val seen: String?,
 )
 
 /** Roda uma tarefa do backup sem deixar um erro inesperado (ex.: celular sem espaço) fechar o app. */
@@ -182,7 +185,14 @@ fun AutoBackupScreen() {
         savingCopy = null
         if (dest != null && from != null) c.safely {
             val bytes = withContext(Dispatchers.IO) { c.backupRecovery.find(from)?.let { c.backupRecovery.bytes(it) } }
-            val ok = bytes != null && withContext(Dispatchers.IO) { runCatching { SafFiles.writeBytes(ctx.contentResolver, dest, bytes) }.isSuccess }
+            val ok = bytes != null && withContext(Dispatchers.IO) {
+                runCatching {
+                    SafFiles.writeBytes(ctx.contentResolver, dest, bytes)
+                    // ERR-104 (reauditoria do backup 10): a cópia salva em outro lugar só conta depois de lida de volta,
+                    // inteira e igual (uma gravação que para no meio sem erro nenhum não pode dizer "Cópia salva").
+                    SafFiles.readBytes(ctx.contentResolver, dest, Backup.MAX_BYTES)?.contentEquals(bytes) == true
+                }.getOrDefault(false)
+            }
             c.message(
                 when {
                     bytes == null -> Res.s(R.string.settings_nao_consegui_ler_arquivo)
@@ -208,14 +218,16 @@ fun AutoBackupScreen() {
         }
         val overwrites = t == BackupTarget.CLOUD || mode == FolderMode.REPLACE
         val newMode = mode.takeIf { t == BackupTarget.FOLDER && it != s.folderMode }
-        val lastAt = s.target(t).lastAt
+        val lastSha = s.target(t).lastSha
         running = true
         c.safely({ running = false }) {
             // Confere sempre, até o mesmo lugar de antes: ele pode ter um backup bom que não deve ser substituído.
-            val check = c.backupRunner.inspect(t, uri, mode)
-            // O arquivo que está lá é o último que este celular gravou, e desde então só entrou coisa nova.
-            val ownLast = uri.toString() == previous && check is PlaceCheck.HasBackup &&
-                check.found.exportedAt != null && check.found.exportedAt == lastAt && !check.found.richer
+            val look = c.backupRunner.look(t, uri, mode)
+            val check = look.check
+            // O arquivo que está lá é exatamente o último que este celular gravou, e desde então só entrou coisa nova.
+            // ERR-104 (reauditoria do backup 10): pelo conteúdo inteiro, nunca pela data de dentro dele.
+            val ownLast = uri.toString() == previous && look.seen != null && look.seen == lastSha &&
+                check is PlaceCheck.HasBackup && !check.found.richer
             // ERR-097 (auditoria do backup 6): o backup inteiro ao lado de um cryo-backup.json danificado sempre é oferecido.
             val nothingToAsk = check == PlaceCheck.Clear || ownLast ||
                 (check is PlaceCheck.HasBackup && !check.atRisk && !check.found.richer && check.side == null)
@@ -224,8 +236,8 @@ fun AutoBackupScreen() {
                     if (uri.toString() != previous) BackupPlaces.releaseAccess(ctx, uri.toString())
                     c.message(check.reason)
                 }
-                nothingToAsk -> usePlace(c, ctx, t, uri, previous, mode = newMode)
-                else -> pending = PendingPlace(t, uri, previous, check, overwrites, newMode)
+                nothingToAsk -> usePlace(c, ctx, t, uri, previous, look.seen, mode = newMode)
+                else -> pending = PendingPlace(t, uri, previous, check, overwrites, newMode, look.seen)
             }
         }
     }
@@ -308,6 +320,11 @@ fun AutoBackupScreen() {
             item {
                 FolderCard(
                     s,
+                    // ERR-104: o destino que espera uma decisão (o Cryo segurou ou não conseguiu gravar) é conferido de novo
+                    // daqui, sem precisar escolher a mesma pasta: a pessoa vê o que tem lá e decide.
+                    onCheck = s.folder.uri?.takeIf { s.folder.lastError != null }?.let { folder ->
+                        { if (!running) picked(BackupTarget.FOLDER, Uri.parse(folder)) }
+                    },
                     onPick = { open { pickFolder.launch(null) } },
                     onRemove = { remove(c, ctx, BackupTarget.FOLDER, s.folder.uri) },
                     onMode = { m ->
@@ -324,7 +341,17 @@ fun AutoBackupScreen() {
             }
 
             item { SectionTitle(Res.s(R.string.backup_nuvem_2)) }
-            item { CloudCard(s, onPick = { open { pickCloud.launch(BackupPolicy.SINGLE_NAME) } }, onRemove = { remove(c, ctx, BackupTarget.CLOUD, s.cloud.uri) }) }
+            item {
+                CloudCard(
+                    s,
+                    // ERR-104: também com a cópia guardada neste celular esperando (o destino pausado até a pessoa decidir).
+                    onCheck = s.cloud.uri?.takeIf { u -> s.cloud.lastError != null || copies.any { it.uri == u } }?.let { cloud ->
+                        { if (!running) picked(BackupTarget.CLOUD, Uri.parse(cloud)) }
+                    },
+                    onPick = { open { pickCloud.launch(BackupPolicy.SINGLE_NAME) } },
+                    onRemove = { remove(c, ctx, BackupTarget.CLOUD, s.cloud.uri) },
+                )
+            }
             items(copies.size, key = { "copy" + copies[it].uri }) { i ->
                 val copy = copies[i]
                 RecoveryCard(
@@ -417,7 +444,7 @@ fun AutoBackupScreen() {
         fun keep() {
             pending = null
             running = true
-            c.safely({ running = false }) { usePlace(c, ctx, p.t, p.uri, p.previous, fresh = true, mode = p.mode) }
+            c.safely({ running = false }) { usePlace(c, ctx, p.t, p.uri, p.previous, p.seen, fresh = true, mode = p.mode) }
         }
         when (val check = p.check) {
             is PlaceCheck.HasBackup -> ExistingBackupDialog(
@@ -433,7 +460,7 @@ fun AutoBackupScreen() {
                             if (restored.layouts.isNotEmpty()) c.settings.setLayouts(restored.layouts)
                         }.isSuccess
                         if (ok) {
-                            usePlace(c, ctx, p.t, p.uri, p.previous, restored = true, fresh = true, mode = p.mode)
+                            usePlace(c, ctx, p.t, p.uri, p.previous, p.seen, restored = true, fresh = true, mode = p.mode)
                         } else {
                             if (p.uri.toString() != p.previous) BackupPlaces.releaseAccess(ctx, p.uri.toString())
                             c.message(Res.s(R.string.backup_nao_consegui_restaurar_esse))
@@ -454,7 +481,7 @@ fun AutoBackupScreen() {
 }
 
 @Composable
-private fun FolderCard(s: AutoBackupSettings, onPick: () -> Unit, onRemove: () -> Unit, onMode: (FolderMode) -> Unit) {
+private fun FolderCard(s: AutoBackupSettings, onCheck: (() -> Unit)?, onPick: () -> Unit, onRemove: () -> Unit, onMode: (FolderMode) -> Unit) {
     val c = LocalContainer.current
     CryoCard {
         if (!s.folder.isSet) {
@@ -492,16 +519,12 @@ private fun FolderCard(s: AutoBackupSettings, onPick: () -> Unit, onRemove: () -
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onPick) { Text(Res.s(R.string.backup_trocar_pasta)) }
-            Spacer(Modifier.width(8.dp))
-            TextButton(onClick = onRemove) { Text(Res.s(R.string.backup_parar_usar)) }
-        }
+        PlaceActions(onCheck, Res.s(R.string.backup_trocar_pasta), onPick, onRemove)
     }
 }
 
 @Composable
-private fun CloudCard(s: AutoBackupSettings, onPick: () -> Unit, onRemove: () -> Unit) {
+private fun CloudCard(s: AutoBackupSettings, onCheck: (() -> Unit)?, onPick: () -> Unit, onRemove: () -> Unit) {
     CryoCard {
         if (!s.cloud.isSet) {
             Place(Icons.Rounded.Cloud, Res.s(R.string.backup_nenhuma_nuvem_escolhida), null)
@@ -531,11 +554,20 @@ private fun CloudCard(s: AutoBackupSettings, onPick: () -> Unit, onRemove: () ->
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onPick) { Text(Res.s(R.string.onboarding_trocar)) }
-            Spacer(Modifier.width(8.dp))
-            TextButton(onClick = onRemove) { Text(Res.s(R.string.backup_parar_usar)) }
-        }
+        PlaceActions(onCheck, Res.s(R.string.onboarding_trocar), onPick, onRemove)
+    }
+}
+
+/**
+ * Os botões de um destino. ERR-104 (reauditoria do backup 10): com uma decisão esperando ([onCheck]), "Conferir e
+ * decidir" vem primeiro: confere o lugar de novo (o arquivo inteiro) e mostra o que tem lá antes de qualquer gravação.
+ */
+@Composable
+private fun PlaceActions(onCheck: (() -> Unit)?, pickLabel: String, onPick: () -> Unit, onRemove: () -> Unit) {
+    FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (onCheck != null) FilledTonalButton(onClick = onCheck) { Text(Res.s(R.string.backup_check_decide)) }
+        OutlinedButton(onClick = onPick) { Text(pickLabel) }
+        TextButton(onClick = onRemove) { Text(Res.s(R.string.backup_parar_usar)) }
     }
 }
 
@@ -742,6 +774,8 @@ private suspend fun usePlace(
     t: BackupTarget,
     uri: Uri,
     previous: String?,
+    /** ERR-104: a impressão digital exata do arquivo que a pessoa viu ao conferir o lugar ([PlaceLook.seen]). */
+    seen: String?,
     restored: Boolean = false,
     fresh: Boolean = false,
     mode: FolderMode? = null,
@@ -753,8 +787,9 @@ private suspend fun usePlace(
         c.autoBackup.setTarget(t, uri.toString(), name)
     }
     if (mode != null) c.autoBackup.setFolderMode(mode)
-    // O que está lá agora é o que a pessoa acabou de conferir: só isso pode ser substituído no primeiro backup.
-    c.backupRunner.adopt(t, uri, mode ?: c.autoBackup.current().folderMode)
+    // O que a pessoa acabou de conferir, byte a byte, é o que pode ser substituído no primeiro backup (ERR-104: se outro
+    // conteúdo aparecer lá nesse meio-tempo, o Cryo segura de novo).
+    c.backupRunner.adopt(t, seen)
     c.autoBackup.setEnabled(true)
     runCatching { AutoBackupWork.sync(ctx, true) }
     val r = c.backupRunner.run(force = true, only = t).firstOrNull()
@@ -764,6 +799,9 @@ private suspend fun usePlace(
             BackupStatus.WRITTEN -> when {
                 restored -> Res.s(R.string.backup_backup_restaurado_daqui_para, where)
                 mode == FolderMode.REPLACE -> Res.s(R.string.backup_pronto_agora_backup_fica, BackupPolicy.SINGLE_NAME)
+                // ERR-104: o mesmo lugar, conferido de novo ("Conferir e decidir"): o backup voltou, não é o primeiro.
+                !fresh && previous == uri.toString() ->
+                    Res.s(if (t == BackupTarget.FOLDER) R.string.backup_backup_feito_pasta else R.string.backup_backup_feito_nuvem)
                 else -> Res.s(R.string.backup_pronto_primeiro_backup_ja, where)
             }
             BackupStatus.NOTHING_TO_SAVE -> Res.s(R.string.backup_lugar_escolhido_primeiro_backup)

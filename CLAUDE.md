@@ -585,9 +585,11 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
   código anterior:
   - **ERR-090** (RF-BKP-12): no "substituir sempre o mesmo arquivo", o novo vai primeiro ao lado
     (`BackupPolicy.sideName`), é conferido, e só então o de sempre é substituído e conferido; um arquivo do lado que sobrou
-    é arrumado na vez seguinte (`cleanSides`). Na nuvem, a cópia anterior fica na memória e volta se a gravação falhar.
+    é arrumado na vez seguinte (`cleanSides`). Na nuvem, a cópia anterior ficava na memória e voltava se a gravação
+    falhasse (desde o ERR-097 ela fica no celular, e desde a reauditoria do backup 10 nunca volta sozinha: ERR-104).
     O `TestDocsProvider` ganhou `truncateFails` (a falha que esvazia o arquivo antes de falhar, como o "wt" do celular).
-    Guardas `AutoBackupTest.substituirNuncaDeixaAPastaSemCopia` e `AutoBackupTest.nuvemDevolveACopiaAnteriorSeAGravacaoFalha`.
+    Guardas `AutoBackupTest.substituirNuncaDeixaAPastaSemCopia` e `AutoBackupTest.nuvemGuardaACopiaAnteriorSeAGravacaoFalha`
+    (o antigo `nuvemDevolveACopiaAnteriorSeAGravacaoFalha`, renomeado quando o requisito mudou, com o porquê no `docs/ERROS.md`).
   - **ERR-091** (RF-CFX-05): "É este", "Não é" e "Juntar" conferem de novo, na transação da gravação, que os lançamentos e
     a conta fixa continuam como apareceram (`BillMatcher.sameAsShown`; `linkBillPayment(..., shown)`,
     `rejectBillSuggestion`, `mergeBillPayment(keep, manual)`); se algo mudou, nada é gravado e o texto `cfx_changed` pede
@@ -651,12 +653,12 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
     inteiro ao lado antes de responder; de outra senha, o do lado vem com o aviso da senha e o botão "Substituir"
     (`PlaceCheck.HasBackup.sideLocked`, `backup_side_found_locked`). Guardas `AutoBackupTest.pastaTrancadaECortadaOfereceOBackupAoLado`,
     `pastaComOutraSenhaTambemOlhaOBackupAoLado` e `BackupFlowTest.pastaComOutraSenhaOfereceOBackupAoLadoComOAviso`.
-  - **ERR-104** (RF-BKP-12): devolver a cópia para a nuvem nunca grava por cima de um backup inteiro de outro celular
-    (`BackupPolicy.othersBackup`); isso é um conflito (`AutoBackupRunner.CloudConflict`, `backup_err_cloud_conflict`): a
-    nuvem fica como está, a cópia continua guardada neste celular e os próximos backups esperam a pessoa decidir.
-    Limite conhecido: o seletor do Android não tem gravação condicional (sobra uma janela pequena entre olhar e
-    gravar). Guardas `AutoBackupTest.nuvemDevolverACopiaNaoApagaOBackupDeOutroCelular` e
-    `nuvemConflitoDepoisDeDecidirSubstituirOQueEstivesseLa`.
+  - **ERR-104** (RF-BKP-12): devolver a cópia para a nuvem nunca grava por cima de um backup inteiro de outro celular;
+    isso é um conflito (`AutoBackupRunner.CloudConflict`, `backup_err_cloud_conflict`): a nuvem fica como está, a cópia
+    continua guardada neste celular e os próximos backups esperam a pessoa decidir. Guardas
+    `AutoBackupTest.nuvemDevolverACopiaNaoApagaOBackupDeOutroCelular` e
+    `nuvemConflitoDepoisDeDecidirSubstituirOQueEstivesseLa`. Essa primeira correção (`BackupPolicy.othersBackup`, pela
+    data) não fechou o erro: a reauditoria do backup 10 o reabriu (o item seguinte).
   - **ERR-105** (achado ao escrever as mensagens): os caminhos de menu nos textos usam, em cada língua, os nomes de
     verdade das telas (japonês, chinês e hindi apontavam para menus com outro nome). Regra nova:
     `PrdConformanceTest.caminhosDeMenuComOsNomesDeVerdade` (cada pedaço do caminho em português é um rótulo do
@@ -664,6 +666,38 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
   O **livro de receitas** (PRD 11.8a, PRC-13; pedido permanente do Hanry): os erros resolvidos viram o passo a passo de
   cada tipo de trabalho (REC-01 a REC-10), e a definição de pronto (PRD 11.4) confere a receita. 4 textos novos nas 14
   línguas. Banco e backup sem mudança.
+- **As correções da reauditoria do backup 10** (o Goiaba, 06/12/2026; pedido do Hanry, pela coordenadora: "Correção de
+  bugs, erros e vulnerabilidades tem prioridade máxima"; PRD 3.54), num branch só de correções (`correcoes-2.0`, saído
+  do segundo commit local), um commit por erro, com o ID na mensagem. A LA5 ficou pausada no meio da demonstração das
+  categorias (o backup 12 e o `stash` do `versao-2.0` guardam o que estava pela metade).
+  - **ERR-104 reaberto** (RF-BKP-12 reescrito, alta). Três furos: (1) a leitura que não terminava (uma falha, um
+    arquivo maior que o limite de um backup) contava como "pode gravar"; (2) a data de dentro do arquivo servia de prova
+    de que ele era deste celular (`stillOurs`, `othersBackup`, `ownSide`: outro conteúdo com a mesma data passava, e um
+    arquivo de outro celular ao lado podia ser apagado); (3) a cópia voltava sozinha para a nuvem, por cima do que
+    tivesse chegado entre olhar e gravar. Agora:
+    - A prova é sempre o conteúdo inteiro, lido agora: os bytes iguais ou o SHA-256 do arquivo todo
+      (`BackupPolicy.proofOf`, que devolve `ADOPTED`, `SAME_AS_COPY`, `MINE`, `PROVEN`, `EMPTY`, `OUR_PARTIAL`, `LEGACY`
+      ou nada). A data só ordena (`BackupRecovery.stale`). `LEGACY` é para quem vem da 1.9 (o `dataHash` sem a data).
+    - A leitura que não termina não grava e diz o motivo (`backup_err_too_big`, `backup_err_cant_check`); a conferência
+      do lugar responde `PlaceCheck.Unreachable` e não oferece substituir.
+    - Logo antes de gravar, o arquivo é lido de novo e tem de continuar igual (senão `CHANGED_CLOUD`/`CHANGED_FOLDER`,
+      e na pasta o arquivo do lado sai).
+    - Nada volta sozinho para a nuvem. A cópia fica no celular e o destino pausa (`backup_err_kept_on_phone`, ou o
+      conflito `backup_err_cloud_conflict`); "Fazer backup agora" não passa por cima. Só retomam: "Conferir e decidir"
+      (`AutoBackupRunner.look` devolve o `PlaceLook` com a impressão digital do que a pessoa viu, e `adopt(seen)` faz a
+      decisão valer só para esse conteúdo), ou o arquivo voltando a ser exatamente a cópia ou o backup que este celular
+      terminou de gravar.
+    - A cópia guardada pode ser salva em outro lugar ("Salvar uma cópia", lida de volta antes do "Cópia salva.").
+    - Uma gravação inteira já conferida é sucesso, mesmo se a nuvem der erro depois.
+    - Do lado da pasta só sai o que tem prova pelo conteúdo (`ownSides`).
+    Saíram `readStart` e `overwriteBytes` do `BackupStorage`. Limite conhecido, dito sem prometer mais: o seletor do
+    Android não tem gravação condicional (a leitura logo antes encurta a janela, e a cópia no celular a cobre). Os
+    guardas do ERR-021 e do ERR-097 que decidiam pelo lugar passaram a decidir pelo que a pessoa viu, sem afrouxar
+    nenhuma conferência; um guarda e dois testes de apoio trocaram de nome com o requisito (o porquê está no `docs/ERROS.md`).
+    14 guardas: 12 em `AutoBackupTest` e 2 em `BackupFlowTest` (`conflitoNaNuvemSalvaACopiaEmOutroLugar`, imagem 202,
+    e `conferirEDecidirRetomaOBackup`).
+  - **Regra única da área** no livro de receitas (REC-03): nunca gravar por cima sem prova de que pode.
+  - 2 textos novos nas 14 línguas (`backup_err_too_big`, `backup_check_decide`) e 7 reescritos. Banco e backup sem mudança.
 - **O "Aprender o Cryo" animado** (LA5, RF-GUI-09..13, TELA-DEMO `learn/demo/{lesson}`, DS-COMP-32; **em andamento**,
   sem commit; a prévia de duas demonstrações foi aprovada pelo Hanry em 05/12/2026). Cada lição vira um mini-filme
   feito com as peças de verdade das telas (como o passeio: nada de vídeo nem de biblioteca), com os dados da pessoa e,
@@ -940,9 +974,14 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
   saldo e o desfazer dela (ERR-093). Um botão que age sobre o que estava na tela confere de novo, na mesma transação,
   que nada mudou (ERR-091). Substituir um arquivo de backup nunca o abre com "wt" sem uma cópia inteira ao lado (ERR-090)
   e, na nuvem, sem a cópia guardada antes no celular (`BackupRecovery`, ERR-097). Apagar uma cópia guardada é sempre a
-  cópia exata e na vez do backup (`AutoBackupRunner.discard`, ERR-102); devolver a cópia nunca grava por cima de um
-  backup inteiro de outro celular (conflito, ERR-104); um arquivo trancado que não abre só é "de outra senha" com o
-  envelope inteiro e outro sal (`BackupCrypto.openWithKey`, ERR-103).
+  cópia exata e na vez do backup (`AutoBackupRunner.discard`, ERR-102); um arquivo trancado que não abre só é "de outra
+  senha" com o envelope inteiro e outro sal (`BackupCrypto.openWithKey`, ERR-103).
+- **Backup: nunca gravar por cima sem prova de que pode** (ERR-104, REC-03). A prova é o conteúdo inteiro, lido agora
+  (`BackupPolicy.proofOf`: os bytes ou o SHA-256 do arquivo todo), nunca a data de dentro dele (a data só ordena).
+  Leitura que não termina não é prova: não grava e diz o motivo. Logo antes de gravar, ler de novo e conferir que
+  continua igual. Depois de uma falha, nada volta sozinho para a nuvem: a cópia fica no celular, o destino pausa, e só
+  "Conferir e decidir" (`look` e `adopt(seen)`, a decisão vale só para o conteúdo que a pessoa viu) retoma; "Fazer backup
+  agora" não passa por cima. Nenhum texto promete proteção absoluta (o seletor do Android não tem gravação condicional).
 - Os juros de "Me devem" são uma conta, nunca um número guardado à parte (ERR-098): tudo sai de
   `DebtMath.receivableTimeline`, refeita a cada vez a partir dos lançamentos e dos ajustes.
 - Lista com campo de texto: `Modifier.keyboardSpace()` (RNF-ACS-02, ERR-080; o app é de borda a borda e o Android não
@@ -1232,6 +1271,7 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
 | `AutoBackupTest`, `BillFlowTest`, `OwnTransferTest`, `ImportFlowTest`, `OwnTransferFlowTest`, `EmojiIconTest`, `CategoryPickerFlowTest`, `PurchaseSimTest` (os guardas da auditoria do backup 4 da 2.0) | ERR-090 a ERR-096: o backup único que nunca fica sem cópia inteira (na pasta e na nuvem, com a falha que esvazia o arquivo); a sugestão de conta fixa que mudou e não liga nem junta; a linha desmarcada que não fica com o outro lado da transferência; a importação e o desfazer que gravam tudo ou nada (com uma falha de verdade do banco) e a falha do cofre depois de gravar; só emoji de verdade no campo (e a tabela dos pictogramas igual à do Java 21); a conta fixa da simulação com a parcela de sempre; mudar só a arrumação, que faz o backup automático gravar |
 | `AutoBackupTest`, `BackupFlowTest`, `ReceivablesTest`, `ReceivablesDataTest`, `ReceivablesFlowTest`, `MigrationTest`, `PurchaseSimTest`, `SimulateFlowTest` (os guardas da auditoria do backup 6 da 2.0) | ERR-097 a ERR-100: a cópia do backup da nuvem guardada no celular antes de substituir (sem ler ou sem guardar, nada muda; o app fechado no meio; a gravação pela metade sem erro; outro celular; o backup trancado continua trancado; a cópia velha que não volta no lugar da nova), salvar, restaurar e descartar a cópia em Ajustes (imagem 175), o backup inteiro ao lado do arquivo danificado na pasta (176), a arrumação só depois de ler o arquivo novo e o backup de outro celular que fica; os juros de "Me devem" pela folha e pelo formulário, o crédito do extrato, editar, apagar e desfazer, a ordem do mesmo dia e o ajuste com a hora depois da migração; o centavo exato em "Me devem"; o total e a diferença da conta fixa que vem de uma compra, antes do "Salvar" |
 | `AutoBackupTest`, `BackupFlowTest`, `PrdConformanceTest` (os guardas da auditoria do backup 7 da 2.0) | ERR-102 a ERR-105: o "Descartar" que espera o backup que usa a cópia e só apaga a cópia que a pessoa viu (uma mais nova, uma usada de novo, uma em uso, a que já saiu), também pela tela; o backup trancado e cortado (ou mexido) que oferece o backup inteiro ao lado, e o de outra senha que oferece o do lado com o aviso e o "Substituir"; a cópia que não volta por cima do backup de outro celular na nuvem (nem depois de decidir substituir), com os próximos backups esperando, e as regras de "backup de outro celular"; os caminhos de menu com os nomes de verdade nas 14 línguas |
+| `AutoBackupTest`, `BackupFlowTest` (os guardas da reauditoria do backup 10 da 2.0) | ERR-104 reaberto: a leitura que não termina (a falha, o arquivo maior que o limite, na nuvem e na pasta) que não grava e diz o motivo; outro conteúdo com a mesma data que nunca é substituído (na nuvem, depois de decidir e na pasta); outro celular gravando entre conferir e gravar (nada por cima, o arquivo do lado sai); depois de uma falha, nada volta sozinho para a nuvem (vazio, pela metade, outro conteúdo, sem dar para ler), nem com "Fazer backup agora"; a nuvem que já tem os bytes da cópia não recebe a cópia de novo; a gravação inteira já conferida é sucesso; a decisão que vale só para o conteúdo visto; o backup da 1.9 (sem a impressão digital nova) que continua sem perguntar; as regras da prova pelo conteúdo; o arquivo do lado que só sai com prova pelo conteúdo; na tela, a cópia salva em outro lugar depois do conflito (imagem 202) e "Conferir e decidir" que retoma o backup |
 | `RecurrenceScheduledTest`, `DebtProjectionTest`, `BackupEnvelopeTest`, `WhisperEngineGuardTest` | Auditoria da 1.6 (ERR-060 a ERR-066): agendado × recorrência, parcelas de dívida na projeção, backup aberto com "cipher", fechar o Whisper com contas em andamento (mais os testes novos em `StatementImportTest`, `MonthEndTest`, `WhisperModelStoreTest` e `WhisperHostTest`) |
 | `EngineStabilityTest`, `EngineScalabilityTest`, `EnginePerformanceTest`, `EngineResourcesTest`, `EngineSecurityTest` | Os **500 testes de garantia** (RF-MOT-15), 100 casos cada; o de segurança roda no Robolectric (`ParameterizedRobolectricTestRunner`) |
 
@@ -1255,7 +1295,8 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
   170–174 o "Me devem" (a lista, o cadastro, a tela da pessoa, o formulário com "Emprestei" e o "A receber" no
   Patrimônio: `ReceivablesFlowTest`), 175–176 o backup (a cópia da nuvem guardada no celular e o backup inteiro ao lado
   do arquivo danificado: `BackupFlowTest`), 177–201 as demonstrações do "Aprender o Cryo" (177 + a ordem da lição,
-  com a letra do passo; 198 o fim, 199 parado, 200 em árabe e 201 com a fonte em 200%: `LessonDemoTest`).
+  com a letra do passo; 198 o fim, 199 parado, 200 em árabe e 201 com a fonte em 200%: `LessonDemoTest`), 202 o conflito na
+  nuvem (o aviso, "Conferir e decidir" e a cópia com "Salvar uma cópia": `BackupFlowTest`).
 - **`CryoRoot("insights")` num teste com `createAndroidComposeRule`** dá "You must call setGraph() before calling getGraph()":
   ali o `LaunchedEffect` da abertura roda antes do `NavHost` (que fica dentro do `Scaffold`, num subcompose) pôr o grafo. No
   celular a ordem é outra (o NavHost compõe no mesmo quadro). Nos testes, abra `CryoRoot(null)` e toque na aba (veja

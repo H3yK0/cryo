@@ -1386,10 +1386,10 @@
     <string name="backup_invalid_file">Le fichier n\'est pas une sauvegarde valide.</string>
     <string name="backup_not_cryo_file">Ce fichier n\'est pas une sauvegarde Cryo.</string>
     <string name="backup_newer_version">Cette sauvegarde vient d\'une version plus récente de Cryo. Mettez l\'appli à jour.</string>
-    <string name="backup_err_foreign">Ce dossier contient déjà un fichier cryo-backup.json qui ne vient pas de ce téléphone. Pour ne pas le supprimer, Cryo ne l\'a pas remplacé. Touchez Changer de dossier et choisissez ce même dossier pour décider quoi faire, ou choisissez Garder plusieurs copies.</string>
-    <string name="backup_err_changed_folder">Le fichier cryo-backup.json du dossier a été modifié par un autre téléphone ou une autre appli après la dernière sauvegarde. Pour ne pas supprimer cette version, Cryo ne l\'a pas remplacé. Touchez Changer de dossier et choisissez ce même dossier pour décider quoi faire.</string>
-    <string name="backup_err_changed_cloud">Le fichier dans le cloud a été modifié par un autre téléphone ou une autre appli après la dernière sauvegarde. Pour ne pas supprimer cette version, Cryo ne l\'a pas remplacé. Touchez Changer et choisissez le même fichier pour décider quoi faire.</string>
-    <string name="backup_err_cant_read">Impossible de lire la sauvegarde déjà présente à cet emplacement (le cloud est peut-être hors ligne).</string>
+    <string name="backup_err_foreign">Ce dossier contient déjà un fichier cryo-backup.json qui ne vient pas de ce téléphone. Pour ne pas le supprimer, Cryo ne l\'a pas remplacé. Touchez Vérifier et décider pour voir quoi faire, ou choisissez Garder plusieurs copies.</string>
+    <string name="backup_err_changed_folder">Le fichier cryo-backup.json du dossier n\'est pas le dernier que ce téléphone a enregistré (un autre téléphone ou une autre appli a pu y écrire). Pour ne pas supprimer cette version, Cryo ne l\'a pas remplacé. Touchez Vérifier et décider pour voir quoi faire.</string>
+    <string name="backup_err_changed_cloud">Le fichier dans le cloud n\'est pas le dernier que ce téléphone a enregistré (un autre téléphone ou une autre appli a pu y écrire). Pour ne pas supprimer cette version, Cryo ne l\'a pas remplacé. Touchez Vérifier et décider pour voir quoi faire.</string>
+    <string name="backup_err_cant_read">Impossible de lire le fichier déjà présent à cet emplacement (le cloud est peut-être hors ligne). Sans vérifier son contenu, Cryo n\'écrit pas par-dessus. Réessayez plus tard ou choisissez un autre emplacement.</string>
     <string name="backup_err_newer">La sauvegarde déjà présente à cet emplacement vient d\'une version plus récente de Cryo.</string>
     <string name="backup_err_damaged">La sauvegarde déjà présente à cet emplacement semble endommagée.</string>
     <string name="backup_err_not_cryo">Ce dossier contient déjà un fichier cryo-backup.json qui n\'est pas une sauvegarde Cryo.</string>
@@ -2648,10 +2648,10 @@
     <string name="cfx_changed">Ceci a changé depuis l\'affichage de la liste. Vérifiez à nouveau.</string>
     <string name="icon_emoji_not">Ce n\'est pas un emoji. Choisissez-en un sur le clavier d\'emojis.</string>
     <string name="backup_err_cant_preserve">Impossible de garder sur ce téléphone une copie de la sauvegarde du cloud avant de la remplacer (manque d\'espace ?). Par prudence, rien n\'a été modifié.</string>
-    <string name="backup_err_kept_on_phone">L\'enregistrement dans le cloud ne s\'est pas terminé. Pour ne rien perdre, la dernière bonne copie a été gardée sur ce téléphone (voir Réglages › Sauvegarde automatique).</string>
+    <string name="backup_err_kept_on_phone">L\'enregistrement dans le cloud ne s\'est pas terminé. La copie précédente a été gardée sur ce téléphone, et Cryo n\'écrira plus dans ce fichier tant que vous n\'aurez pas décidé : enregistrez la copie ailleurs ou touchez Vérifier et décider (voir Réglages › Sauvegarde automatique).</string>
     <string name="backup_recovery_title">Copie gardée sur ce téléphone</string>
     <string name="backup_recovery_when">Gardée %1$s</string>
-    <string name="backup_recovery_text">L\'enregistrement dans le cloud ne s\'est pas terminé : Cryo a donc gardé ici la sauvegarde qui s\'y trouvait avant. Cette copie disparaît d\'elle-même dès qu\'une nouvelle sauvegarde est enregistrée et vérifiée.</string>
+    <string name="backup_recovery_text">L\'enregistrement dans le cloud ne s\'est pas terminé : Cryo a donc gardé ici la sauvegarde qui s\'y trouvait avant et n\'écrira plus dans ce fichier sans votre décision. Enregistrez cette copie ailleurs, restaurez-la ou supprimez-la. Elle disparaît d\'elle-même dès qu\'une nouvelle sauvegarde y est enregistrée et vérifiée.</string>
     <string name="backup_recovery_save">Enregistrer une copie</string>
     <string name="backup_recovery_discard">Supprimer</string>
     <string name="backup_recovery_discard_title">Supprimer la copie ?</string>
@@ -2711,5 +2711,7 @@
     <string name="backup_recovery_changed">La copie a changé pendant que vous décidiez (une sauvegarde a commencé entre-temps). Rien n\'a été supprimé : vérifiez la copie actuelle.</string>
     <string name="backup_recovery_gone">Cette copie avait déjà disparu d\'elle-même : une nouvelle sauvegarde a été enregistrée et vérifiée.</string>
     <string name="backup_side_found_locked">Le fichier %1$s de ce dossier est protégé par un mot de passe que ce téléphone n\'ouvre pas. Pour le restaurer, utilisez Réglages › Restaurer une sauvegarde, qui demande le mot de passe ; si vous continuez ici, il sera remplacé. À côté se trouve une sauvegarde complète (%2$s), issue d\'un enregistrement qui ne s\'est pas terminé.</string>
-    <string name="backup_err_cloud_conflict">Pendant que Cryo enregistrait, un autre téléphone ou une autre app a mis une sauvegarde différente dans le fichier du cloud. Pour ne pas supprimer cette version, Cryo n\'y a pas touché, et la copie précédente a été gardée sur ce téléphone (voir Réglages › Sauvegarde automatique).</string>
+    <string name="backup_err_cloud_conflict">Pendant que Cryo enregistrait, le fichier du cloud a changé (un autre téléphone ou une autre app y a écrit). Pour ne pas supprimer cette version, Cryo n\'y a pas touché. La copie précédente a été gardée sur ce téléphone, et Cryo n\'écrira plus dans ce fichier tant que vous n\'aurez pas décidé : touchez Vérifier et décider (voir Réglages › Sauvegarde automatique).</string>
+    <string name="backup_err_too_big">Le fichier présent à cet emplacement est trop gros pour être une sauvegarde de Cryo, et Cryo n\'écrit pas par-dessus. Vérifiez le fichier ou choisissez un autre emplacement.</string>
+    <string name="backup_check_decide">Vérifier et décider</string>
 </resources>

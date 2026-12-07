@@ -1360,10 +1360,10 @@
     <string name="backup_invalid_file">这不是有效的备份文件。</string>
     <string name="backup_not_cryo_file">这不是 Cryo 的备份文件。</string>
     <string name="backup_newer_version">这个备份来自更新版本的 Cryo，请更新 App。</string>
-    <string name="backup_err_foreign">这个文件夹里已有一个不是这台手机生成的 cryo-backup.json。为了不删除它，Cryo 没有替换。请点“更换文件夹”并选同一个文件夹来决定怎么做，或选择“保留多个副本”。</string>
-    <string name="backup_err_changed_folder">上次备份后，文件夹中的 cryo-backup.json 被其他手机或 App 修改过。为了不删除那个版本，Cryo 没有替换。请点“更换文件夹”并选同一个文件夹来决定怎么做。</string>
-    <string name="backup_err_changed_cloud">上次备份后，云盘中的文件被其他手机或 App 修改过。为了不删除那个版本，Cryo 没有替换。请点“更换”并选同一个文件来决定怎么做。</string>
-    <string name="backup_err_cant_read">无法读取这个位置已有的备份（云盘可能没有联网）。</string>
+    <string name="backup_err_foreign">这个文件夹里已有一个不是这台手机生成的 cryo-backup.json。为了不删除它，Cryo 没有替换。请点“查看并决定”来决定怎么做，或选择“保留多个副本”。</string>
+    <string name="backup_err_changed_folder">文件夹中的 cryo-backup.json 不是这台手机最后保存的那份（可能被其他手机或 App 改写过）。为了不删除那个版本，Cryo 没有替换。请点“查看并决定”来决定怎么做。</string>
+    <string name="backup_err_changed_cloud">云盘中的文件不是这台手机最后保存的那份（可能被其他手机或 App 改写过）。为了不删除那个版本，Cryo 没有替换。请点“查看并决定”来决定怎么做。</string>
+    <string name="backup_err_cant_read">无法读取这个位置已有的文件（云盘可能没有联网）。在核对其内容之前，Cryo 不会覆盖它。请稍后再试，或选择其他位置。</string>
     <string name="backup_err_newer">这个位置已有的备份来自更新版本的 Cryo。</string>
     <string name="backup_err_damaged">这个位置已有的备份似乎已损坏。</string>
     <string name="backup_err_not_cryo">这个文件夹里已有一个不是 Cryo 备份的 cryo-backup.json。</string>
@@ -2606,10 +2606,10 @@
     <string name="cfx_changed">列表出现后，这一项有了变化。请再确认一下。</string>
     <string name="icon_emoji_not">这不是表情。请在表情键盘上选一个。</string>
     <string name="backup_err_cant_preserve">替换之前，无法在这台手机上保存云端备份的副本（空间不足？）。为了稳妥，没有做任何更改。</string>
-    <string name="backup_err_kept_on_phone">云端保存没有完成。为了不丢失任何数据，最后一份完好的副本已保存在这台手机上（见 设置 › 自动备份）。</string>
+    <string name="backup_err_kept_on_phone">云端保存没有完成。之前的副本已保存在这台手机上，在你做出决定之前，Cryo 不会再写入那个文件：请把副本另存到别处，或点“查看并决定”（见 设置 › 自动备份）。</string>
     <string name="backup_recovery_title">保存在这台手机上的副本</string>
     <string name="backup_recovery_when">保存于 %1$s</string>
-    <string name="backup_recovery_text">云端保存没有完成，所以 Cryo 把之前的备份保存在了这里。新的备份保存并核对后，这份副本会自动删除。</string>
+    <string name="backup_recovery_text">云端保存没有完成，所以 Cryo 把之前的备份保存在了这里，在你做出决定之前不会再写入那个文件。你可以把这份副本另存到别处、恢复它或丢弃它。那里保存并核对了新的备份后，这份副本会自动删除。</string>
     <string name="backup_recovery_save">另存一份</string>
     <string name="backup_recovery_discard">丢弃</string>
     <string name="backup_recovery_discard_title">要丢弃这份副本吗？</string>
@@ -2669,5 +2669,7 @@
     <string name="backup_recovery_changed">在你决定的时候，副本变了（这期间开始了一次备份）。什么都没有删除：请查看现在的副本。</string>
     <string name="backup_recovery_gone">这份副本已经自动删除了：新的备份已保存并核对。</string>
     <string name="backup_side_found_locked">此文件夹中的 %1$s 受一个这台手机打不开的密码保护。要恢复它，请使用“设置 › 从备份恢复”，它会要求输入密码；如果在这里继续，它将被替换。它旁边有一份完整的备份（%2$s），来自一次未完成的保存。</string>
-    <string name="backup_err_cloud_conflict">Cryo 保存时，另一台手机或应用在云端文件里放了一份不同的备份。为了不删除那个版本，Cryo 没有动它，之前的副本已保存在这台手机上（见 设置 › 自动备份）。</string>
+    <string name="backup_err_cloud_conflict">Cryo 保存时，云端文件发生了变化（另一台手机或应用写入了它）。为了不删除那个版本，Cryo 没有动它。之前的副本已保存在这台手机上，在你做出决定之前，Cryo 不会再写入那个文件：请点“查看并决定”（见 设置 › 自动备份）。</string>
+    <string name="backup_err_too_big">这个位置的文件太大，不可能是 Cryo 的备份，Cryo 不会覆盖它。请检查这个文件，或选择其他位置。</string>
+    <string name="backup_check_decide">查看并决定</string>
 </resources>
