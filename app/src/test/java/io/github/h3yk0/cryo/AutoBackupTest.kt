@@ -516,6 +516,15 @@ class AutoBackupTest {
                 partialWrites--
                 inner.create(treeUri, name, json.take(json.length / 2))
             } else inner.create(treeUri, name, json)
+        /** Quantas exclusões ainda falham (o app de arquivos recusou apagar). */
+        var failDeletes = 0
+        override fun delete(uri: Uri) {
+            if (failDeletes > 0) {
+                failDeletes--
+                throw IOException("não deu para apagar")
+            }
+            inner.delete(uri)
+        }
     }
 
     /** A nuvem com um backup deste celular gravado (o que tem que sobreviver). */
@@ -1865,6 +1874,100 @@ class AutoBackupTest {
         assertEquals(PlaceCheck.Unreachable(BackupErrors.CANT_OPEN_FOLDER), runner.inspect(BackupTarget.FOLDER, tree, FolderMode.COPIES))
     }
 
+    /* ============ ERR-106 (a revisão de todos os pontos de gravação pela regra única da área, REC-03) ============ */
+
+    /**
+     * ERR-106: guardando várias cópias, a arrumação só apaga uma cópia antiga com prova, pelo conteúdo inteiro lido agora,
+     * de que ela ainda é exatamente a que este celular gravou. Outro conteúdo no mesmo nome (de outro aparelho, ou posto
+     * pela pessoa), mesmo com a mesma data de dentro, nunca sai, e o Cryo deixa de contá-lo como dele. Antes, o nome
+     * bastava para apagar.
+     */
+    @Test fun copiaAntigaSoSaiComProvaPeloConteudo() = runBlocking {
+        addExpense(1_000)
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setEnabled(true)
+        c.autoBackup.setFolderMode(FolderMode.COPIES)
+        c.autoBackup.setKeep(1)
+        val firstAt = now
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        val first = copies().single()
+        assertEquals(BackupPolicy.sha(File(dir, first).readBytes()), c.autoBackup.current().folder.copies[first])
+
+        // Outro aparelho (ou a pessoa) pôs no mesmo nome outro backup, com a mesma data de dentro.
+        addExpense(9_000)
+        val theirs = Backup.export(c.repo.loadOnce(), exportedAt = firstAt)
+        File(dir, first).writeText(theirs)
+
+        now += 25 * hour
+        addExpense(2_000)
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        assertTrue("o outro conteúdo no nome da cópia antiga continua na pasta", first in names())
+        assertEquals(theirs, File(dir, first).readText())
+        val second = copies().single { it != first }
+        val st = c.autoBackup.current().folder
+        assertFalse("o Cryo deixou de contá-la como dele", first in st.owned || first in st.copies)
+
+        // A cópia deste celular, sem mudança nenhuma, sai normalmente quando passa do que guardar; a outra continua.
+        now += 25 * hour
+        addExpense(3_000)
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        assertFalse("a cópia deste celular, com a prova, saiu", second in names())
+        assertEquals(theirs, File(dir, first).readText())
+        assertEquals(2, copies().size)
+    }
+
+    /**
+     * ERR-106: as cópias que a versão anterior gravou (sem a impressão digital guardada) não têm prova pelo conteúdo:
+     * nunca saem na arrumação. O Cryo só deixa de contá-las como dele (a pessoa apaga à mão, se quiser).
+     */
+    @Test fun copiasDeAntesSemProvaNuncaSaem() = runBlocking {
+        addExpense(1_000)
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setEnabled(true)
+        c.autoBackup.setFolderMode(FolderMode.COPIES)
+        c.autoBackup.setKeep(1)
+        // Como a 1.9 deixava: a cópia na pasta e o nome dela entre as deste celular, sem a impressão digital.
+        val old = "cryo-backup-2026-09-30-030000.json"
+        val oldText = Backup.export(c.repo.loadOnce(), exportedAt = now - 72 * hour)
+        File(dir, old).writeText(oldText)
+        c.autoBackup.recordWritten(BackupTarget.FOLDER, now - 72 * hour, "de antes", 1, owned = setOf(old))
+
+        addExpense(2_000)
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        assertEquals("a cópia de antes continua na pasta", oldText, File(dir, old).readText())
+        assertEquals(2, copies().size)
+        assertFalse(old in c.autoBackup.current().folder.owned)
+
+        now += 25 * hour
+        addExpense(3_000)
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        assertEquals(oldText, File(dir, old).readText())
+        assertEquals("a de antes e a mais nova deste celular", 2, copies().size)
+    }
+
+    /** ERR-106: a cópia deste celular que não deu para apagar agora continua contada e sai na vez seguinte, com a prova. */
+    @Test fun copiaQueNaoDeuParaApagarSaiNaProximaVez() = runBlocking {
+        addExpense(1_000)
+        c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
+        c.autoBackup.setEnabled(true)
+        c.autoBackup.setFolderMode(FolderMode.COPIES)
+        c.autoBackup.setKeep(1)
+        assertEquals(BackupStatus.WRITTEN, runner.run(force = false).single().status)
+        val first = copies().single()
+
+        now += 25 * hour
+        addExpense(2_000)
+        val faulty = Faulty(SafBackupStorage(ctx)).apply { failDeletes = 1 }
+        assertEquals(BackupStatus.WRITTEN, restart(faulty).run(force = false).single().status)
+        assertTrue("não deu para apagar agora", first in names())
+        assertTrue(first in c.autoBackup.current().folder.owned)
+
+        now += 25 * hour
+        addExpense(3_000)
+        assertEquals(BackupStatus.WRITTEN, restart().run(force = false).single().status)
+        assertEquals("só a mais nova fica", 1, copies().size)
+    }
+
     @Test fun trocarDestinoZeraOHistorico() = runBlocking {
         addExpense(500)
         c.autoBackup.setTarget(BackupTarget.FOLDER, tree.toString(), "Backups")
@@ -1875,6 +1978,7 @@ class AutoBackupTest {
         val st = c.autoBackup.current().folder
         assertNull(st.lastAt)
         assertNull(st.lastHash)
+        assertTrue("as cópias do destino antigo não contam no novo", st.owned.isEmpty() && st.copies.isEmpty())
         assertEquals("Outra", st.name)
         c.autoBackup.setTarget(BackupTarget.FOLDER, null, "")
         assertFalse(c.autoBackup.current().hasTarget)

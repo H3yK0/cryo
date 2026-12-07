@@ -90,8 +90,16 @@ data class BackupTargetState(
     val lastHash: String? = null,
     /** Quantas movimentações o último arquivo gravado tinha (para notar se muita coisa sumiu de repente). */
     val lastTxCount: Int? = null,
-    /** Arquivos da pasta que o backup automático gravou neste celular: só esses podem ser substituídos ou apagados. */
+    /**
+     * Arquivos da pasta que o backup automático gravou neste celular: só esses podem ser substituídos ou apagados, e só com
+     * a prova pelo conteúdo (ERR-104, ERR-106). O nome sozinho nunca autoriza nada.
+     */
     val owned: Set<String> = emptySet(),
+    /**
+     * ERR-106: a impressão digital (SHA-256 do arquivo inteiro) de cada cópia que este celular gravou na pasta, pelo nome.
+     * Na arrumação, uma cópia antiga só sai se o conteúdo dela, lido na hora, ainda for exatamente esse.
+     */
+    val copies: Map<String, String> = emptyMap(),
     /**
      * Data escrita no último cryo-backup.json (ou arquivo da nuvem) que este celular gravou. ERR-104: só serve para
      * ordenar (ex.: uma cópia guardada antes dele já sobrou, [BackupRecovery.stale]), nunca de prova de quem gravou.
@@ -165,6 +173,8 @@ class AutoBackupStore(private val context: Context) {
         val hash = stringPreferencesKey("${prefix}_hash")
         val txCount = intPreferencesKey("${prefix}_tx_count")
         val owned = stringSetPreferencesKey("${prefix}_owned")
+        // ERR-106: "sha:nome" de cada cópia gravada na pasta ([BackupTargetState.copies]).
+        val copies = stringSetPreferencesKey("${prefix}_copies")
         val singleAt = longPreferencesKey("${prefix}_single_at")
         val sha = stringPreferencesKey("${prefix}_sha")
         val mine = stringPreferencesKey("${prefix}_mine")
@@ -177,7 +187,7 @@ class AutoBackupStore(private val context: Context) {
         val checkedAt = longPreferencesKey("${prefix}_checked_at")
         val error = stringPreferencesKey("${prefix}_error")
         val errorAt = longPreferencesKey("${prefix}_error_at")
-        val history = listOf(lastAt, hash, txCount, owned, singleAt, sha, mine, adoptSha, provenSha, attempts, adoptHead, checkedAt, error, errorAt)
+        val history = listOf(lastAt, hash, txCount, owned, copies, singleAt, sha, mine, adoptSha, provenSha, attempts, adoptHead, checkedAt, error, errorAt)
     }
 
     private val folderKeys = TargetKeys("folder")
@@ -186,13 +196,19 @@ class AutoBackupStore(private val context: Context) {
 
     private fun Preferences.target(k: TargetKeys) = BackupTargetState(
         uri = this[k.uri], name = this[k.name] ?: "", lastAt = this[k.lastAt], lastHash = this[k.hash],
-        lastTxCount = this[k.txCount], owned = this[k.owned] ?: emptySet(), singleAt = this[k.singleAt],
-        lastSha = this[k.sha], mine = this[k.mine].shas(), adoptSha = this[k.adoptSha], provenSha = this[k.provenSha],
-        checkedAt = this[k.checkedAt], lastError = this[k.error], lastErrorAt = this[k.errorAt],
+        lastTxCount = this[k.txCount], owned = this[k.owned] ?: emptySet(), copies = this[k.copies].copyShas(),
+        singleAt = this[k.singleAt], lastSha = this[k.sha], mine = this[k.mine].shas(), adoptSha = this[k.adoptSha],
+        provenSha = this[k.provenSha], checkedAt = this[k.checkedAt], lastError = this[k.error], lastErrorAt = this[k.errorAt],
     )
 
     /** A lista de impressões digitais guardada num texto só ("a,b,c"). */
     private fun String?.shas(): List<String> = this?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
+
+    /** ERR-106: as cópias guardadas como "sha:nome" (a impressão digital é hexadecimal, sem ":"), de volta em nome → sha. */
+    private fun Set<String>?.copyShas(): Map<String, String> = this.orEmpty().mapNotNull { e ->
+        val i = e.indexOf(':')
+        if (i <= 0 || i == e.length - 1) null else e.substring(i + 1) to e.substring(0, i)
+    }.toMap()
 
     private fun Preferences.settings() = AutoBackupSettings(
         enabled = this[K.enabled] ?: false,
@@ -246,13 +262,18 @@ class AutoBackupStore(private val context: Context) {
         }
     }
 
-    /** [single]: o arquivo gravado foi o cryo-backup.json da pasta ou o arquivo da nuvem; [sha]: a impressão digital dele, inteiro. */
+    /**
+     * [single]: o arquivo gravado foi o cryo-backup.json da pasta ou o arquivo da nuvem; [sha]: a impressão digital dele,
+     * inteiro. [copies]: as cópias deste celular que ficam na pasta, com a impressão digital de cada uma (ERR-106).
+     */
     suspend fun recordWritten(
         t: BackupTarget, at: Long, hash: String, txCount: Int, owned: Set<String>? = null, single: Boolean = false, sha: String? = null,
+        copies: Map<String, String>? = null,
     ) = context.autoBackupStore.edit { p ->
         val k = keys(t)
         p[k.lastAt] = at; p[k.hash] = hash; p[k.txCount] = txCount
         if (owned != null) p[k.owned] = owned
+        if (copies != null) p[k.copies] = copies.map { (name, s) -> "$s:$name" }.toSet()
         if (single) {
             p[k.singleAt] = at
             if (sha != null) p[k.sha] = sha
@@ -333,7 +354,8 @@ object BackupPolicy {
     /**
      * Decide o que gravar e o que apagar na pasta. Só entram na conta os arquivos que este celular gravou ([owned]):
      * backups de outro celular, salvos à mão ou de antes nunca são apagados, nem substituídos sem [adopt]
-     * (a pessoa acabou de conferir o lugar e decidir).
+     * (a pessoa acabou de conferir o lugar e decidir). O que sai daqui são só os candidatos: na hora de substituir ou
+     * apagar, cada arquivo ainda precisa da prova pelo conteúdo, lido na hora (ERR-104, ERR-106).
      */
     fun planFolder(
         names: Collection<String>,
@@ -797,17 +819,43 @@ class AutoBackupRunner(
         // novo é lido de volta antes de qualquer arrumação (uma gravação que para no meio sem erro nenhum não apaga nada).
         if (existing != null) replaceSafely(uri, existing, checkNotNull(before), json, bytes, localNow)
         else createConfirmed(uri, plan.name, json, bytes)
-        // Só apaga as antigas depois que a nova foi gravada; se não conseguir apagar, tenta da próxima vez.
-        val kept = plan.prune.filterNot { n ->
-            val f = files.firstOrNull { it.name == n }
-            f == null || runCatching { storage.delete(f.uri) }.isSuccess
+        // Só apaga as antigas depois que a nova foi gravada e lida de volta. ERR-106: e só com prova, pelo conteúdo inteiro
+        // lido agora, de que cada uma ainda é exatamente a cópia que este celular gravou (a impressão digital guardada quando
+        // ela foi gravada). O nome não basta: outro aparelho, ou a pessoa, pode ter posto outro conteúdo no mesmo nome. As
+        // cópias de antes desta versão (sem a impressão digital) nunca saem; o Cryo só deixa de contá-las como dele. O que não
+        // der para ler ou apagar agora fica para a próxima vez.
+        val retry = plan.prune.filter { n ->
+            val f = files.firstOrNull { it.name == n } ?: return@filter false
+            val proof = state.copies[n] ?: return@filter false
+            pruneCopy(f.uri, proof) == Prune.RETRY
         }
         // O que sobrou ao lado de substituições que não terminaram sai agora, só se ainda for o que foi conferido (o que
         // não der para apagar é conferido de novo, pelo conteúdo, numa próxima vez).
         sides.forEach { (side, sideSha) -> deleteIfSha(side, sideSha) }
         runCatching { recovery.clearAttempt(key) }
-        store.recordWritten(t, now, hash, snap.txs.size, plan.owned + kept, single = single, sha = sha)
+        val owned = plan.owned + retry
+        val copies = (if (single) state.copies else state.copies + (plan.name to sha)).filterKeys { it in owned }
+        store.recordWritten(t, now, hash, snap.txs.size, owned, single = single, sha = sha, copies = copies)
         return BackupOutcome(t, BackupStatus.WRITTEN, fileName = plan.name)
+    }
+
+    /** ERR-106: o que aconteceu com uma cópia antiga na arrumação. */
+    private enum class Prune { GONE, NOT_OURS, RETRY }
+
+    /**
+     * ERR-106: apaga a cópia antiga [uri] só se o conteúdo inteiro, lido agora, ainda for exatamente o que este celular
+     * gravou ([sha]). Outro conteúdo (ou maior que um backup pode ser) não é dele: nunca sai, e o Cryo deixa de contá-lo.
+     * Leitura ou exclusão que falha fica para a próxima vez. O seletor do Android não apaga "só se continuar igual": a
+     * leitura logo antes encurta a janela, não a fecha (a mesma ressalva do ERR-104).
+     */
+    private fun pruneCopy(uri: Uri, sha: String): Prune {
+        val current = try {
+            storage.readBytes(uri)
+        } catch (e: Exception) {
+            return Prune.RETRY
+        } ?: return Prune.NOT_OURS
+        if (BackupPolicy.sha(current) != sha) return Prune.NOT_OURS
+        return if (runCatching { storage.delete(uri) }.isSuccess) Prune.GONE else Prune.RETRY
     }
 
     /**
