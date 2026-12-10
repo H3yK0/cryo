@@ -287,7 +287,8 @@ object GoalPlanner {
         var chance: Double? = null
         var needed: Long? = null
         if (deadline != null) {
-            val n = (ChronoUnit.MONTHS.between(ym, deadline.ym()) + 1).toInt().coerceAtLeast(1)
+            // Os meses até o prazo contando este: a mesma conta da folha da meta (ERR-121).
+            val n = l.goalMonthsLeft(deadline)
             needed = when {
                 missing <= 0 -> 0L
                 monthlyYield <= 0.0 -> (missing + n - 1) / n

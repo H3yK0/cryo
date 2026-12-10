@@ -97,8 +97,11 @@ import io.github.h3yk0.cryo.ui.tx.LoadingBox
 import java.time.LocalDate
 import io.github.h3yk0.cryo.ui.components.noTabSwipe
 
-/** O nome vem na hora de mostrar (não na criação do enum), para acompanhar a troca de idioma. */
-private enum class TxFilter(private val labelRes: Int) {
+/**
+ * O nome vem na hora de mostrar (não na criação do enum), para acompanhar a troca de idioma. Também na cena do Extrato
+ * das demonstrações do "Aprender o Cryo" (RF-GUI-09), como as outras peças marcadas com `internal` aqui.
+ */
+internal enum class TxFilter(private val labelRes: Int) {
     ALL(R.string.txs_tudo), OUT(R.string.txs_saidas), IN(R.string.txs_entradas), OTHER(R.string.txs_transferencias_outros);
 
     val label: String get() = Res.s(labelRes)
@@ -394,11 +397,13 @@ private fun PlannedBillRow(s: io.github.h3yk0.cryo.domain.BillStatus, l: Ledger)
             MoneyText(if (income) b.amount else -b.amount, signed = true, style = MaterialTheme.typography.titleSmall)
         }
         Row(Modifier.fillMaxWidth().noTabSwipe().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Já paguei: o mesmo caminho do aviso e de Planejar (liga ao pagamento que já está no Extrato, se houver).
+            // Já paguei: o mesmo caminho do aviso e de Planejar (liga ao pagamento que já está no Extrato, se houver). Sem folha
+            // para a pessoa escolher, a conta é a do aviso (ERR-111): a da conta fixa só se está à vista, senão a principal;
+            // nunca uma conta arquivada (o saldo à vista não mudaria) nem nenhuma, quando há conta à vista.
             FilledTonalButton(onClick = {
                 val before = l.s.txs.mapTo(HashSet()) { it.id }
                 c.launch {
-                    val id = c.repo.markBillPaidLinking(b, s.ym, b.amount, l.today, if (card == null) b.accountId ?: settings.defaultAccountId else null, card)
+                    val id = c.repo.markBillPaidLinking(b, s.ym, b.amount, l.today, if (card == null) l.payingAccount(b.accountId, settings.defaultAccountId) else null, card)
                     c.message(Res.s(if (income) R.string.plan_recebido_3 else R.string.plan_paga, b.name), Res.s(R.string.wallet_desfazer)) {
                         if (id in before) c.repo.unlinkBillPayment(id, never = false) else c.repo.unmarkBillPaid(b, s.ym)
                     }
@@ -462,7 +467,7 @@ private fun sourceName(s: TxSource, l: Ledger): Pair<String, Int?> = when (s) {
 
 /** RF-EXT-09: o botão "Todas as contas" ao lado dos filtros; escolhida uma conta, mostra o nome dela com a bolinha. */
 @Composable
-private fun SourceChip(source: TxSource?, l: Ledger, onOpen: () -> Unit, onClear: () -> Unit) {
+internal fun SourceChip(source: TxSource?, l: Ledger, onOpen: () -> Unit, onClear: () -> Unit) {
     if (source == null) {
         FilterChip(
             selected = false, onClick = onOpen, label = { Text(Res.s(R.string.txs_todas_contas)) },
@@ -524,7 +529,7 @@ private fun SourceOption(name: String, color: Int?, selected: Boolean, onClick: 
 }
 
 @Composable
-private fun SummaryCell(label: String, value: Long, color: androidx.compose.ui.graphics.Color, modifier: Modifier, signed: Boolean = false) {
+internal fun SummaryCell(label: String, value: Long, color: androidx.compose.ui.graphics.Color, modifier: Modifier, signed: Boolean = false) {
     Column(modifier, horizontalAlignment = Alignment.Start) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         MoneyText(value, style = MaterialTheme.typography.titleSmall, color = color, signed = signed)
@@ -532,7 +537,7 @@ private fun SummaryCell(label: String, value: Long, color: androidx.compose.ui.g
 }
 
 @Composable
-private fun DayHeader(date: LocalDate, list: List<Tx>, l: Ledger) {
+internal fun DayHeader(date: LocalDate, list: List<Tx>, l: Ledger) {
     val net = list.sumOf { txSignedAmount(it) }
     Row(
         Modifier

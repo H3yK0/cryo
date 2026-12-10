@@ -10,7 +10,6 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import io.github.h3yk0.cryo.AppContainer
 import io.github.h3yk0.cryo.CryoApp
-import io.github.h3yk0.cryo.data.db.AccountType
 import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.data.db.TxType
 import io.github.h3yk0.cryo.domain.Ledger
@@ -106,7 +105,7 @@ class AlertActionReceiver : BroadcastReceiver() {
                 if (bill != null && venceNesseMes && semLigacao && bill.kind == io.github.h3yk0.cryo.data.db.CategoryKind.EXPENSE) {
                     val card = bill.cardId?.let { cid -> l.s.cards.firstOrNull { it.id == cid } }
                     c.repo.markBillPaidLinking(
-                        bill, YearMonth.of(ym / 100, ym % 100), bill.amount, today, bill.accountId ?: defaultAccount(c, l), card,
+                        bill, YearMonth.of(ym / 100, ym % 100), bill.amount, today, l.activeAccount(bill.accountId) ?: defaultAccount(c, l), card,
                     )
                     Sounds.play(ctx, Sound.SAVE)
                 }
@@ -121,7 +120,8 @@ class AlertActionReceiver : BroadcastReceiver() {
                         Tx(
                             type = TxType.INCOME, amount = amount, date = today, description = i.getStringExtra(EXTRA_LABEL).orEmpty(),
                             categoryId = i.getLongExtra(EXTRA_CATEGORY, -1).takeIf { it > 0 },
-                            accountId = i.getLongExtra(EXTRA_ACCOUNT, -1).takeIf { it > 0 } ?: defaultAccount(c, l),
+                            // ERR-111: a conta do aviso pode ter sido arquivada depois que ele saiu.
+                            accountId = l.activeAccount(i.getLongExtra(EXTRA_ACCOUNT, -1).takeIf { it > 0 }) ?: defaultAccount(c, l),
                         ),
                     )
                     Sounds.play(ctx, Sound.INCOME)
@@ -132,11 +132,8 @@ class AlertActionReceiver : BroadcastReceiver() {
         NotificationManagerCompat.from(ctx).cancel(id)
     }
 
-    private suspend fun defaultAccount(c: AppContainer, l: Ledger): Long? {
-        val active = l.s.accounts.filter { !it.archived }
-        return c.settings.current().defaultAccountId?.takeIf { id -> active.any { it.id == id } }
-            ?: active.firstOrNull { it.type == AccountType.CHECKING }?.id ?: active.firstOrNull()?.id
-    }
+    // ERR-111 (RF-CON-04 e 06): a principal se está à vista, senão a primeira corrente, senão a primeira à vista.
+    private suspend fun defaultAccount(c: AppContainer, l: Ledger): Long? = l.payingAccount(null, c.settings.current().defaultAccountId)
 
     companion object {
         const val DISMISSED = "DISMISSED"

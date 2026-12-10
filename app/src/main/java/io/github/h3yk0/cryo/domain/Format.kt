@@ -24,6 +24,10 @@ val LocaleBR: Locale = Locale.forLanguageTag("pt-BR")
  */
 object Money {
     private const val NBSP = ' '
+    /** O espaço estreito que não quebra (o francês e algumas moedas usam). */
+    private const val NNBSP = '\u202F'
+    /** A marca invisível "da direita para a esquerda" (RLM). */
+    private const val RLM = '\u200F'
 
     private class Formats(val locale: Locale, val currency: Currency, val withSymbol: NumberFormat, val plain: NumberFormat)
 
@@ -70,7 +74,30 @@ object Money {
     fun format(cents: Long, symbol: Boolean = true): String {
         val f = formats()
         val nf = if (symbol) f.withSymbol else f.plain
-        return synchronized(nf) { nf.format(units(cents)) }
+        return bidiSafe(synchronized(nf) { nf.format(units(cents)) })
+    }
+
+    /**
+     * ERR-115: em árabe, o espaço que não quebra entre o número e as letras da moeda ("269.70 ر.س.") fazia o Android medir
+     * a largura do valor de um jeito e quebrar a linha de outro: o último "." caía sozinho na linha de baixo (ou virava
+     * reticências, "…4,267.44 ر.س"), mesmo com espaço de sobra. Uma marca "da direita para a esquerda" (RLM: invisível, sem
+     * largura e na mesma direção das letras) entre o espaço e as letras faz as duas contas baterem. Só muda o espaço que não
+     * quebra colado em letras da direita para a esquerda (as moedas árabes); o resto sai igual, caractere por caractere.
+     */
+    private fun bidiSafe(s: String): String {
+        // Só as letras: a própria marca (RLM) também é "da direita para a esquerda", e não precisa de outra ao lado.
+        fun rtl(c: Char?) = c != null && c.isLetter() && Character.getDirectionality(c).let {
+            it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
+        }
+        fun space(c: Char) = c == NBSP || c == NNBSP
+        if (s.indices.none { space(s[it]) && (rtl(s.getOrNull(it - 1)) || rtl(s.getOrNull(it + 1))) }) return s
+        return buildString(s.length + 2) {
+            s.forEachIndexed { i, c ->
+                if (space(c) && rtl(s.getOrNull(i - 1))) append(RLM)
+                append(c)
+                if (space(c) && rtl(s.getOrNull(i + 1))) append(RLM)
+            }
+        }
     }
 
     /**
@@ -127,7 +154,8 @@ object Money {
             }
             nf.format(x) + unit.second
         }
-        return sign + around(text)
+        // ERR-115: "123 ألف" também tem o espaço que não quebra colado nas letras.
+        return bidiSafe(sign + around(text))
     }
 
     /** Unidades dos valores resumidos de cada língua: a partir de quanto e o que vem depois do número. */

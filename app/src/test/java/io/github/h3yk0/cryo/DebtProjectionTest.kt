@@ -3,6 +3,8 @@
 package io.github.h3yk0.cryo
 
 import io.github.h3yk0.cryo.data.db.Account
+import io.github.h3yk0.cryo.data.db.Bill
+import io.github.h3yk0.cryo.data.db.CreditCard
 import io.github.h3yk0.cryo.data.db.Debt
 import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.data.db.TxType
@@ -48,6 +50,36 @@ class DebtProjectionTest {
     }
 
     @Test fun semAgendadoCadaParcelaNoVencimento() = assertOnDueDates(project(emptyList()))
+
+    /**
+     * ERR-111 (RF-CON-06): conta arquivada não paga mais nada. A parcela, a fatura e a conta fixa ligadas a ela vão sair de
+     * uma conta à vista (a folha e o "Já paguei" escolhem a principal), então entram na projeção. Antes ficavam de fora,
+     * como se a conta escondida continuasse pagando, e a projeção saía otimista nesse valor.
+     */
+    @Test fun oQueEraDaContaArquivadaEntraNaProjecao() {
+        val old = Account(2, "Antiga", initialBalance = 500000, color = 0, archived = true)
+        assertOnDueDates(
+            Projections.project(Ledger(Snapshot(accounts = listOf(account, old), debts = listOf(debt.copy(accountId = 2))), today), emptyList(), 1, months = 12, scenarios = 10),
+        )
+        // A fatura de dezembro (R$ 300, vence 10/12) e a conta fixa do dia 25 (R$ 100), as duas da conta arquivada. A compra
+        // está agendada para 25/11 (sem passado de gastos, a projeção não sorteia nada).
+        val card = CreditCard(1, "Cartão", limitAmount = 500000, closingDay = 3, dueDay = 10, color = 0, payAccountId = 2)
+        val bill = Bill(1, "Internet", 10000, dueDay = 25, startYm = 202611, accountId = 2)
+        val p = Projections.project(
+            Ledger(
+                Snapshot(
+                    accounts = listOf(account, old), cards = listOf(card), bills = listOf(bill),
+                    txs = listOf(Tx(20, TxType.EXPENSE, 30000, d(25, 11), "Loja", cardId = 1, invoiceYm = 202612)),
+                ),
+                today,
+            ),
+            emptyList(), 1, months = 2, scenarios = 10,
+        )
+        assertEquals(100000L, p.at(d(24, 11)))
+        assertEquals("a conta fixa da arquivada", 90000L, p.at(d(25, 11)))
+        assertEquals("a fatura do cartão da arquivada", 60000L, p.at(d(10, 12)))
+        assertEquals(50000L, p.at(d(25, 12)))
+    }
 
     @Test fun pagamentoNoDiaAntesDepoisParcialEAdiantado() {
         assertOnDueDates(project(listOf(pay(10, d(5, 12)))))

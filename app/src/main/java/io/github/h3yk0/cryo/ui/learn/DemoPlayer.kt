@@ -78,6 +78,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -153,6 +154,13 @@ internal var demoSceneSemantics = false
  */
 @VisibleForTesting
 internal var demoStateForTests: ((DemoState) -> Unit)? = null
+
+/**
+ * Para os testes: recebe a medida de cada demonstração (onde cada peça estava em cada instante do roteiro), para conferir
+ * que a câmera, o dedo e os destaques acham a peça que procuram. No app, ninguém escuta.
+ */
+@VisibleForTesting
+internal var demoProbeForTests: ((Demo, DemoProbe) -> Unit)? = null
 
 /** O estado do tocador: o instante, se toca e o passo do modo parado. Sobrevive a girar o celular. */
 @Stable
@@ -301,7 +309,7 @@ fun DemoPlayer(demo: Demo, title: String, onClose: () -> Unit, onGo: () -> Unit,
         Column(Modifier.fillMaxSize().padding(pad)) {
             DemoStage(
                 demo, state, still, probe,
-                onMeasured = { probe = it },
+                onMeasured = { probe = it; demoProbeForTests?.invoke(demo, it) },
                 onTap = { if (ready && !still) state.toggle() },
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
             )
@@ -600,25 +608,54 @@ private fun DemoFinger(
                 val py = spot.padY * dens
                 val tl = view.map(Offset(r.left, r.top))
                 val br = view.map(Offset(r.right, r.bottom))
+                if (spot.round) {
+                    val center = Offset((tl.x + br.x) / 2, (tl.y + br.y) / 2)
+                    val radius = maxOf(br.x - tl.x, br.y - tl.y) / 2 + px
+                    drawCircle(ring.copy(alpha = .12f * a), radius, center)
+                    drawCircle(ring.copy(alpha = .9f * a), radius, center, style = Stroke(2.5f * dens))
+                    continue
+                }
                 val topLeft = Offset(tl.x - px, tl.y - py)
                 val size = Size(br.x - tl.x + 2 * px, br.y - tl.y + 2 * py)
                 val corner = CornerRadius(minOf(16 * dens, size.height / 2))
                 drawRoundRect(ring.copy(alpha = .12f * a), topLeft, size, corner)
                 drawRoundRect(ring.copy(alpha = .9f * a), topLeft, size, corner, style = Stroke(2.5f * dens))
             }
-            // O anel do toque cresce e some.
+            // O anel do toque cresce e some. O contorno claro por baixo dele o deixa à vista também sobre um botão na cor do
+            // tema (como o do meio da barra), onde um anel só na cor do tema sumiria.
             if (!still) for (tap in demo.taps) {
                 val dt = t - tap
                 if (dt !in 0..520) continue
+                // O anel fica na peça tocada (ela levando o anel quando desliza) e some junto com ela: se ela já saiu da
+                // cena (a janela fechou, a folha desceu, a tela trocou), o anel no lugar dela pareceria um toque no que
+                // ficou por baixo (a categoria atrás da janela, a linha da tela nova). E some quando uma camada de cima a
+                // cobre (a folha que sobe por cima do botão que a abriu): ali ele pareceria um toque na folha.
+                val piece = demo.finger.lastOrNull { it.t <= tap }?.anchor ?: continue
+                if (anchors.sceneRect(piece) == null || anchors.covered(piece)) continue
                 val p = dt / 520f
                 val pos = at(tap)?.first ?: continue
-                drawCircle(ring.copy(alpha = .38f * (1 - p)), radius = (12 + 26 * p) * dens, center = pos)
-                drawCircle(ring.copy(alpha = .9f * (1 - p)), radius = (12 + 26 * p) * dens, center = pos, style = Stroke(2 * dens))
+                val r = (12 + 26 * p) * dens
+                drawCircle(ring.copy(alpha = .38f * (1 - p)), radius = r, center = pos)
+                drawCircle(rim.copy(alpha = .85f * (1 - p)), radius = r, center = pos, style = Stroke(4.5f * dens))
+                drawCircle(ring.copy(alpha = .9f * (1 - p)), radius = r, center = pos, style = Stroke(2 * dens))
             }
             val (pos, alpha) = at(t) ?: return@drawBehind
             if (alpha <= 0.01f) return@drawBehind
-            val pressed = !still && demo.taps.any { t in it - 80..it + 140 }
+            // O toque longo aparece também no modo parado (o anel pela metade já diz "segure"); o toque, só tocando.
+            val hold = demo.holds.firstOrNull { t in it.from..it.to }
+            val pressed = hold != null || (!still && demo.taps.any { t in it - 80..it + 140 })
             if (pressed) drawCircle(ring.copy(alpha = .35f * alpha), radius = 14 * dens, center = pos)
+            // O toque longo: um anel em volta do dedo enche enquanto ele segura (como uma contagem até o gesto valer), num
+            // trilho claro que o deixa à vista também sobre um botão na cor do tema.
+            if (hold != null) {
+                val r = 26 * dens
+                drawCircle(rim.copy(alpha = .9f * alpha), radius = r, center = pos, style = Stroke(6 * dens))
+                drawCircle(ring.copy(alpha = .3f * alpha), radius = r, center = pos, style = Stroke(3.5f * dens))
+                drawArc(
+                    ring.copy(alpha = alpha), startAngle = -90f, sweepAngle = 360f * hold.fillAt(t), useCenter = false,
+                    topLeft = Offset(pos.x - r, pos.y - r), size = Size(2 * r, 2 * r), style = Stroke(3.5f * dens, cap = StrokeCap.Round),
+                )
+            }
             val s = 50 * dens
             val k = if (pressed) .9f else 1f
             // A ponta do dedo do desenho fica perto de 37% da largura e 6% da altura dele.

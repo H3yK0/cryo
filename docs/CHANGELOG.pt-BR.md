@@ -2,6 +2,43 @@
 
 [English](../CHANGELOG.md) · **Português**
 
+## 2.0 — a calculadora no campo de valor, "Me devem", os seus ícones e o "Aprender o Cryo" animado
+
+**Primeiro as correções**
+- **Contas fixas não travam mais** (issue #15): Planejar › Contas fixas e o sino do Início abrem na hora. O Cryo perguntava ao cofre do Android sobre cada lançamento recente enquanto desenhava a tela; agora ele faz isso por trás, uma vez para cada descrição
+- **Backup em que dá para confiar.** O arquivo único do backup nunca fica sem uma cópia inteira:
+  - na pasta, o arquivo novo é gravado ao lado do antigo e lido de volta antes de substituir;
+  - na nuvem, uma cópia do que estava lá fica no celular até o arquivo novo ser lido de volta inteiro.
+
+  Se outra coisa mexeu no arquivo (outro celular, um envio cortado no meio), o Cryo pausa aquele destino e pergunta a você, com "Conferir e decidir", em vez de gravar por cima. Dá também para usar "Salvar uma cópia" do que ele guardou. Um arquivo com senha cortado no meio é "danificado", nunca "de outra senha". O backup e a planilha salvos à mão só dizem "salvo" depois que o Cryo lê o arquivo de volta. As cópias antigas da pasta só são apagadas quando o Cryo prova, pelo conteúdo, que foi ele que as gravou
+- **"Esconder valores" esconde mais**: a linha da fatura do cartão paga em parte, as barras dos 6 meses e o calendário de calor em Análises (também para o leitor de tela), o painel do mês com o "Remanejar" e os três blocos do alto de Contas fixas
+- **Conta arquivada nunca paga nada**: as folhas de pagar, o "Paguei" das Previstas, os botões do aviso e a fatura dita por frase usam sempre uma conta que você ainda usa
+- **Correções menores**:
+  - em árabe, o valor fica numa linha só;
+  - o bloco do orçamento mostra a chance de passar inteira;
+  - o calendário mostra a data inteira (em português, o ano saía cortado);
+  - a meta tem um valor por mês só: o mesmo na folha dela, no "Guardar" e na previsão, e ele não muda depois que você guarda a parte do mês;
+  - as sugestões das contas fixas ("É este", "Juntar") conferem de novo antes de gravar;
+  - importar e desfazer uma importação gravam tudo ou nada;
+  - só a linha marcada fica com o outro lado de uma transferência;
+  - o campo do emoji só aceita emoji;
+  - "Virar conta fixa", em Simular compras, mostra o total e a diferença antes do "Salvar";
+  - mudar só a arrumação de uma tela agora faz o backup automático gravar;
+  - os caminhos de menu das mensagens usam os nomes de verdade das telas em japonês, chinês e hindi.
+
+**Novidades**
+- **Calculadora em todo campo de valor**: o botãozinho no canto abre as teclas de calculadora do próprio Cryo, com a conta que você digitou e o resultado ao vivo ("32,50 + 18,90" dá "R$ 51,40"); "Usar R$ 51,40" põe o valor no campo. Vezes e dividido vêm antes, e a porcentagem funciona como no celular (100 + 10% = 110)
+- **"Me devem"** (issue #3): Planejar › Dívidas agora tem "Eu devo | Me devem". Cada pessoa mostra quanto falta receber e o combinado, com "Recebi", "Emprestei mais" e "Atualizar saldo", cada um com o desfazer.
+  - Emprestar não é gasto, e receber de volta não é renda: nenhum dos dois conta no que saiu, no que entrou nem nos orçamentos. Eles têm uma linha própria no fim do mês, e "A receber" aparece no seu patrimônio.
+  - No formulário do lançamento, o dinheiro que saiu de uma conta pode virar "Emprestei", e o que entrou pode virar "Recebi de volta".
+  - Banco de dados na versão 7 e backup na versão 3. Os backups antigos continuam abrindo, e as versões antigas do Cryo recusam o backup novo com a mensagem de sempre.
+- **Os seus ícones**: 84 ícones em 10 grupos ("Trocar o ícone" em cada categoria), ou **qualquer emoji do seu teclado**, pintado na cor da categoria. **15 categorias sugeridas** em Ajustes › Categorias, cada uma com o + e o desfazer; quem instala agora já começa com elas
+- **"Aprender o Cryo" animado**: 11 lições agora mostram um filminho feito com as telas do próprio Cryo. Um dedo toca, a câmera dá zoom no que importa, e cada passo tem uma legenda.
+  - Ele usa os seus dados. Quando falta alguma coisa, os dados de exemplo completam só na memória, e nada é gravado.
+  - Dá para pausar, voltar um passo ou "Ver de novo". Na dica do dia, "Me mostra como" toca a demonstração e "Ir para" abre a funcionalidade.
+  - Três lições novas: a calculadora, Simular compras e "Me devem".
+  - Com as animações desligadas ou o leitor de tela ligado, os passos ficam parados, com "Anterior" e "Próximo".
+
 ## 1.9 — as mudanças na hora, simular compras, notas no lançamento e Planejar em cinco partes
 
 **Primeiro as correções** (achadas no teste da 1.8; várias vinham de versões anteriores)

@@ -91,6 +91,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -99,6 +101,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import io.github.h3yk0.cryo.BuildConfig
 import io.github.h3yk0.cryo.data.AppSettings
+import io.github.h3yk0.cryo.data.AutoBackupSettings
 import io.github.h3yk0.cryo.data.Backup
 import io.github.h3yk0.cryo.data.Palette
 import io.github.h3yk0.cryo.data.SuggestedCategory
@@ -123,6 +126,7 @@ import io.github.h3yk0.cryo.ui.components.FieldLabel
 import io.github.h3yk0.cryo.ui.components.CategoryBadge
 import io.github.h3yk0.cryo.ui.components.IconPickerSheet
 import io.github.h3yk0.cryo.ui.components.categoryIconLabel
+import io.github.h3yk0.cryo.ui.components.demoMark
 import io.github.h3yk0.cryo.ui.components.LocalContainer
 import io.github.h3yk0.cryo.ui.components.LocalSettings
 import io.github.h3yk0.cryo.ui.components.Segmented
@@ -332,67 +336,32 @@ fun SettingsScreen() {
             }
 
             item { Header(Res.s(R.string.settings_lembretes)) }
-            item {
-                // RF-AVI-08: avisos, lembrete do dia e sons numa tela só (sempre os dados de verdade, mesmo no modo de teste).
-                SettingsGroup {
-                    SettingLink(Icons.Rounded.NotificationsActive, Res.s(R.string.alerts_settings_title), Res.s(R.string.alerts_settings_sub)) { nav.go(Routes.ALERT_SETTINGS) }
-                }
-            }
+            item { RemindersGroup { nav.go(Routes.ALERT_SETTINGS) } }
 
             item { Header(Res.s(R.string.settings_group_entries)) }
             item {
-                SettingsGroup {
-                    // A conta principal numa folha: a escolha aparece só quando a pessoa quer mudar (DS-PSI-05).
-                    val main = s.defaultAccountId?.let { id -> l.activeAccounts.firstOrNull { it.id == id } }
-                    SettingLink(
-                        Icons.Rounded.AccountBalance, Res.s(R.string.settings_main_account),
-                        main?.name ?: Res.s(R.string.settings_main_account_none),
-                    ) { showMainAccount = true }
-                    SettingLink(Icons.Rounded.Category, Res.s(R.string.settings_categorias), Res.s(R.string.settings_nomes_icones_cores_palavras)) { nav.go(Routes.CATEGORIES) }
-                }
+                // A conta principal numa folha: a escolha aparece só quando a pessoa quer mudar (DS-PSI-05).
+                val main = s.defaultAccountId?.let { id -> l.activeAccounts.firstOrNull { it.id == id } }
+                EntriesGroup(
+                    main?.name ?: Res.s(R.string.settings_main_account_none),
+                    onMainAccount = { showMainAccount = true }, onCategories = { nav.go(Routes.CATEGORIES) },
+                )
             }
 
             // RF-VOZ-16: a voz é uma linha só; a escolha do ouvido e o modelo ficam em Ajustes › Voz.
             item { Header(Res.s(R.string.settings_group_voice)) }
-            item {
-                SettingsGroup {
-                    SettingLink(Icons.Rounded.Mic, Res.s(R.string.settings_voice_title), rememberVoiceSummary()) { nav.go(Routes.VOICE_SETTINGS) }
-                }
-            }
+            item { VoiceGroup { nav.go(Routes.VOICE_SETTINGS) } }
 
             item { Header(Res.s(R.string.settings_seus_dados)) }
             item {
-                SettingsGroup {
-                    if (c.sandbox) {
-                        TestModeNote(Res.s(R.string.settings_modo_teste_dados_abaixo))
-                    } else {
-                        // DS-EXP-01: a explicação começa fechada, numa linha com setinha.
-                        Expandable(Res.s(R.string.settings_data_where), Modifier.padding(horizontal = 12.dp)) {
-                            Text(
-                                Res.s(R.string.settings_tudo_fica_guardado_so),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 8.dp),
-                            )
-                        }
-                        SettingLink(
-                            Icons.Rounded.Backup, Res.s(R.string.settings_backup_automatico),
-                            autoBackup?.let { autoBackupSummary(it) } ?: Res.s(R.string.settings_numa_pasta_celular_ou),
-                            warning = autoBackup?.hasProblem == true,
-                        ) { nav.go(Routes.AUTO_BACKUP) }
-                    }
-                    SettingLink(Icons.Rounded.UploadFile, Res.s(R.string.settings_importar_extrato_banco), Res.s(R.string.settings_ofx_csv_planilha_ou)) {
-                        nav.go(Routes.import())
-                    }
-                    SettingLink(Icons.Rounded.FileDownload, Res.s(R.string.settings_salvar_copia_agora), Res.s(R.string.settings_arquivo_json_com_tudo)) {
-                        exportJson.launch(if (c.sandbox) "cryo-teste-backup-${LocalDate.now()}.json" else "cryo-backup-${LocalDate.now()}.json")
-                    }
-                    SettingLink(Icons.Rounded.FileUpload, Res.s(R.string.settings_restaurar_backup_2), Res.s(R.string.settings_substitui_dados_atuais_pelos)) {
-                        importJson.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-                    }
-                    SettingLink(Icons.Rounded.TableChart, Res.s(R.string.settings_exportar_planilha_csv), Res.s(R.string.settings_abre_excel_ou_planilhas)) {
-                        exportCsv.launch("cryo-movimentacoes-${LocalDate.now()}.csv")
-                    }
-                }
+                DataGroup(
+                    c.sandbox, autoBackup,
+                    onAutoBackup = { nav.go(Routes.AUTO_BACKUP) },
+                    onImport = { nav.go(Routes.import()) },
+                    onSave = { exportJson.launch(if (c.sandbox) "cryo-teste-backup-${LocalDate.now()}.json" else "cryo-backup-${LocalDate.now()}.json") },
+                    onRestore = { importJson.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                    onCsv = { exportCsv.launch("cryo-movimentacoes-${LocalDate.now()}.csv") },
+                )
             }
 
             // RF-AJU-13: apagar tudo fica sozinho, em vermelho, longe dos outros toques (DS-PSI-04).
@@ -589,7 +558,7 @@ const val DONATE_URL = "https://www.buymeacoffee.com/H3YK0"
  * cada mudança no arquivo da voz (o ouvido e o modelo moram nele), nunca uma leitura solta que só acompanha por acaso.
  */
 @Composable
-private fun rememberVoiceSummary(): String {
+internal fun rememberVoiceSummary(): String {
     val ctx = LocalContext.current
     val voice = remember { VoiceSettings(ctx) }
     val version by voice.version.collectAsState()
@@ -607,7 +576,7 @@ private fun rememberVoiceSummary(): String {
 private const val DEV_TAPS = 7
 
 @Composable
-private fun TestModeNote(text: String) {
+internal fun TestModeNote(text: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.Science, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
         Spacer(Modifier.width(10.dp))
@@ -652,6 +621,7 @@ internal fun SettingLink(
     subtitle: String,
     danger: Boolean = false,
     warning: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     ListItem(
@@ -660,8 +630,84 @@ internal fun SettingLink(
         leadingContent = { Icon(icon, null, tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
         trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick),
+        modifier = modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick),
     )
+}
+
+/*
+ * Os grupos do meio de Ajustes, cada um no cartão dele (RF-AJU-13). Também na demonstração das categorias do "Aprender o
+ * Cryo" (RF-GUI-09), que mostra este pedaço de Ajustes com as mesmas peças: o título de cada grupo fica com quem chama.
+ */
+
+/** RF-AVI-08: avisos, lembrete do dia e sons numa tela só (sempre os dados de verdade, mesmo no modo de teste). */
+@Composable
+internal fun RemindersGroup(onClick: () -> Unit) {
+    SettingsGroup {
+        SettingLink(Icons.Rounded.NotificationsActive, Res.s(R.string.alerts_settings_title), Res.s(R.string.alerts_settings_sub), onClick = onClick)
+    }
+}
+
+/**
+ * "Lançamentos": a conta principal ([mainAccount] é o nome dela, ou "nenhuma") e as categorias. A linha das categorias
+ * fica marcada para a demonstração ("catLink").
+ */
+@Composable
+internal fun EntriesGroup(mainAccount: String, onMainAccount: () -> Unit, onCategories: () -> Unit) {
+    SettingsGroup {
+        SettingLink(Icons.Rounded.AccountBalance, Res.s(R.string.settings_main_account), mainAccount, onClick = onMainAccount)
+        SettingLink(
+            Icons.Rounded.Category, Res.s(R.string.settings_categorias), Res.s(R.string.settings_nomes_icones_cores_palavras),
+            modifier = Modifier.demoMark("catLink"), onClick = onCategories,
+        )
+    }
+}
+
+/** RF-VOZ-16: a voz numa linha só, com o ouvido em uso (e o modelo, no Whisper). */
+@Composable
+internal fun VoiceGroup(onClick: () -> Unit) {
+    SettingsGroup {
+        SettingLink(Icons.Rounded.Mic, Res.s(R.string.settings_voice_title), rememberVoiceSummary(), onClick = onClick)
+    }
+}
+
+/**
+ * "Seus dados": onde ficam os dados, o backup automático ([autoBackup]: o resumo dele; null enquanto ainda não foi
+ * lido), importar o extrato, salvar uma cópia, restaurar e a planilha. No modo de teste ([sandbox]), o aviso de que os
+ * dados abaixo são os de teste no lugar da explicação e do backup automático.
+ */
+@Composable
+internal fun DataGroup(
+    sandbox: Boolean,
+    autoBackup: AutoBackupSettings?,
+    onAutoBackup: () -> Unit,
+    onImport: () -> Unit,
+    onSave: () -> Unit,
+    onRestore: () -> Unit,
+    onCsv: () -> Unit,
+) {
+    SettingsGroup {
+        if (sandbox) {
+            TestModeNote(Res.s(R.string.settings_modo_teste_dados_abaixo))
+        } else {
+            // DS-EXP-01: a explicação começa fechada, numa linha com setinha.
+            Expandable(Res.s(R.string.settings_data_where), Modifier.padding(horizontal = 12.dp)) {
+                Text(
+                    Res.s(R.string.settings_tudo_fica_guardado_so),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            SettingLink(
+                Icons.Rounded.Backup, Res.s(R.string.settings_backup_automatico),
+                autoBackup?.let { autoBackupSummary(it) } ?: Res.s(R.string.settings_numa_pasta_celular_ou),
+                warning = autoBackup?.hasProblem == true, onClick = onAutoBackup,
+            )
+        }
+        SettingLink(Icons.Rounded.UploadFile, Res.s(R.string.settings_importar_extrato_banco), Res.s(R.string.settings_ofx_csv_planilha_ou), onClick = onImport)
+        SettingLink(Icons.Rounded.FileDownload, Res.s(R.string.settings_salvar_copia_agora), Res.s(R.string.settings_arquivo_json_com_tudo), onClick = onSave)
+        SettingLink(Icons.Rounded.FileUpload, Res.s(R.string.settings_restaurar_backup_2), Res.s(R.string.settings_substitui_dados_atuais_pelos), onClick = onRestore)
+        SettingLink(Icons.Rounded.TableChart, Res.s(R.string.settings_exportar_planilha_csv), Res.s(R.string.settings_abre_excel_ou_planilhas), onClick = onCsv)
+    }
 }
 
 /** RF-TEM-01: "Cor do tema", com o nome da escolha de agora e a bolinha da cor. */
@@ -718,16 +764,7 @@ fun CategoriesScreen() {
             }
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                 items(l.categories(kind), key = { it.id }) { cat ->
-                    ListItem(
-                        headlineContent = { Text(cat.name) },
-                        supportingContent = {
-                            val n = cat.keywords.split(',').count { it.isNotBlank() }
-                            Text(if (n > 0) Res.p(R.plurals.category_keywords, n, n) else Res.s(R.string.settings_sem_palavras_chave))
-                        },
-                        leadingContent = { CategoryBadge(cat.icon, Color(cat.color)) },
-                        modifier = Modifier.clickable { nav.go(Routes.categoryEdit(cat.id, kind)) },
-                    )
-                    HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    CategoryItem(cat, onClick = { nav.go(Routes.categoryEdit(cat.id, kind)) })
                 }
                 // RF-AJU-15: as sugeridas que a pessoa ainda não tem; quando não sobra nenhuma, a seção some.
                 val suggested = CategorySuggestions.missing(l.s.categories, kind)
@@ -772,22 +809,8 @@ fun CategoryEditorScreen(id: Long?, kindArg: CategoryKind) {
         },
         onDelete = existing?.let { { confirmDelete = true } },
     ) {
-        OutlinedTextField(
-            name, { name = it }, label = { Text(Res.s(R.string.wallet_nome)) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
-        )
-        FieldLabel(Res.s(R.string.plan_icone))
-        CategoryIconRow(icon, Color(color)) { pickIcon = true }
-        FieldLabel(Res.s(R.string.wallet_cor))
-        ColorChooser(color) { color = it }
-        FieldLabel(Res.s(R.string.settings_palavras_chave_registro_rapido))
-        OutlinedTextField(
-            keywords, { keywords = it }, modifier = Modifier.fillMaxWidth(), minLines = 3,
-            placeholder = { Text(Res.s(R.string.settings_ex_padaria_lanche_cafe)) },
-        )
-        Text(
-            Res.s(R.string.settings_quando_voce_digitar_ou),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        CategoryFields(
+            name, { name = it }, icon, color, { color = it }, keywords, { keywords = it }, onPickIcon = { pickIcon = true },
         )
     }
     if (pickIcon) {
@@ -806,11 +829,61 @@ fun CategoryEditorScreen(id: Long?, kindArg: CategoryKind) {
     }
 }
 
+/**
+ * Uma categoria da lista de Ajustes › Categorias: o ícone na cor dela, o nome e quantas palavras-chave ela tem, com a linha
+ * fina embaixo. Também na demonstração do "Aprender o Cryo" (RF-GUI-09), que acende a linha com [tint] (uma cor por cima
+ * do fundo dela).
+ */
+@Composable
+internal fun CategoryItem(cat: Category, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    ListItem(
+        headlineContent = { Text(cat.name) },
+        supportingContent = {
+            val n = cat.keywords.split(',').count { it.isNotBlank() }
+            Text(if (n > 0) Res.p(R.plurals.category_keywords, n, n) else Res.s(R.string.settings_sem_palavras_chave))
+        },
+        leadingContent = { CategoryBadge(cat.icon, Color(cat.color)) },
+        colors = if (tint.isSpecified) ListItemDefaults.colors(containerColor = tint.compositeOver(ListItemDefaults.containerColor))
+            else ListItemDefaults.colors(),
+        modifier = modifier.clickable(onClick = onClick),
+    )
+    HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+}
+
+/**
+ * Os campos do cadastro da categoria: o nome, o ícone (com o "Trocar o ícone"), a cor e as palavras-chave. Também na
+ * demonstração do "Aprender o Cryo" (RF-GUI-09): o nome e o ícone ficam marcados para a câmera e o dedo dela.
+ */
+@Composable
+internal fun CategoryFields(
+    name: String, onName: (String) -> Unit, icon: String, color: Int, onColor: (Int) -> Unit,
+    keywords: String, onKeywords: (String) -> Unit, onPickIcon: () -> Unit,
+) {
+    OutlinedTextField(
+        name, onName, label = { Text(Res.s(R.string.wallet_nome)) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth().demoMark("catName"),
+    )
+    FieldLabel(Res.s(R.string.plan_icone))
+    CategoryIconRow(icon, Color(color), onPickIcon)
+    FieldLabel(Res.s(R.string.wallet_cor))
+    ColorChooser(color, onColor)
+    FieldLabel(Res.s(R.string.settings_palavras_chave_registro_rapido))
+    OutlinedTextField(
+        keywords, onKeywords, modifier = Modifier.fillMaxWidth(), minLines = 3,
+        placeholder = { Text(Res.s(R.string.settings_ex_padaria_lanche_cafe)) },
+    )
+    Text(
+        Res.s(R.string.settings_quando_voce_digitar_ou),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 /** RF-AJU-15: o ícone escolhido (ou o emoji), na cor da categoria, e o "Trocar o ícone", que abre a folha dos ícones. */
 @Composable
 private fun CategoryIconRow(icon: String, color: Color, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().depthCard(RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().demoMark("catIcon").depthCard(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -822,11 +895,18 @@ private fun CategoryIconRow(icon: String, color: Color, onClick: () -> Unit) {
     }
 }
 
-/** RF-AJU-15: "Categorias sugeridas", embaixo da lista de cada aba; cada uma com o ícone, o nome e o +. */
+/**
+ * RF-AJU-15: "Categorias sugeridas", embaixo da lista de cada aba; cada uma com o ícone, o nome e o +. Também na
+ * demonstração do "Aprender o Cryo" (RF-GUI-09): o cartão e o + de cada uma ficam marcados ("suggested", "sugAdd0"...),
+ * e [rowModifier] deixa a cena fechar a linha que entrou nas categorias, como a lista de verdade.
+ */
 @Composable
-private fun SuggestedCategories(list: List<SuggestedCategory>, onAdd: (SuggestedCategory) -> Unit) {
+internal fun SuggestedCategories(
+    list: List<SuggestedCategory>, rowModifier: (SuggestedCategory) -> Modifier = { Modifier },
+    onAdd: (SuggestedCategory) -> Unit,
+) {
     Column(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp)
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp).demoMark("suggested")
             .depthCard(RoundedCornerShape(20.dp)).padding(vertical = 12.dp),
     ) {
         Text(
@@ -838,18 +918,19 @@ private fun SuggestedCategories(list: List<SuggestedCategory>, onAdd: (Suggested
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp),
         )
         Spacer(Modifier.height(4.dp))
-        list.forEach { sug ->
+        list.forEachIndexed { i, sug ->
             val name = Res.s(sug.name)
             val add = Res.s(R.string.cat_suggested_add, name)
             Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button) { onAdd(sug) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                rowModifier(sug).fillMaxWidth().clickable(role = Role.Button) { onAdd(sug) }.padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CategoryBadge(sug.icon, Color(sug.color.toInt()))
                 Spacer(Modifier.width(14.dp))
                 Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Box(
-                    Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    Modifier.demoMark("sugAdd$i").size(36.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Rounded.Add, add, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
             }

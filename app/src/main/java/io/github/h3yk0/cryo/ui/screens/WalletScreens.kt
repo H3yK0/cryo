@@ -20,6 +20,7 @@ import io.github.h3yk0.cryo.domain.ym
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import io.github.h3yk0.cryo.ui.components.FlatItem
@@ -104,6 +105,7 @@ import io.github.h3yk0.cryo.data.db.InvestmentYield
 import io.github.h3yk0.cryo.data.db.Tx
 import io.github.h3yk0.cryo.data.db.TxType
 import io.github.h3yk0.cryo.domain.Dates
+import io.github.h3yk0.cryo.domain.Invoice
 import io.github.h3yk0.cryo.domain.InvoiceStatus
 import io.github.h3yk0.cryo.domain.Ledger
 import io.github.h3yk0.cryo.domain.Money
@@ -168,79 +170,15 @@ import io.github.h3yk0.cryo.ui.components.demoMark
 fun WalletScreen() {
     val l = rememberLedger() ?: return LoadingBox()
     val nav = LocalNav.current
-    val hide = LocalSettings.current.hideValues
     val walletLayout = LocalSettings.current.layout(io.github.h3yk0.cryo.domain.Layouts.WALLET)
     var organizing by rememberSaveable { mutableStateOf(false) }
     Scaffold(topBar = { CryoTopBar(Res.s(R.string.wallet_carteira), onBack = nav::back) }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 32.dp)) {
             // RF-ORG (1.7, LA8): as partes da Carteira são blocos que a pessoa arruma (os arquivados ficam no fim).
             arranged(walletLayout, listOf(
-                Block("patrimonio", Res.s(R.string.home_net_worth)) {
-                item(key = "patrimonio") {
-                    // DS-PROF-02: o patrimônio é o destaque da tela, num cartão.
-                    Column(Modifier.fillMaxWidth().padding(horizontal = Depth.Margin, vertical = 6.dp).depthCard().padding(18.dp)) {
-                        Text(Res.s(R.string.home_net_worth), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        MoneyText(l.netWorth, style = MaterialTheme.typography.displaySmall)
-                        Spacer(Modifier.height(12.dp))
-                        WorthLine(Res.s(R.string.home_accounts), l.totalBalance)
-                        // RF-PLA-02 (1.9): o patrimônio continua somando tudo; o que mora em Planejar abre a parte de lá
-                        // (empilhada, para o Voltar trazer de volta à Carteira, RF-GES-04).
-                        WorthLine(Res.s(R.string.home_investments), l.totalInvestments) { nav.go(Routes.plan(3)) }
-                        WorthLine(Res.s(R.string.home_goals), l.totalGoals) { nav.go(Routes.plan(2)) }
-                        // RF-DIV-10 (2.0): o que te devem é seu, só está com outra pessoa; a linha abre "Me devem".
-                        if (l.totalReceivables != 0L) WorthLine(Res.s(R.string.debt_a_receber), l.totalReceivables) { nav.go(Routes.plan(4, owed = true)) }
-                        WorthLine(Res.s(R.string.wallet_cartoes_pagar), -l.s.cards.sumOf { l.cardOutstanding(it.id) })
-                        if (l.totalDebts != 0L) WorthLine(Res.s(R.string.home_shortcut_debts), -l.totalDebts) { nav.go(Routes.plan(4)) }
-                    }
-                }
-                },
-                Block("contas", Res.s(R.string.home_accounts)) {
-                item(key = "contas") {
-                    CryoSection(Res.s(R.string.home_accounts), action = { AddButton(Res.s(R.string.wallet_nova)) { nav.go(Routes.accountEdit()) } }) {
-                        if (l.activeAccounts.isEmpty()) {
-                            Text(Res.s(R.string.wallet_nenhuma_conta_ainda), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        l.activeAccounts.forEach { a ->
-                            val b = l.balance(a.id)
-                            CryoListRow(
-                                a.name,
-                                subtitle = accountTypeName(a.type) + if (!a.includeInTotal) Res.s(R.string.wallet_fora_total) else "",
-                                leading = { IconBadge(accountIcon(a.type), Color(a.color)) },
-                                trailing = { MoneyText(b, style = MaterialTheme.typography.titleSmall, color = if (b < 0) CryoTheme.colors.expense else Color.Unspecified) },
-                                onClick = { nav.go(Routes.account(a.id)) },
-                            )
-                        }
-                        if (l.activeAccounts.size >= 2) {
-                            TextButton(onClick = { nav.go(Routes.txNew(TxType.TRANSFER)) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                                Icon(Icons.Rounded.SwapHoriz, null); Spacer(Modifier.width(8.dp)); Text(Res.s(R.string.wallet_transferir_entre_contas))
-                            }
-                        }
-                    }
-                }
-                },
-                Block("cartoes", Res.s(R.string.wallet_cartoes_credito)) {
-                item(key = "cartoes") {
-                    CryoSection(Res.s(R.string.wallet_cartoes_credito), action = { AddButton(Res.s(R.string.wallet_novo)) { nav.go(Routes.cardEdit()) } }) {
-                        if (l.activeCards.isEmpty()) {
-                            Text(Res.s(R.string.wallet_nenhum_cartao_cadastrado), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        l.activeCards.forEach { c ->
-                            val inv = l.focusInvoice(c)
-                            val st = inv.status(l.today)
-                            CryoListRow(
-                                c.name,
-                                subtitle = invoiceStatusText(st, inv.due, l),
-                                leading = { IconBadge(Icons.Rounded.CreditCard, Color(c.color)) },
-                                trailing = { MoneyText(if (st == InvoiceStatus.OPEN) inv.total else inv.remaining, style = MaterialTheme.typography.titleSmall) },
-                                onClick = { nav.go(Routes.card(c.id)) },
-                            ) {
-                                Spacer(Modifier.height(8.dp))
-                                UsageBar((c.limitAmount - l.availableLimit(c)).toFloat() / c.limitAmount.coerceAtLeast(1), height = 6.dp, baseColor = Color(c.color))
-                            }
-                        }
-                    }
-                }
-                },
+                Block("patrimonio", Res.s(R.string.home_net_worth)) { item(key = "patrimonio") { WalletWorthCard(l) } },
+                Block("contas", Res.s(R.string.home_accounts)) { item(key = "contas") { WalletAccountsSection(l) } },
+                Block("cartoes", Res.s(R.string.wallet_cartoes_credito)) { item(key = "cartoes") { WalletCardsSection(l) } },
             ))
 
             val archived = l.s.accounts.count { it.archived } + l.s.cards.count { it.archived } + l.s.investments.count { it.archived }
@@ -263,6 +201,86 @@ fun WalletScreen() {
             "contas" to Res.s(R.string.home_accounts),
             "cartoes" to Res.s(R.string.wallet_cartoes_credito),
         ))), onDismiss = { organizing = false })
+    }
+}
+
+/*
+ * As três partes da Carteira, separadas da tela para as demonstrações do "Aprender o Cryo" (RF-GUI-09) desenharem as
+ * mesmas peças com os dados delas. Os toques passam pelo navegador da tela (na demonstração, um que não leva a lugar
+ * nenhum); cada linha de conta e de cartão fica marcada para a câmera e o dedo da demonstração (`demoMark`).
+ */
+
+/** O patrimônio, o destaque da tela (DS-PROF-02), num cartão. */
+@Composable
+internal fun WalletWorthCard(l: Ledger) {
+    val nav = LocalNav.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = Depth.Margin, vertical = 6.dp).depthCard().padding(18.dp)) {
+        Text(Res.s(R.string.home_net_worth), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        MoneyText(l.netWorth, style = MaterialTheme.typography.displaySmall)
+        Spacer(Modifier.height(12.dp))
+        WorthLine(Res.s(R.string.home_accounts), l.totalBalance)
+        // RF-PLA-02 (1.9): o patrimônio continua somando tudo; o que mora em Planejar abre a parte de lá
+        // (empilhada, para o Voltar trazer de volta à Carteira, RF-GES-04).
+        WorthLine(Res.s(R.string.home_investments), l.totalInvestments) { nav.go(Routes.plan(3)) }
+        WorthLine(Res.s(R.string.home_goals), l.totalGoals) { nav.go(Routes.plan(2)) }
+        // RF-DIV-10 (2.0): o que te devem é seu, só está com outra pessoa; a linha abre "Me devem".
+        if (l.totalReceivables != 0L) WorthLine(Res.s(R.string.debt_a_receber), l.totalReceivables) { nav.go(Routes.plan(4, owed = true)) }
+        WorthLine(Res.s(R.string.wallet_cartoes_pagar), -l.s.cards.sumOf { l.cardOutstanding(it.id) })
+        if (l.totalDebts != 0L) WorthLine(Res.s(R.string.home_shortcut_debts), -l.totalDebts) { nav.go(Routes.plan(4)) }
+    }
+}
+
+/** As contas à vista, com o saldo de cada uma ("walletAcc<id>"), o "+ Nova" e, com duas ou mais, "Transferir entre contas". */
+@Composable
+internal fun WalletAccountsSection(l: Ledger) {
+    val nav = LocalNav.current
+    CryoSection(Res.s(R.string.home_accounts), action = { AddButton(Res.s(R.string.wallet_nova)) { nav.go(Routes.accountEdit()) } }) {
+        if (l.activeAccounts.isEmpty()) {
+            Text(Res.s(R.string.wallet_nenhuma_conta_ainda), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        l.activeAccounts.forEach { a ->
+            val b = l.balance(a.id)
+            CryoListRow(
+                a.name, Modifier.demoMark("walletAcc${a.id}"),
+                subtitle = accountTypeName(a.type) + if (!a.includeInTotal) Res.s(R.string.wallet_fora_total) else "",
+                leading = { IconBadge(accountIcon(a.type), Color(a.color)) },
+                trailing = { MoneyText(b, style = MaterialTheme.typography.titleSmall, color = if (b < 0) CryoTheme.colors.expense else Color.Unspecified) },
+                onClick = { nav.go(Routes.account(a.id)) },
+            )
+        }
+        if (l.activeAccounts.size >= 2) {
+            TextButton(onClick = { nav.go(Routes.txNew(TxType.TRANSFER)) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                Icon(Icons.Rounded.SwapHoriz, null); Spacer(Modifier.width(8.dp)); Text(Res.s(R.string.wallet_transferir_entre_contas))
+            }
+        }
+    }
+}
+
+/**
+ * Os cartões à vista, cada um com a fatura que pede atenção (a situação e o valor) e o limite usado ("walletCard<id>"), e
+ * o "+ Novo".
+ */
+@Composable
+internal fun WalletCardsSection(l: Ledger) {
+    val nav = LocalNav.current
+    CryoSection(Res.s(R.string.wallet_cartoes_credito), action = { AddButton(Res.s(R.string.wallet_novo)) { nav.go(Routes.cardEdit()) } }) {
+        if (l.activeCards.isEmpty()) {
+            Text(Res.s(R.string.wallet_nenhum_cartao_cadastrado), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        l.activeCards.forEach { c ->
+            val inv = l.focusInvoice(c)
+            val st = inv.status(l.today)
+            CryoListRow(
+                c.name, Modifier.demoMark("walletCard${c.id}"),
+                subtitle = invoiceStatusText(st, inv.due, l),
+                leading = { IconBadge(Icons.Rounded.CreditCard, Color(c.color)) },
+                trailing = { MoneyText(if (st == InvoiceStatus.OPEN) inv.total else inv.remaining, style = MaterialTheme.typography.titleSmall) },
+                onClick = { nav.go(Routes.card(c.id)) },
+            ) {
+                Spacer(Modifier.height(8.dp))
+                UsageBar((c.limitAmount - l.availableLimit(c)).toFloat() / c.limitAmount.coerceAtLeast(1), height = 6.dp, baseColor = Color(c.color))
+            }
+        }
     }
 }
 
@@ -520,7 +538,11 @@ fun MoneyActionSheet(
     onConfirmOff: ((amount: Long, date: LocalDate) -> Unit)? = null,
 ) {
     var amount by remember { mutableLongStateOf(initialAmount) }
-    var acc by remember { mutableStateOf(initialAccount ?: l.activeAccounts.firstOrNull()?.id) }
+    // ERR-111 (RF-CON-06): a conta que vem escolhida é sempre uma das que a folha mostra. A conta do cartão, da conta fixa
+    // ou a principal pode ter sido arquivada: as escolhas só mostram as contas à vista, então ela viria escolhida sem a
+    // pessoa ver nenhuma marcada, e o pagamento sairia de uma conta escondida (o saldo à vista não mudava).
+    val main = LocalSettings.current.defaultAccountId
+    var acc by remember { mutableStateOf(l.sheetAccount(initialAccount, main)) }
     var date by remember { mutableStateOf(l.today) }
     var off by remember { mutableStateOf(false) }
     CryoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -543,9 +565,17 @@ fun MoneyActionSheet(
 }
 
 /**
+ * ERR-111 (RF-CON-06): a conta que a folha de valor traz escolhida, sempre uma das que ela mostra: [initial] (a do
+ * cartão, da conta fixa, da dívida) se ainda está à vista; senão a principal ([main]); senão a primeira à vista.
+ */
+internal fun Ledger.sheetAccount(initial: Long?, main: Long?): Long? =
+    activeAccount(initial) ?: activeAccount(main) ?: activeAccounts.firstOrNull()?.id
+
+/**
  * O que a folha de valor mostra (o título, o valor, a conta, a chave "pago por fora", a data e os botões), sem guardar
- * nada: a `MoneyActionSheet` guarda os campos, e a demonstração de "Me devem" (RF-GUI-09) desenha estas mesmas peças no
- * instante do filme, com o valor e o botão de confirmar marcados para o dedo. [offLabel] null = sem a chave.
+ * nada: a `MoneyActionSheet` guarda os campos, e as demonstrações de "Me devem" e do cartão (RF-GUI-09) desenham estas
+ * mesmas peças no instante do filme, com o valor e o botão de confirmar marcados para o dedo. [offLabel] null = sem a
+ * chave.
  */
 @Composable
 internal fun ColumnScope.MoneyActionContent(
@@ -555,13 +585,15 @@ internal fun ColumnScope.MoneyActionContent(
     offLabel: String?, offHint: String?, off: Boolean, onOff: (Boolean) -> Unit,
     showDate: Boolean, date: LocalDate, onDate: (LocalDate) -> Unit,
     confirmLabel: String, canConfirm: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit,
+    /** RF-GUI-10: só nas demonstrações, com "Esconder valores": o valor aparece escondido (ninguém digita na cena). */
+    hideAmount: Boolean = false,
 ) {
     Text(title, style = MaterialTheme.typography.titleLarge)
     if (subtitle != null) {
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.height(16.dp))
-    AmountField(amount, onAmount, label = amountLabel, modifier = Modifier.demoMark("actionAmount"))
+    AmountField(amount, onAmount, label = amountLabel, modifier = Modifier.demoMark("actionAmount"), hidden = hideAmount)
     if (accountLabel != null && !off) {
         FieldLabel(accountLabel)
         AccountChips(l.activeAccounts, acc, onAcc)
@@ -883,7 +915,6 @@ fun EditorScaffold(
 
 /* ================================ Cartão ================================ */
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun CardDetailScreen(id: Long) {
     val l = rememberLedger() ?: return LoadingBox()
@@ -900,8 +931,7 @@ fun CardDetailScreen(id: Long) {
     Scaffold(
         topBar = {
             CryoTopBar(Res.s(R.string.home_card_title, card.name), onBack = nav::back, actions = {
-                IconButton(onClick = { nav.go(Routes.import(card = id)) }) { Icon(Icons.Rounded.UploadFile, Res.s(R.string.wallet_importar_fatura_deste_cartao)) }
-                IconButton(onClick = { nav.go(Routes.cardEdit(id)) }) { Icon(Icons.Rounded.Edit, Res.s(R.string.wallet_editar_cartao)) }
+                CardBarActions(onImport = { nav.go(Routes.import(card = id)) }, onEdit = { nav.go(Routes.cardEdit(id)) })
             })
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -909,68 +939,20 @@ fun CardDetailScreen(id: Long) {
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
                 MonthSelector(
-                    Res.s(R.string.wallet_fatura_2, Dates.monthYearInSentence(ym, l.today)),
+                    invoiceTitle(ym, l.today),
                     onPrev = { ymKey = ym.minusMonths(1).let { it.year * 100 + it.monthValue } },
                     onNext = { ymKey = ym.plusMonths(1).let { it.year * 100 + it.monthValue } },
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
+            item { InvoiceHero(inv, st, onPay = { paying = true }) }
+            item { CardLimit(card, used = card.limitAmount - l.availableLimit(card), available = l.availableLimit(card)) }
             item {
-                HeroBlock {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(Res.s(R.string.wallet_total_fatura), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.weight(1f))
-                        val (pc, pt) = when (st) {
-                            InvoiceStatus.OPEN -> MaterialTheme.colorScheme.secondary to Res.s(R.string.wallet_aberta)
-                            InvoiceStatus.CLOSED -> CryoTheme.colors.warning to Res.s(R.string.wallet_fechada)
-                            InvoiceStatus.PAID -> CryoTheme.colors.income to Res.s(R.string.wallet_paga)
-                            InvoiceStatus.OVERDUE -> CryoTheme.colors.expense to Res.s(R.string.wallet_vencida)
-                            InvoiceStatus.EMPTY -> MaterialTheme.colorScheme.outline to Res.s(R.string.wallet_sem_gastos)
-                        }
-                        Pill(pt, pc, MaterialTheme.colorScheme.surface)
-                    }
-                    MoneyText(inv.total, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text(
-                        Res.s(R.string.wallet_fecha_vence, Dates.short(inv.closing), Dates.short(inv.due)),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    if (inv.paid > 0) {
-                        Text(
-                            Res.s(R.string.wallet_pago, Money.format(inv.paid)) + if (inv.remaining > 0) Res.s(R.string.wallet_falta, Money.format(inv.remaining)) else "",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                    if (inv.remaining > 0 && st != InvoiceStatus.OPEN || (st == InvoiceStatus.OPEN && inv.total > inv.paid)) {
-                        Spacer(Modifier.height(12.dp))
-                        CryoButton(onClick = { paying = true }, modifier = Modifier.fillMaxWidth()) { Text(Res.s(R.string.wallet_pagar_fatura)) }
-                    }
-                }
-            }
-            item {
-                Column(Modifier.padding(horizontal = SectionPadding, vertical = 12.dp)) {
-                    val used = card.limitAmount - l.availableLimit(card)
-                    Row {
-                        Text(Res.s(R.string.wallet_limite_usado), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                        MoneyText(used, style = MaterialTheme.typography.labelLarge)
-                        Text(Res.s(R.string.amount_of_total, if (LocalSettings.current.hideValues) Money.HIDDEN else Money.format(card.limitAmount)), style = MaterialTheme.typography.labelLarge)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    UsageBar(used.toFloat() / card.limitAmount.coerceAtLeast(1), baseColor = Color(card.color))
-                    Text(
-                        Res.s(R.string.wallet_disponivel_parcelas_futuras_ja, if (LocalSettings.current.hideValues) Money.HIDDEN else Money.format(l.availableLimit(card))),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-            item {
-                // RF-CAR-07 e RF-CAR-11: além da compra, o estorno (crédito na fatura) e o acerto do total com o do banco.
-                FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { nav.go(Routes.txNew(TxType.EXPENSE, card = id, invoice = ymKey)) }) {
-                        Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text(Res.s(R.string.wallet_nova_compra))
-                    }
-                    OutlinedButton(onClick = { nav.go(Routes.txNew(TxType.INCOME, card = id, invoice = ymKey)) }) { Text(Res.s(R.string.card_refund)) }
-                    OutlinedButton(onClick = { adjusting = true }) { Text(Res.s(R.string.card_adjust)) }
-                }
+                CardActions(
+                    onBuy = { nav.go(Routes.txNew(TxType.EXPENSE, card = id, invoice = ymKey)) },
+                    onRefund = { nav.go(Routes.txNew(TxType.INCOME, card = id, invoice = ymKey)) },
+                    onAdjust = { adjusting = true },
+                )
             }
             item { SectionTitle(Res.s(R.string.wallet_compras_desta_fatura), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             if (inv.items.isEmpty()) {
@@ -1021,6 +1003,102 @@ fun CardDetailScreen(id: Long) {
     }
 }
 
+/*
+ * As peças da tela do cartão, separadas dela para a demonstração do cartão (RF-GUI-09) desenhar as mesmas, com os dados
+ * dela; os toques e as marcas para o dedo vêm de quem chama.
+ */
+
+/** O nome da fatura do mês [ym] no seletor da tela do cartão ("Fatura de dezembro"; o ano só quando não é o de hoje). */
+internal fun invoiceTitle(ym: YearMonth, today: LocalDate): String = Res.s(R.string.wallet_fatura_2, Dates.monthYearInSentence(ym, today))
+
+/** Os botões da barra de cima da tela do cartão: importar a fatura e editar o cartão. */
+@Composable
+internal fun CardBarActions(onImport: () -> Unit, onEdit: () -> Unit) {
+    IconButton(onClick = onImport) { Icon(Icons.Rounded.UploadFile, Res.s(R.string.wallet_importar_fatura_deste_cartao)) }
+    IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, Res.s(R.string.wallet_editar_cartao)) }
+}
+
+/**
+ * O alto da fatura (DS-COMP-19): o total, a situação, quando fecha e quando vence, o que já foi pago e o "Pagar fatura"
+ * enquanto o total passa do que foi pago ([payModifier] marca o botão).
+ */
+@Composable
+internal fun InvoiceHero(inv: Invoice, st: InvoiceStatus, onPay: () -> Unit, modifier: Modifier = Modifier, payModifier: Modifier = Modifier) {
+    HeroBlock(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(Res.s(R.string.wallet_total_fatura), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.weight(1f))
+            val (pc, pt) = when (st) {
+                InvoiceStatus.OPEN -> MaterialTheme.colorScheme.secondary to Res.s(R.string.wallet_aberta)
+                InvoiceStatus.CLOSED -> CryoTheme.colors.warning to Res.s(R.string.wallet_fechada)
+                InvoiceStatus.PAID -> CryoTheme.colors.income to Res.s(R.string.wallet_paga)
+                InvoiceStatus.OVERDUE -> CryoTheme.colors.expense to Res.s(R.string.wallet_vencida)
+                InvoiceStatus.EMPTY -> MaterialTheme.colorScheme.outline to Res.s(R.string.wallet_sem_gastos)
+            }
+            Pill(pt, pc, MaterialTheme.colorScheme.surface)
+        }
+        MoneyText(inv.total, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Text(
+            Res.s(R.string.wallet_fecha_vence, Dates.short(inv.closing), Dates.short(inv.due)),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        if (inv.paid > 0) {
+            // ERR-109 (RF-INI-04): com "Esconder valores", a linha fica (a pessoa vê que pagou uma parte), sem os
+            // valores; o leitor de tela diz "Valor escondido" (ACS-04), como o MoneyText.
+            val hide = LocalSettings.current.hideValues
+            fun line(paid: String, left: String) = Res.s(R.string.wallet_pago, paid) + if (inv.remaining > 0) Res.s(R.string.wallet_falta, left) else ""
+            val said = Res.s(R.string.common_valor_escondido)
+            Text(
+                if (hide) line(Money.HIDDEN, Money.HIDDEN) else line(Money.format(inv.paid), Money.format(inv.remaining)),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.semantics { if (hide) contentDescription = line(said, said) },
+            )
+        }
+        if (inv.remaining > 0 && st != InvoiceStatus.OPEN || (st == InvoiceStatus.OPEN && inv.total > inv.paid)) {
+            Spacer(Modifier.height(12.dp))
+            CryoButton(onClick = onPay, modifier = Modifier.fillMaxWidth().then(payModifier)) { Text(Res.s(R.string.wallet_pagar_fatura)) }
+        }
+    }
+}
+
+/**
+ * O limite do cartão: quanto está usado (as compras e as parcelas que ainda vão cair, menos o que foi pago), a barra e o
+ * que está disponível. [ratio] é o que a barra mostra (a demonstração a faz descer junto com o pagamento).
+ */
+@Composable
+internal fun CardLimit(
+    card: CreditCard, used: Long, available: Long, modifier: Modifier = Modifier,
+    ratio: Float = used.toFloat() / card.limitAmount.coerceAtLeast(1),
+) {
+    val hide = LocalSettings.current.hideValues
+    Column(modifier.padding(horizontal = SectionPadding, vertical = 12.dp)) {
+        Row {
+            Text(Res.s(R.string.wallet_limite_usado), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            MoneyText(used, style = MaterialTheme.typography.labelLarge)
+            Text(Res.s(R.string.amount_of_total, if (hide) Money.HIDDEN else Money.format(card.limitAmount)), style = MaterialTheme.typography.labelLarge)
+        }
+        Spacer(Modifier.height(8.dp))
+        UsageBar(ratio, baseColor = Color(card.color))
+        Text(
+            Res.s(R.string.wallet_disponivel_parcelas_futuras_ja, if (hide) Money.HIDDEN else Money.format(available)),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+/** RF-CAR-07 e RF-CAR-11: além da compra, o estorno (crédito na fatura) e o acerto do total com o do banco. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun CardActions(onBuy: () -> Unit, onRefund: () -> Unit, onAdjust: () -> Unit) {
+    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(onClick = onBuy) {
+            Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text(Res.s(R.string.wallet_nova_compra))
+        }
+        OutlinedButton(onClick = onRefund) { Text(Res.s(R.string.card_refund)) }
+        OutlinedButton(onClick = onAdjust) { Text(Res.s(R.string.card_adjust)) }
+    }
+}
+
 @Composable
 fun CardEditorScreen(id: Long?, presetAccount: Long? = null) {
     val l = rememberLedger() ?: return LoadingBox()
@@ -1033,7 +1111,8 @@ fun CardEditorScreen(id: Long?, presetAccount: Long? = null) {
     var due by rememberSaveable { mutableIntStateOf(existing?.dueDay ?: 10) }
     var color by rememberSaveable { mutableIntStateOf(existing?.color ?: Palette.pick(l.s.cards.size + 2)) }
     // RF-CON-09 (1.8): aberto de dentro de uma conta, o cartão novo já vem com ela para pagar a fatura (dá para trocar).
-    var payAcc by rememberSaveable { mutableStateOf(existing?.payAccountId ?: presetAccount?.takeIf { p -> l.activeAccounts.any { it.id == p } } ?: l.activeAccounts.firstOrNull()?.id) }
+    // ERR-111 (RF-CON-06): a conta de pagamento arquivada não vem escolhida (as escolhas só mostram as contas à vista).
+    var payAcc by rememberSaveable { mutableStateOf(l.activeAccount(existing?.payAccountId) ?: l.activeAccount(presetAccount) ?: l.activeAccounts.firstOrNull()?.id) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     EditorScaffold(

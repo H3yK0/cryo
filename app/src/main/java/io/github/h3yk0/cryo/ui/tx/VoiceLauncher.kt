@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Hanry Franco
 package io.github.h3yk0.cryo.ui.tx
 
+import io.github.h3yk0.cryo.ui.components.demoMark
+
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -10,6 +12,7 @@ import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -149,21 +152,33 @@ private fun TypeSheet(onDismiss: () -> Unit, onSend: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     CryoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.imePadding().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-            Text(Res.s(R.string.bar_type_title), style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = text, onValueChange = { text = it },
-                placeholder = { Text(Res.s(R.string.quick_ex_almoco_25_debito)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank()) onSend(text) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            )
-            Spacer(Modifier.height(12.dp))
-            CryoButton(onClick = { onSend(text) }, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp)) {
-                Text(Res.s(R.string.debt_registrar))
+            TypeSheetContent(canSend = text.isNotBlank(), onSend = { onSend(text) }) {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it },
+                    placeholder = { Text(Res.s(R.string.quick_ex_almoco_25_debito)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank()) onSend(text) }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
             }
         }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
+
+/**
+ * O que a folha "Escrever o lançamento" mostra: o título, o campo ([field]) e o "Registrar". É a mesma peça na folha de
+ * verdade e na demonstração da voz do "Aprender o Cryo" (RF-GUI-09), que põe no lugar do campo um que não recebe toques
+ * (marcado como "type_field"; fora de uma demonstração, a marca não faz nada).
+ */
+@Composable
+internal fun TypeSheetContent(canSend: Boolean, onSend: () -> Unit, field: @Composable () -> Unit) {
+    Text(Res.s(R.string.bar_type_title), style = MaterialTheme.typography.titleLarge)
+    Spacer(Modifier.height(12.dp))
+    Box(Modifier.fillMaxWidth().demoMark("type_field")) { field() }
+    Spacer(Modifier.height(12.dp))
+    CryoButton(onClick = onSend, enabled = canSend, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+        Text(Res.s(R.string.debt_registrar))
+    }
 }

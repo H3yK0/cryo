@@ -336,31 +336,39 @@ fun CategoryBadge(icon: String, color: Color, size: Dp = 40.dp, contentDescripti
  * A folha "Escolher o ícone" (RF-AJU-15 e 16, DS-COMP-31): no alto, "Usar um emoji"; depois os 10 grupos. Tocar num ícone
  * escolhe e fecha; nada é guardado aqui (o "Salvar" é do cadastro da categoria).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IconPickerSheet(selected: String, color: Color, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     CryoSheet(onDismissRequest = onDismiss) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
-            item(key = "title") {
-                Text(
-                    Res.s(R.string.icon_pick_title), style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
+            item(key = "title") { IconPickerTitle() }
             item(key = "emoji") { EmojiChoice(selected, color, onPick) }
             CategoryIcons.groups.forEach { g ->
-                item(key = "group-${g.title}") {
-                    Column {
-                        Text(
-                            Res.s(g.title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 18.dp, bottom = 8.dp).semantics { heading() },
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            g.icons.forEach { ic -> IconChoice(ic, ic.key == selected, color) { onPick(ic.key) } }
-                        }
-                    }
-                }
+                item(key = "group-${g.title}") { IconGroupBlock(g, selected, color, onPick) }
             }
+        }
+    }
+}
+
+/** O título da folha "Escolher o ícone" (também na demonstração do "Aprender o Cryo", RF-GUI-09). */
+@Composable
+internal fun IconPickerTitle() {
+    Text(Res.s(R.string.icon_pick_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+}
+
+/**
+ * Um grupo da folha "Escolher o ícone": o nome do grupo e os ícones dele, com o escolhido [selected] marcado. Também na
+ * demonstração do "Aprender o Cryo" (RF-GUI-09): cada ícone fica marcado com a chave dele ("icon_cart"...).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun IconGroupBlock(g: CategoryIconGroup, selected: String, color: Color, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            Res.s(g.title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 18.dp, bottom = 8.dp).semantics { heading() },
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            g.icons.forEach { ic -> IconChoice(ic, ic.key == selected, color) { onPick(ic.key) } }
         }
     }
 }
@@ -370,6 +378,7 @@ private fun IconChoice(icon: CategoryIcon, selected: Boolean, color: Color, onCl
     val label = Res.s(icon.label)
     Box(
         Modifier
+            .demoMark("icon_${icon.key}")
             .clip(CircleShape)
             .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
@@ -378,16 +387,19 @@ private fun IconChoice(icon: CategoryIcon, selected: Boolean, color: Color, onCl
     ) { IconBadge(icon.vector, color, 42.dp) }
 }
 
-/** "Usar um emoji" (RF-AJU-16): o campo fica com o último emoji digitado; a prévia mostra como ele fica na categoria. */
+/**
+ * "Usar um emoji" (RF-AJU-16): o campo fica com o último emoji digitado; a prévia mostra como ele fica na categoria. Também
+ * na demonstração do "Aprender o Cryo" (RF-GUI-09), marcado como "emoji".
+ */
 @Composable
-private fun EmojiChoice(selected: String, color: Color, onPick: (String) -> Unit) {
+internal fun EmojiChoice(selected: String, color: Color, onPick: (String) -> Unit) {
     val current = EmojiIcon.of(selected).orEmpty()
     var open by rememberSaveable { mutableStateOf(current.isNotEmpty()) }
     var typed by rememberSaveable { mutableStateOf(current) }
     // O teclado só abre sozinho quando a pessoa toca em "Usar um emoji" (abrir a folha não deve chamar o teclado).
     var focusNow by remember { mutableStateOf(false) }
     val key = EmojiIcon.key(typed)
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp).depthCard(RoundedCornerShape(16.dp))) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).demoMark("emoji").depthCard(RoundedCornerShape(16.dp))) {
         Row(
             Modifier.fillMaxWidth()
                 .clickable(role = Role.Button) { open = !open; focusNow = open }

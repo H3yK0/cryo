@@ -97,6 +97,30 @@ class AlertActionsTest {
         assertEquals("a$acc|ofx.id:77", txs.single().importKey)
     }
 
+    /**
+     * ERR-111 (RF-CON-06): sem tela para escolher, "Já paguei" e "Registrar salário" nunca usam uma conta arquivada (a
+     * da conta fixa, a do aviso que já estava na cortina): o dinheiro sai e entra pela principal, à vista.
+     */
+    @Test fun jaPagueiERegistrarSalarioNuncaUsamContaArquivada() {
+        val main = runBlocking { app.real.repo.saveAccount(Account(name = "Principal", color = 0)) }
+        val old = runBlocking { app.real.repo.saveAccount(Account(name = "Antiga", color = 0, archived = true)) }
+        runBlocking { app.real.settings.setDefaultAccount(main) }
+        try {
+            val billId = runBlocking {
+                app.real.repo.saveBill(Bill(name = "Internet", amount = 12_990, dueDay = today.dayOfMonth, startYm = 202601, accountId = old))
+            }
+            val ym = today.year * 100 + today.monthValue
+            send(AlertAction.PAID.name, Alert(AlertKind.BILL_DUE, "bill:$billId", "Internet", "", listOf(AlertAction.PAID), billId = billId, ym = ym))
+            waitFor { runBlocking { app.real.repo.loadOnce() }.txs.any { it.billId == billId } }
+            assertEquals("a conta fixa paga pela principal", main, runBlocking { app.real.repo.loadOnce() }.txs.single { it.billId == billId }.accountId)
+            send(AlertAction.REGISTER.name, Alert(AlertKind.SALARY_DAY, "salary", "", "", amount = 420_000, label = "Salário", accountId = old))
+            waitFor { runBlocking { app.real.repo.loadOnce() }.txs.any { it.type == TxType.INCOME && it.amount == 420_000L } }
+            assertEquals("o salário entra na principal", main, runBlocking { app.real.repo.loadOnce() }.txs.single { it.type == TxType.INCOME }.accountId)
+        } finally {
+            runBlocking { app.real.settings.setDefaultAccount(null) }
+        }
+    }
+
     @Test fun diaSemGastosERegistrarSalario() {
         runBlocking { app.real.repo.saveAccount(Account(name = "Conta", color = 0)) }
         send(AlertAction.NO_SPEND.name, Alert(AlertKind.DAILY, "daily", "", ""))

@@ -172,6 +172,23 @@ class Ledger(val s: Snapshot, val today: LocalDate) {
     val debt = s.debts.associateBy { it.id }
 
     val activeAccounts get() = s.accounts.filter { !it.archived }
+
+    /**
+     * ERR-111 (RF-CON-06): a conta [id] só serve para pagar ou receber se existe e está à vista (não arquivada); senão,
+     * null. Toda conta que o Cryo escolhe sozinho (a do cartão, a da conta fixa, a da dívida, a principal) passa por aqui:
+     * a conta arquivada some das escolhas, então, vinda escolhida, a pessoa não a veria e o dinheiro sairia dela.
+     */
+    fun activeAccount(id: Long?): Long? = id?.takeIf { account[it]?.archived == false }
+
+    /**
+     * ERR-111 (RF-CON-04): a conta que paga quando ninguém escolheu na hora (o "Já paguei" sem folha): a [preferred] (a
+     * da conta fixa) se está à vista, senão a principal ([main]), senão a primeira corrente, senão a primeira à vista.
+     * A mesma regra da frase (`PhraseParser.defaultAccount`) e do aviso.
+     */
+    fun payingAccount(preferred: Long?, main: Long?): Long? =
+        activeAccount(preferred) ?: activeAccount(main)
+            ?: activeAccounts.firstOrNull { it.type == AccountType.CHECKING }?.id ?: activeAccounts.firstOrNull()?.id
+
     val activeCards get() = s.cards.filter { !it.archived }
     val activeInvestments get() = s.investments.filter { !it.archived }
     val activeGoals get() = s.goals.filter { !it.archived }
@@ -279,22 +296,55 @@ class Ledger(val s: Snapshot, val today: LocalDate) {
 
     private val goalTxs by lazy { s.txs.filter { it.goalId != null }.groupBy { it.goalId!! } }
 
-    fun goalSaved(id: Long): Long = goalTxs[id].orEmpty().sumOf {
-        when (it.type) {
-            TxType.GOAL_IN -> it.amount
-            TxType.GOAL_OUT -> -it.amount
-            else -> 0L
-        }
+    fun goalSaved(id: Long): Long = goalTxs[id].orEmpty().sumOf { goalNet(it) }
+
+    /** O que uma movimentação soma numa meta: o que entra nela, menos o que sai. */
+    fun goalNet(t: Tx): Long = when (t.type) {
+        TxType.GOAL_IN -> t.amount
+        TxType.GOAL_OUT -> -t.amount
+        else -> 0L
     }
 
     fun goalHistory(id: Long): List<Tx> = goalTxs[id].orEmpty()
 
-    /** Quanto guardar por mês para atingir a meta no prazo (null se sem prazo ou já atingida). */
+    /**
+     * Os meses que a meta ainda tem até o prazo [deadline], contando este (RF-MET-03): em 20/11 com o prazo em 20/05, 7 (de
+     * novembro a maio); com o prazo neste mês ou já passado, 1. É a conta de todo lugar que divide o que falta pelos meses:
+     * a folha da meta, o fim do mês (RF-PRV-10), a previsão das metas (RF-MOT-16) e o ritmo dos depósitos (RF-MOT-10). Com
+     * duas contas, a mesma meta tinha dois valores por mês na mesma folha: "Guarde R$ 300,00 por mês" e logo embaixo
+     * "Faltariam R$ 350,00 por mês" (ERR-121).
+     */
+    fun goalMonthsLeft(deadline: LocalDate): Int =
+        (ChronoUnit.MONTHS.between(today.ym(), deadline.ym()).coerceAtLeast(0) + 1).toInt()
+
+    /**
+     * O plano por mês de uma meta com prazo (RF-MET-03): o que faltava no começo deste mês ÷ os meses até o prazo, contando
+     * este ([goalMonthsLeft]), arredondado para cima. É o mesmo o mês inteiro: guardar a parte do mês não muda o valor por
+     * mês e, com as partes em dia, ele continua igual no dia 1º (antes, depois de guardar os R$ 300,00 do mês a folha
+     * passava a dizer R$ 257,15 até o fim do mês, como se faltasse guardar de novo neste mês, e voltava a R$ 300,00 no dia
+     * 1º; ERR-121). Null sem prazo ou com a meta já completa no começo do mês. O fim do mês (RF-PRV-10) tira dele o que já foi
+     * guardado no mês; os meses que vêm (RF-SIM-02) contam com ele.
+     */
+    fun goalPlan(g: Goal): Long? {
+        val deadline = g.deadline ?: return null
+        val start = today.ym().atDay(1)
+        val missingAtStart = g.target - goalHistory(g.id).filter { it.date.isBefore(start) }.sumOf { goalNet(it) }
+        if (missingAtStart <= 0) return null
+        val months = goalMonthsLeft(deadline).toLong()
+        return (missingAtStart + months - 1) / months
+    }
+
+    /**
+     * Quanto guardar por mês para atingir a meta no prazo: o plano do mês ([goalPlan]), o valor da folha da meta, do topo de
+     * Metas e da previsão (RF-MOT-16). Null sem prazo ou já atingida. Se ela estava completa no começo do mês e algo saiu
+     * dela neste mês, o que falta agora, pelos mesmos meses.
+     */
     fun goalMonthlyNeeded(g: Goal): Long? {
         val deadline = g.deadline ?: return null
         val missing = g.target - goalSaved(g.id)
         if (missing <= 0) return null
-        val months = ChronoUnit.MONTHS.between(today.ym(), deadline.ym()).coerceAtLeast(0) + 1
+        goalPlan(g)?.let { return it }
+        val months = goalMonthsLeft(deadline).toLong()
         return (missing + months - 1) / months
     }
 

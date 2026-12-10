@@ -99,8 +99,14 @@ object Projections {
             }
         }
 
+        // ERR-111 (RF-CON-06): conta arquivada não paga nem recebe mais nada. O que estava ligado a ela (a fatura, a conta
+        // fixa, a parcela da dívida, o que se repete) vai sair ou entrar por uma conta à vista (a folha e o "Já paguei"
+        // escolhem a principal), então conta como sem conta ligada: entra na projeção. Antes ficava de fora, e a projeção
+        // saía errada nesse valor. O que já está lançado numa conta arquivada (o passo 1) continua de fora, como o saldo dela.
+        fun payer(id: Long?): Long? = l.activeAccount(id)
+
         // 2. Faturas dos cartões (pagas no vencimento, pela conta do cartão).
-        val cards = l.activeCards.filter { it.payAccountId == null || it.payAccountId in included }
+        val cards = l.activeCards.filter { c -> payer(c.payAccountId).let { it == null || it in included } }
         val cardById = cards.associateBy { it.id }
         for (c in cards) {
             for (ym in l.invoiceMonths(c)) {
@@ -124,7 +130,7 @@ object Projections {
                 when {
                     card != null && b.kind == CategoryKind.EXPENSE -> add(cardDueDate(card, maxOf(bs.due, today.plusDays(1))), -b.amount.toDouble())
                     b.cardId != null -> {}
-                    b.accountId == null || inc(b.accountId) -> add(bs.due, sign * b.amount)
+                    payer(b.accountId).let { it == null || inc(it) } -> add(bs.due, sign * b.amount)
                 }
             }
             m = m.plusMonths(1)
@@ -138,7 +144,7 @@ object Projections {
         for (d in l.activeDebts) {
             val info = l.debtInfo(d)
             if (info.isPaidOff || !info.hasInstallments || info.nextDue == null) continue
-            if (d.accountId != null && !inc(d.accountId)) continue
+            if (payer(d.accountId).let { it != null && !inc(it) }) continue
             val n = info.installmentsLeft
             val dues = Array(n) { k -> if (k == 0) info.nextDue else info.nextDue.ym().plusMonths(k.toLong()).dayClamped(d.dueDay) }
             val open = LongArray(n)
@@ -197,7 +203,7 @@ object Projections {
             recIdx[i] = when {
                 r.type == TxType.EXPENSE && card != null -> index(cardDueDate(card, e.date))
                 r.cardId != null -> Int.MAX_VALUE
-                r.accountId == null || inc(r.accountId) -> index(e.date)
+                payer(r.accountId).let { it == null || inc(it) } -> index(e.date)
                 else -> Int.MAX_VALUE
             }
             recAmt[i] = if (r.type == TxType.INCOME) r.amount.toDouble() else -r.amount.toDouble()
@@ -209,7 +215,7 @@ object Projections {
         for (r in recurrences) if (r.type == TxType.EXPENSE) exclude += r.txIds else excludeIncome += r.txIds
         val model = SpendingModel.build(l.s.txs, SpendingModel.spending(exclude), end = today, ref = today)
         val incomeModel = SpendingModel.build(l.s.txs, SpendingModel.extraIncome(excludeIncome), end = today, ref = today)
-        val incomeAccount = l.s.txs.lastOrNull { it.type == TxType.INCOME && it.billId == null && it.id !in excludeIncome }?.accountId
+        val incomeAccount = payer(l.s.txs.lastOrNull { it.type == TxType.INCOME && it.billId == null && it.id !in excludeIncome }?.accountId)
         val incomeCounts = incomeAccount == null || inc(incomeAccount)
         val since = today.minusDays(180)
         var onCard = 0.0; var total = 0.0

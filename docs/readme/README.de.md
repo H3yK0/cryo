@@ -34,20 +34,21 @@ Android-App für persönliche Finanzen: einfach, vollständig, offline und quell
 
 ## Was sie kann
 
-- **Erfassen per Satz oder Sprache.** Schreib oder sag „Mittagessen 12,50 mit Karte“ oder „Fernseher 500 in 10 Raten mit Kreditkarte“. Cryo versteht Betrag, Kategorie, Konto, Datum und Raten. Du prüfst nur noch und speicherst.
+- **Erfassen per Satz oder Sprache.** Schreib oder sag „Mittagessen 12,50 mit Karte“ oder „Fernseher 500 in 10 Raten mit Kreditkarte“. Cryo versteht Betrag, Kategorie, Konto, Datum und Raten. Du prüfst nur noch und speicherst. Jedes Betragsfeld hat außerdem einen Rechner: rechne (12,50 + 8,90) und übernimm das Ergebnis.
 - **Ein Finanz-Rechenkern auf deinem Handy.** Die Prognose zum Monatsende kommt jetzt mit einer Spanne und der Wahrscheinlichkeit, im Minus zu landen (2.000 Szenarien, simuliert aus deinem eigenen Verlauf). Cryo findet außerdem selbst Gehalt, Miete und Abos, berechnet deinen Saldo für die nächsten 12 Monate, warnt vor ungewöhnlichen und doppelten Abbuchungen, gibt eine Note für deine finanzielle Gesundheit mit Tipps, zeigt die eingerechneten Zinsen deiner Schulden mit Tilgungsplan und die tatsächliche Jahresrendite deiner Anlagen. Alles offline berechnet.
 - **Ausgaben-Heatmap und Geldfluss.** Sieh, an welchen Tagen du am meisten ausgibst, in Temperaturfarben, und woher das Geld kam und wohin es ging – als Balken oder als Trichter. Tippe auf einen Teil, um seine Umsätze zu sehen.
 - **Kontoauszüge importieren.** OFX, CSV, Tabelle (XLSX) oder PDF: Du prüfst die Liste, bevor etwas übernommen wird, mit vorgeschlagenen Kategorien, schon Vorhandenem abgewählt und erkannter Kreditkartenzahlung. Auch Umbuchungen zwischen deinen eigenen Konten werden erkannt: Cryo fragt direkt in der Zeile und merkt sich die Antwort.
 - **Kreditkarten.** Abrechnungen, verfügbares Limit und Ratenkäufe, jede Rate in der richtigen Abrechnung.
-- **Schulden.** Kredite, Finanzierungen, Vereinbarungen und Geld, das du jemandem schuldest, getrennt vom Rest: wie viel noch fehlt, überfällige Raten, wie viel deines Einkommens in Raten geht und wann du schuldenfrei bist.
+- **Schulden.** Kredite, Finanzierungen, Vereinbarungen und Geld, das du jemandem schuldest, getrennt vom Rest: wie viel noch fehlt, überfällige Raten, wie viel deines Einkommens in Raten geht und wann du schuldenfrei bist. Und auch die andere Seite, „Mir geschuldet“: wer dir etwas schuldet, wie viel noch fehlt und was ihr vereinbart habt – Verleihen ist keine Ausgabe, und Zurückbekommen ist kein Einkommen.
 - **Planung.** Fixkosten mit Erinnerung, Budget pro Kategorie und Sparziele mit vorgeschlagenem Monatsbetrag.
 - **Käufe simulieren.** Notiere, was du kaufen möchtest – auf einmal oder in Raten, diesen Monat oder später – und sieh sofort, ob es zum Monatsende passt; wenn nicht, sagt Cryo dir, in wie vielen Kartenraten es passen würde. Nichts wird gespeichert, bis du dich entscheidest, es zu erfassen.
 - **Geldanlagen und Überweisungen** zwischen Konten.
 - **14 Sprachen und deine Währung.** Deutsch, Englisch, Portugiesisch, Spanisch, Französisch, Italienisch, Japanisch, Koreanisch, Chinesisch, Hindi, Russisch, Ukrainisch, Arabisch und Hebräisch (von rechts nach links), in der Währung deiner Wahl (Euro, Dollar, Pfund, Yen, Won, Rupie, Rubel, Hrywnja, Schekel, Riyal und mehr). Erfassen per Satz und Kontoauszug-Import funktionieren in allen.
-- **Eine kurze animierte Tour** zeigt beim ersten Öffnen, wie die App funktioniert (und wieder, wann du willst, in den Einstellungen).
+- **Eine kurze animierte Tour** zeigt beim ersten Öffnen, wie die App funktioniert (und wieder, wann du willst, in den Einstellungen). Und in „Cryo kennenlernen“ laufen jetzt 11 Lektionen als kleine Filme, gemacht aus den echten Bildschirmen der App und mit deinen Daten: tippe bei einem Hinweis auf „Zeig mir, wie“ oder in der Liste auf eine Lektion mit ▶ und schau zu.
 - **Ein Widget für den Startbildschirm**, in jeder Größe und mit dem, was dir wichtig ist: das Monatsende, der Kontostand, was vom Gesamtbudget übrig ist oder dein Vermögen, mit den nächsten Fixkosten, Budgets oder Sparzielen und einer Schaltfläche „Erfassen“.
 - **Deine Bildschirme, wie du willst.** Wische seitlich, um den Tab zu wechseln, und ordne jeden Bildschirm: die Blöcke in deiner Reihenfolge, ausgeblendet, was du nicht nutzt.
 - **Deine Farben.** Eine von 10 fertigen Farben, die deines Hintergrunds (Material You) oder eine eigene Farbe – Symbol und Widget folgen –, hell oder dunkel, mit flüssigen Animationen, die du abschalten kannst. An Weihnachten und Silvester: leichte Deko, der Schlitten des Weihnachtsmanns und Feuerwerk, jeweils mit eigenem Schalter.
+- **Deine Kategorien, deine Symbole.** 84 Symbole in 10 Gruppen oder jedes Emoji deiner Tastatur, in der Farbe der Kategorie gezeichnet. Dazu 15 vorgeschlagene Kategorien (Apotheke, Tanken, Taxi und Fahrdienste, Kinder …), die du mit einem Tipp unter Einstellungen › Kategorien hinzufügst.
 
 ## Datenschutz
 

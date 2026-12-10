@@ -3,6 +3,13 @@
 package io.github.h3yk0.cryo
 
 import androidx.activity.ComponentActivity
+import org.junit.Assert.assertEquals
+import io.github.h3yk0.cryo.domain.Res
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -76,13 +83,14 @@ class Screens17Test {
 
     @After fun tearDown() = Shopping.stop(ApplicationProvider.getApplicationContext())
 
-    private fun show(dark: Boolean = false, content: @Composable () -> Unit) {
+    private fun show(dark: Boolean = false, hide: Boolean = false, content: @Composable () -> Unit) {
         rule.setContent {
             CryoTheme(mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, dynamicColor = false) {
                 val nav = rememberNavController()
                 val navigator = remember { Navigator(nav) }
                 CompositionLocalProvider(
-                    LocalContainer provides c, LocalSettings provides settings, LocalNav provides navigator, LocalFixedToday provides day,
+                    LocalContainer provides c, LocalSettings provides settings.copy(hideValues = hide), LocalNav provides navigator,
+                    LocalFixedToday provides day,
                 ) {
                     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) { content() }
                 }
@@ -103,6 +111,54 @@ class Screens17Test {
         show { BudgetMonthScreen() }
         waitText("Gastos de")
         captureScreenRoboImage("screenshots/71_painel_do_mes.png")
+    }
+
+    /** Os textos e as descrições com um valor na tela agora (em todas as janelas), fora dos campos de digitar valor. */
+    private fun valuesOnScreen(): List<String> {
+        val field = Res.s(R.string.amount_a11y, "", "\u0000").substringAfter('\u0000')
+        val money = Regex("""R\$[\s\u00A0]*[-−+]?\d""")
+        val out = ArrayList<String>()
+        fun walk(n: SemanticsNode) {
+            n.config.getOrNull(SemanticsProperties.Text)?.forEach { if (money.containsMatchIn(it.text)) out += it.text }
+            n.config.getOrNull(SemanticsProperties.ContentDescription)?.forEach { if (money.containsMatchIn(it) && !it.endsWith(field)) out += it }
+            n.children.forEach(::walk)
+        }
+        rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::walk)
+        return out
+    }
+
+    /**
+     * ERR-119 (RF-ORC-06, ACS-04): com "Esconder valores", o painel do mês não mostra valor nenhum fora dos campos de
+     * digitar: nem o "Neste mês" das categorias que mudaram, nem as "Mudanças deste mês" (o remanejamento e o limite só
+     * do mês), nem a folha "Remanejar só neste mês" (o que cada categoria tem livre e o botão de passar) e a da categoria
+     * (o limite de todo mês). O campo de digitar continua com o valor (é o que a pessoa digita).
+     */
+    @Config(qualifiers = "+w393dp-h1600dp-xxhdpi")
+    @Test fun painelDoMesComOsValoresEscondidos() {
+        val budgets = runBlocking { c.repo.loadOnce().budgets }.filter { it.categoryId != io.github.h3yk0.cryo.domain.GeneralBudget.ID }
+        val ym = day.ym().key()
+        runBlocking {
+            c.repo.moveBudget(budgets[1].categoryId, budgets[0].categoryId, 5_000, ym)
+            c.repo.adjustMonthLimit(budgets[2].categoryId, ym, 3_000)
+        }
+        rule.waitUntil(5_000) { c.repo.snapshot.value?.budgetAdjustments?.size == 3 }
+        show(hide = true) { BudgetMonthScreen() }
+        waitText(Res.s(R.string.budget_month_moves))
+        // As linhas que mudaram estão na tela (o teste confere o que importa), sem valor nenhum.
+        val adjusted = Res.s(R.string.budget_month_adjusted, "\u0000").substringBefore('\u0000')
+        assertTrue(rule.onAllNodesWithText(adjusted, substring = true).fetchSemanticsNodes().size >= 3)
+        assertEquals(emptyList<String>(), valuesOnScreen())
+        // "Remanejar": a folha com as categorias, o campo e o botão.
+        rule.onNodeWithText(Res.s(R.string.budget_month_move)).performClick()
+        waitText(Res.s(R.string.budget_move_title))
+        assertEquals(emptyList<String>(), valuesOnScreen())
+        androidx.test.espresso.Espresso.pressBack()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(Res.s(R.string.budget_move_title)).fetchSemanticsNodes().isEmpty() }
+        // A folha da categoria: o limite de todo mês e o deste mês.
+        val cat = c.repo.snapshot.value!!.categories.first { it.id == budgets[0].categoryId }
+        rule.onAllNodesWithText(cat.name)[0].performClick()
+        waitText(Res.s(R.string.budget_cat_new_limit))
+        assertEquals(emptyList<String>(), valuesOnScreen())
     }
 
     @Config(qualifiers = "+w393dp-h1700dp-xxhdpi")

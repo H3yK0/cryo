@@ -51,6 +51,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -89,6 +90,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -179,6 +181,7 @@ import io.github.h3yk0.cryo.ui.components.ArrangeSheet
 import io.github.h3yk0.cryo.ui.components.Block
 import io.github.h3yk0.cryo.ui.components.OrganizeButton
 import io.github.h3yk0.cryo.ui.components.arranged
+import io.github.h3yk0.cryo.ui.components.demoMark
 
 /**
  * RF-PLA-01 (1.9, LA16): as cinco partes de Planejar, na ordem aprovada pelo Hanry. Investimentos e Dívidas moravam na
@@ -392,47 +395,25 @@ private fun BudgetsTab(l: Ledger) {
         // RF-ORC-11: as sugestões das contas fixas juntas num cartão só, fechadas com setinha (DS-EXP).
         if (billSuggestions.isEmpty()) null else Block("bb", Res.s(R.string.org_block_bill_suggestions)) {
             item(key = "bb") {
-                FlatItem {
-                    Expandable(
-                        Res.s(R.string.bb_group_title, billSuggestions.size),
-                        summary = budgetBillText(l, billSuggestions.first(), hide),
-                    ) {
-                        billSuggestions.forEachIndexed { i, sg ->
-                            if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            BudgetBillItem(
-                                l, sg, hide,
-                                onApply = { c.launch { applyBudgetBills(c, sg); c.message(Res.s(R.string.bb_done, l.category[sg.categoryId]?.name.orEmpty())) } },
-                                onNotNow = { c.budgetBills.dismiss(sg.categoryId, sg.signature) },
-                                onSee = { seeingBills = sg },
-                            )
-                        }
-                    }
-                }
+                BudgetBillsCard(
+                    l, billSuggestions, hide,
+                    onApply = { sg -> c.launch { applyBudgetBills(c, sg); c.message(Res.s(R.string.bb_done, l.category[sg.categoryId]?.name.orEmpty())) } },
+                    onNotNow = { sg -> c.budgetBills.dismiss(sg.categoryId, sg.signature) },
+                    onSee = { sg -> seeingBills = sg },
+                )
             }
         },
 
         // DS-BLOCO-02: planejar pela renda (RF-ORC-07) e o painel do mês (RF-ORC-06) como botões-bloco.
         Block("acoes", Res.s(R.string.org_block_budget_actions)) { item(key = "acoes") {
-            TileRow(
-                first = { m -> TileButton(Res.s(R.string.plan_by_income_title), Icons.Rounded.AccountBalanceWallet, m, subtitle = Res.s(R.string.plan_by_income_short), stacked = usages.isNotEmpty()) { nav.go(Routes.BUDGET_INCOME) } },
-                second = if (usages.isEmpty()) null else { m ->
-                    TileButton(Res.s(R.string.moment_panel), Icons.Rounded.Dashboard, m, subtitle = Res.s(R.string.budget_panel_short), stacked = true) { nav.go(Routes.BUDGET_MONTH) }
-                },
-            )
+            BudgetActionTiles(usages.isNotEmpty(), onIncome = { nav.go(Routes.BUDGET_INCOME) }, onPanel = { nav.go(Routes.BUDGET_MONTH) })
         }
         // RF-SIM-04: simular uma compra antes de fazer (TELA-SIMULAR); o mesmo atalho fica em destaque no Início.
-        item(key = "simular") {
-            TileButton(Res.s(R.string.sim_tile_title), Icons.Rounded.Calculate, subtitle = Res.s(R.string.sim_tile_sub)) { nav.go(Routes.SIMULATE) }
-        } },
+        item(key = "simular") { SimulateTile { nav.go(Routes.SIMULATE) } } },
 
         Block("categorias", Res.s(R.string.budget_by_category)) {
         if (usages.isEmpty()) {
-            item {
-                EmptyState(
-                    Icons.Rounded.PieChart, Res.s(R.string.plan_defina_limites_por_categoria),
-                    Res.s(R.string.plan_cryo_avisa_quando_voce),
-                )
-            }
+            item { NoBudgets() }
         } else {
             item(key = "cat") { GroupTitle(Res.s(R.string.budget_by_category)) }
             // RF-ORC-11: cada categoria num bloco, em duas colunas.
@@ -448,24 +429,10 @@ private fun BudgetsTab(l: Ledger) {
         },
         // RF-ORC-03: as sugestões pela média, fechadas com setinha.
         if (suggestions.isEmpty()) null else Block("media", Res.s(R.string.plan_sugestoes_pela_sua_media)) {
-            item(key = "media") {
-                FlatItem {
-                    Expandable(Res.s(R.string.plan_sugestoes_pela_sua_media), summary = suggestions.joinToString(", ") { it.first.name }) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            suggestions.forEach { (cat, v) ->
-                                AssistChip(onClick = { editing = cat.id to v }, label = { Text("${cat.name} · ${if (hide) Money.HIDDEN else Money.format(v)}") })
-                            }
-                        }
-                    }
-                }
-            }
+            item(key = "media") { BudgetSuggestionsCard(suggestions, hide) { cat, v -> editing = cat.id to v } }
         },
       ))
-        item(key = "novo") {
-            CryoButton(onClick = { editing = null to 0L }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(Res.s(R.string.plan_novo_orcamento))
-            }
-        }
+        item(key = "novo") { NewBudgetButton { editing = null to 0L } }
         item(key = "organizar") { OrganizeButton { organizing = true } }
     }
     if (organizing) {
@@ -495,6 +462,62 @@ private fun BudgetsTab(l: Ledger) {
             onSave = { id, v -> editing = null; c.launch { c.repo.saveBudget(id, v); c.message(Res.s(R.string.plan_orcamento_salvo)) } },
             onDelete = { id -> editing = null; c.launch { c.repo.deleteBudget(id); c.message(Res.s(R.string.plan_orcamento_removido)) } },
         )
+    }
+}
+
+/* ---------- As peças de Orçamentos (a tela e a demonstração dos orçamentos, RF-GUI-09, usam as mesmas) ---------- */
+
+/** RF-ORC-11: as sugestões das contas fixas juntas num cartão só, fechadas com setinha (DS-EXP). */
+@Composable
+internal fun BudgetBillsCard(
+    l: Ledger, list: List<BudgetBills.Suggestion>, hide: Boolean,
+    onApply: (BudgetBills.Suggestion) -> Unit, onNotNow: (BudgetBills.Suggestion) -> Unit, onSee: (BudgetBills.Suggestion) -> Unit,
+) {
+    FlatItem {
+        Expandable(Res.s(R.string.bb_group_title, list.size), summary = budgetBillText(l, list.first(), hide)) {
+            list.forEachIndexed { i, sg ->
+                if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                BudgetBillItem(l, sg, hide, onApply = { onApply(sg) }, onNotNow = { onNotNow(sg) }, onSee = { onSee(sg) })
+            }
+        }
+    }
+}
+
+/** DS-BLOCO-02: planejar pela renda (RF-ORC-07) e, com algum orçamento, o painel do mês (RF-ORC-06), como botões-bloco. */
+@Composable
+internal fun BudgetActionTiles(hasBudgets: Boolean, onIncome: () -> Unit, onPanel: () -> Unit) {
+    TileRow(
+        first = { m -> TileButton(Res.s(R.string.plan_by_income_title), Icons.Rounded.AccountBalanceWallet, m, subtitle = Res.s(R.string.plan_by_income_short), stacked = hasBudgets, onClick = onIncome) },
+        second = if (!hasBudgets) null else { m ->
+            // "budgetPanel": a demonstração do painel do mês toca aqui (RF-GUI-09).
+            TileButton(Res.s(R.string.moment_panel), Icons.Rounded.Dashboard, m.demoMark("budgetPanel"), subtitle = Res.s(R.string.budget_panel_short), stacked = true, onClick = onPanel)
+        },
+    )
+}
+
+/** RF-SIM-04: o bloco-botão "Simular compras" de Orçamentos. */
+@Composable
+internal fun SimulateTile(onClick: () -> Unit) {
+    TileButton(Res.s(R.string.sim_tile_title), Icons.Rounded.Calculate, subtitle = Res.s(R.string.sim_tile_sub), onClick = onClick)
+}
+
+/** Orçamentos sem nenhum limite por categoria: o convite. */
+@Composable
+internal fun NoBudgets() {
+    EmptyState(Icons.Rounded.PieChart, Res.s(R.string.plan_defina_limites_por_categoria), Res.s(R.string.plan_cryo_avisa_quando_voce))
+}
+
+/** RF-ORC-03: as sugestões pela média, fechadas com setinha; cada uma abre a folha já preenchida. */
+@Composable
+internal fun BudgetSuggestionsCard(suggestions: List<Pair<io.github.h3yk0.cryo.data.db.Category, Long>>, hide: Boolean, onPick: (io.github.h3yk0.cryo.data.db.Category, Long) -> Unit) {
+    FlatItem {
+        Expandable(Res.s(R.string.plan_sugestoes_pela_sua_media), summary = suggestions.joinToString(", ") { it.first.name }) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                suggestions.forEach { (cat, v) ->
+                    AssistChip(onClick = { onPick(cat, v) }, label = { Text("${cat.name} · ${if (hide) Money.HIDDEN else Money.format(v)}") })
+                }
+            }
+        }
     }
 }
 
@@ -602,7 +625,7 @@ private fun BudgetBillsSheet(l: Ledger, sg: BudgetBills.Suggestion, onDismiss: (
  * definido, o convite com a sugestão pela renda fixa (a pessoa muda, PRI-09).
  */
 @Composable
-private fun GeneralBudgetCard(u: GeneralBudget.Usage?, suggestion: Long?, hide: Boolean, onEdit: () -> Unit) {
+internal fun GeneralBudgetCard(u: GeneralBudget.Usage?, suggestion: Long?, hide: Boolean, onEdit: () -> Unit) {
     val tones = CryoTheme.tones
     val tone = when {
         u == null -> null
@@ -701,7 +724,12 @@ private fun budgetSuggestions(l: Ledger): List<Pair<io.github.h3yk0.cryo.data.db
  * deve fechar (RF-PRV-06) ou o dia em que o ritmo passa do limite (RF-MOT-07). A cor pastel só quando pede atenção (DS-TOM-02).
  */
 @Composable
-private fun BudgetTile(u: BudgetUsage, hide: Boolean, crossDay: Int?, forecast: CategoryOutlook?, modifier: Modifier, onClick: () -> Unit) {
+internal fun BudgetTile(
+    u: BudgetUsage, hide: Boolean, crossDay: Int?, forecast: CategoryOutlook?, modifier: Modifier,
+    /** RF-GUI-09: a fração da barra já desenhada (só a demonstração dos orçamentos, que enche a barra do bloco novo). */
+    fill: Float = 1f,
+    onClick: () -> Unit,
+) {
     val tones = CryoTheme.tones
     val chance = forecast?.let { (it.chanceOver * 100).roundToInt() } ?: 0
     val tone = when {
@@ -721,7 +749,12 @@ private fun BudgetTile(u: BudgetUsage, hide: Boolean, crossDay: Int?, forecast: 
     }
     CryoTile(
         u.category.name, modifier, leading = { CategoryBadge(u.category.icon, Color(u.category.color), 36.dp) },
-        subtitle = lines.joinToString("\n"), tone = tone, progress = u.ratio, progressColor = Color(u.category.color), onClick = onClick,
+        subtitle = lines.joinToString("\n"), tone = tone, progress = u.ratio, progressColor = Color(u.category.color), progressFill = fill, onClick = onClick,
+        // RF-GUI-09: as linhas de como a categoria fecha o mês, marcadas para o contorno da demonstração dos orçamentos.
+        subtitleModifier = Modifier.demoMark("budgetLines${u.category.id}"),
+        // ERR-118 (RF-ORC-11): como fecha o mês e a chance de passar, inteiras. Com o limite de duas linhas, a primeira
+        // frase já ocupava as duas (o bloco tem meia tela) e a chance nunca aparecia, nem o valor inteiro.
+        subtitleMaxLines = Int.MAX_VALUE,
         valueContent = {
             Text(
                 if (u.remaining >= 0) Res.s(R.string.budget_left, bbMoney(u.remaining, hide)) else Res.s(R.string.budget_over, bbMoney(-u.remaining, hide)),
@@ -731,6 +764,18 @@ private fun BudgetTile(u: BudgetUsage, hide: Boolean, crossDay: Int?, forecast: 
         },
     )
 }
+
+/** RF-ORC-01: o botão do fim de Planejar › Orçamentos que abre a folha de um orçamento novo. */
+@Composable
+internal fun NewBudgetButton(onClick: () -> Unit) {
+    CryoButton(onClick = onClick, modifier = Modifier.fillMaxWidth().height(52.dp).demoMark("budgetNew")) {
+        Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(Res.s(R.string.plan_novo_orcamento))
+    }
+}
+
+/** As categorias que a folha de um orçamento oferece: as de gasto sem orçamento (e a do orçamento que está sendo mudado). */
+internal fun budgetOptions(l: Ledger, categoryId: Long?) =
+    l.categories(CategoryKind.EXPENSE).filter { it.id == categoryId || l.budgetOf(it.id) == null }
 
 @Composable
 private fun BudgetSheet(
@@ -743,31 +788,51 @@ private fun BudgetSheet(
 ) {
     var cat by remember { mutableStateOf(categoryId) }
     var amount by remember { mutableLongStateOf(initial) }
-    val existing = categoryId?.let { l.budgetOf(it) }
-    val options = l.categories(CategoryKind.EXPENSE).filter { it.id == categoryId || l.budgetOf(it.id) == null }
     CryoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text(if (existing != null) Res.s(R.string.plan_editar_orcamento) else Res.s(R.string.plan_novo_orcamento), style = MaterialTheme.typography.titleLarge)
-            Text(Res.s(R.string.plan_quanto_voce_quer_gastar), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(16.dp))
-            AmountField(amount, { amount = it }, label = Res.s(R.string.plan_limite_por_mes))
-            if (existing == null) {
-                FieldLabel(Res.s(R.string.plan_categoria))
-                CategoryGrid(options, cat, { cat = it.id })
-            } else {
-                FieldLabel(Res.s(R.string.plan_categoria_2, l.category[categoryId]?.name))
-            }
-            Spacer(Modifier.height(20.dp))
-            CryoButton(
-                onClick = { cat?.let { onSave(it, amount) } }, enabled = cat != null && amount > 0,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text(Res.s(R.string.plan_salvar_orcamento)) }
-            if (existing != null) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { onDelete(existing.categoryId) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Text(Res.s(R.string.plan_remover_orcamento), color = MaterialTheme.colorScheme.error)
-                }
-            }
+            BudgetSheetContent(l, categoryId, cat, { cat = it }, amount, { amount = it }, onSave = onSave, onDelete = onDelete)
+        }
+    }
+}
+
+/**
+ * O corpo da folha de um orçamento (RF-ORC-01): o título, o limite por mês, a categoria (a grade, num orçamento novo) e o
+ * "Salvar orçamento" (e o "Remover", num que já existe). A demonstração dos orçamentos (RF-GUI-09) mostra este mesmo
+ * corpo; o campo, cada categoria da grade e o botão ficam marcados para o dedo (`demoMark`, que fora de uma cena não faz
+ * nada). [hideAmount] esconde o valor do campo (a demonstração digita um limite tirado dos dados da pessoa).
+ */
+@Composable
+internal fun BudgetSheetContent(
+    l: Ledger,
+    categoryId: Long?,
+    cat: Long?,
+    onCat: (Long) -> Unit,
+    amount: Long,
+    onAmount: (Long) -> Unit,
+    hideAmount: Boolean = false,
+    onSave: (Long, Long) -> Unit,
+    onDelete: (Long) -> Unit,
+) {
+    val existing = categoryId?.let { l.budgetOf(it) }
+    Text(if (existing != null) Res.s(R.string.plan_editar_orcamento) else Res.s(R.string.plan_novo_orcamento), style = MaterialTheme.typography.titleLarge)
+    Text(Res.s(R.string.plan_quanto_voce_quer_gastar), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(16.dp))
+    AmountField(amount, onAmount, label = Res.s(R.string.plan_limite_por_mes), modifier = Modifier.demoMark("budgetAmount"), hidden = hideAmount)
+    if (existing == null) {
+        FieldLabel(Res.s(R.string.plan_categoria))
+        CategoryGrid(budgetOptions(l, categoryId), cat, { onCat(it.id) })
+    } else {
+        FieldLabel(Res.s(R.string.plan_categoria_2, l.category[categoryId]?.name))
+    }
+    Spacer(Modifier.height(20.dp))
+    CryoButton(
+        onClick = { cat?.let { onSave(it, amount) } }, enabled = cat != null && amount > 0,
+        modifier = Modifier.fillMaxWidth().height(56.dp).demoMark("budgetSave"),
+    ) { Text(Res.s(R.string.plan_salvar_orcamento)) }
+    if (existing != null) {
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = { onDelete(existing.categoryId) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Text(Res.s(R.string.plan_remover_orcamento), color = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -841,12 +906,7 @@ private fun BillsTab(l: Ledger) {
             }
         }
         if (found.isNotEmpty()) {
-            item {
-                Column(Modifier.fillMaxWidth().depthCard().padding(16.dp)) {
-                    Text(Res.p(R.plurals.cfx_card_title, found.size, found.size), style = MaterialTheme.typography.bodyLarge)
-                    TextButton(onClick = { reviewing = -1L }, contentPadding = PaddingValues(0.dp)) { Text(Res.s(R.string.cfx_card_button)) }
-                }
-            }
+            item { BillSuggestionsCard(found.size) { reviewing = -1L } }
         }
         // RF-FIX-13: três blocos no topo; as que faltam primeiro; as pagas (e as puladas) fechadas com setinha (DS-EXP).
         // "Já paguei" olha antes se o Cryo achou um candidato (RF-CFX-05). Se a lista destes dados ainda não chegou, faz a
@@ -866,25 +926,13 @@ private fun BillsTab(l: Ledger) {
         if (pay.isEmpty()) null else Block("pagar", Res.s(R.string.plan_pagar)) {
             val open = pay.filter { it.payment == null }
             val paid = pay.filter { it.payment != null }
-            item(key = "resumo") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BillStat(Res.s(R.string.plan_pagar), open.sumOf { it.bill.amount }, hide, Modifier.weight(1f), open.any { it.state == BillState.OVERDUE })
-                    BillStat(Res.s(R.string.bills_paid), paid.sumOf { it.payment?.amount ?: it.bill.amount }, hide, Modifier.weight(1f))
-                    BillStat(Res.s(R.string.bills_total), pay.sumOf { it.payment?.amount ?: it.bill.amount }, hide, Modifier.weight(1f))
-                }
-            }
+            item(key = "resumo") { BillsSummary(pay, hide) }
             items(open, key = { "p${it.bill.id}" }) { s ->
                 // RF-CFX-06: antes de criar um pagamento, o Cryo olha se ele já está no Extrato.
                 BillRow(s, l, hide, onPay = { onPayBill(s) }, onUndo = { onUndoBill(s) }, onSkip = { skipBillWithUndo(c, s.bill, s.ym) })
             }
             if (paid.isNotEmpty()) {
-                item(key = "pagas") {
-                    Expandable(Res.s(R.string.bills_paid_group, paid.size), Modifier.padding(horizontal = 4.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            paid.forEach { s -> BillRow(s, l, hide, onPay = { onPayBill(s) }, onUndo = { onUndoBill(s) }, onSkip = null) }
-                        }
-                    }
-                }
+                item(key = "pagas") { PaidBillsGroup(paid, l, hide, onPay = onPayBill, onUndo = onUndoBill) }
             }
         },
         if (installments.isEmpty()) null else Block("dividas", Res.s(R.string.plan_parcelas_dividas)) {
@@ -928,26 +976,7 @@ private fun BillsTab(l: Ledger) {
         },
         // RF-FIX-12: as puladas neste mês, com "Voltar a contar" (fechadas com setinha).
         if (skipped.isEmpty()) null else Block("puladas", Res.s(R.string.org_block_skipped)) {
-            item(key = "puladas") {
-                Expandable(Res.s(R.string.bills_skipped_group, skipped.size), Modifier.padding(horizontal = 4.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        skipped.forEach { b ->
-                            FlatItem {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(b.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(
-                                            if (hide) Money.HIDDEN else Money.format(b.amount), style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    TextButton(onClick = { c.launch { c.repo.unskipBill(b.id, ym) } }) { Text(Res.s(R.string.bill_unskip)) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            item(key = "puladas") { SkippedBillsGroup(skipped, hide) { b -> c.launch { c.repo.unskipBill(b.id, ym) } } }
         },
         // RF-FIX-13, DS-BLOCO-02: "O que se repete" (RF-MOT-02) num botão-bloco.
         Block("repete", Res.s(R.string.engine_recurring_title)) {
@@ -957,14 +986,10 @@ private fun BillsTab(l: Ledger) {
         },
       ))
         item(key = "nova") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                CryoButton(onClick = { nav.go(Routes.billEdit(kind = CategoryKind.EXPENSE)) }, modifier = Modifier.weight(1f).height(52.dp)) {
-                    Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text(Res.s(R.string.plan_conta_pagar))
-                }
-                OutlinedButton(onClick = { nav.go(Routes.billEdit(kind = CategoryKind.INCOME)) }, modifier = Modifier.weight(1f).height(52.dp)) {
-                    Text(Res.s(R.string.plan_receber))
-                }
-            }
+            NewBillButtons(
+                onPay = { nav.go(Routes.billEdit(kind = CategoryKind.EXPENSE)) },
+                onReceive = { nav.go(Routes.billEdit(kind = CategoryKind.INCOME)) },
+            )
         }
         item(key = "organizar") { OrganizeButton { organizingBills = true } }
     }
@@ -1148,7 +1173,7 @@ private fun BillSuggestionsSheet(list: List<BillSuggestion>, l: Ledger, onOther:
 
 /** Parcela de uma dívida no mês escolhido (vem da área de Dívidas, não é uma conta fixa). */
 @Composable
-private fun DebtInstallmentRow(m: DebtMath.MonthInstallment, l: Ledger, hide: Boolean, onPay: () -> Unit) {
+internal fun DebtInstallmentRow(m: DebtMath.MonthInstallment, l: Ledger, hide: Boolean, onPay: () -> Unit) {
     val nav = LocalNav.current
     val info = m.info
     val d = info.debt
@@ -1196,24 +1221,110 @@ private fun DebtInstallmentRow(m: DebtMath.MonthInstallment, l: Ledger, hide: Bo
     }
 }
 
-/** RF-FIX-13: um dos três blocos do topo das contas fixas (A pagar, Pagas, Total do mês). */
+/**
+ * RF-FIX-13: um dos três blocos do topo das contas fixas (A pagar, Pagas, Total do mês). O valor nunca é cortado: num
+ * terço da largura, um total grande (ou com o símbolo da moeda depois do número, como o "ر.س" do árabe) encolhe até
+ * caber, como todo valor do app (`MoneyText`); antes ele saía com reticências ("…4,267.44 ر.س"). Escondido, o leitor de
+ * tela diz "Valor escondido" (ACS-04), como no `MoneyText`.
+ */
 @Composable
 private fun BillStat(label: String, value: Long, hide: Boolean, modifier: Modifier, alert: Boolean = false) {
     val tone = if (alert) CryoTheme.tones.alert else null
+    val color = tone?.accent ?: MaterialTheme.colorScheme.onSurface
     Column(
         modifier.depthCard(shape = MaterialTheme.shapes.large, color = tone?.container ?: CryoTheme.depth.card).padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = tone?.onContainer ?: MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
-        Text(
-            if (hide) Money.HIDDEN else Money.format(value), style = MaterialTheme.typography.titleSmall,
-            color = tone?.accent ?: MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        if (hide) {
+            Text(
+                Money.HIDDEN, style = MaterialTheme.typography.titleSmall, color = color, maxLines = 1,
+                modifier = Modifier.semantics { contentDescription = Res.s(R.string.common_valor_escondido) },
+            )
+        } else {
+            MoneyText(value, style = MaterialTheme.typography.titleSmall, color = color, hideable = false)
+        }
+    }
+}
+
+/**
+ * RF-CFX-05: o cartão do alto de Contas fixas quando há [count] movimentações que parecem pagamento de conta fixa;
+ * "Conferir" ([onOpen]) abre a folha das sugestões.
+ */
+@Composable
+internal fun BillSuggestionsCard(count: Int, onOpen: () -> Unit) {
+    Column(Modifier.fillMaxWidth().depthCard().padding(16.dp)) {
+        Text(Res.p(R.plurals.cfx_card_title, count, count), style = MaterialTheme.typography.bodyLarge)
+        TextButton(onClick = onOpen, contentPadding = PaddingValues(0.dp)) { Text(Res.s(R.string.cfx_card_button)) }
+    }
+}
+
+/**
+ * RF-FIX-13: os três blocos do topo das contas a pagar do mês ([pay]): A pagar (em alerta com alguma vencida), Pagas e
+ * Total do mês. Marcado como "billStats" para as demonstrações do "Aprender o Cryo" (RF-GUI-09).
+ */
+@Composable
+internal fun BillsSummary(pay: List<BillStatus>, hide: Boolean) {
+    val open = pay.filter { it.payment == null }
+    val paid = pay.filter { it.payment != null }
+    Row(Modifier.fillMaxWidth().demoMark("billStats"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BillStat(Res.s(R.string.plan_pagar), open.sumOf { it.bill.amount }, hide, Modifier.weight(1f), open.any { it.state == BillState.OVERDUE })
+        BillStat(Res.s(R.string.bills_paid), paid.sumOf { it.payment?.amount ?: it.bill.amount }, hide, Modifier.weight(1f))
+        BillStat(Res.s(R.string.bills_total), pay.sumOf { it.payment?.amount ?: it.bill.amount }, hide, Modifier.weight(1f))
+    }
+}
+
+/** RF-FIX-13 (DS-EXP): as contas já pagas do mês ([paid]), fechadas com setinha, embaixo das que faltam. */
+@Composable
+internal fun PaidBillsGroup(paid: List<BillStatus>, l: Ledger, hide: Boolean, onPay: (BillStatus) -> Unit, onUndo: (BillStatus) -> Unit) {
+    Expandable(Res.s(R.string.bills_paid_group, paid.size), Modifier.padding(horizontal = 4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            paid.forEach { s -> BillRow(s, l, hide, onPay = { onPay(s) }, onUndo = { onUndo(s) }, onSkip = null) }
+        }
+    }
+}
+
+/** RF-FIX-12: as contas fixas puladas neste mês ([skipped]), fechadas com setinha, cada uma com "Voltar a contar". */
+@Composable
+internal fun SkippedBillsGroup(skipped: List<Bill>, hide: Boolean, onUnskip: (Bill) -> Unit) {
+    Expandable(Res.s(R.string.bills_skipped_group, skipped.size), Modifier.padding(horizontal = 4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            skipped.forEach { b ->
+                FlatItem {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(b.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                if (hide) Money.HIDDEN else Money.format(b.amount), style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(onClick = { onUnskip(b) }) { Text(Res.s(R.string.bill_unskip)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Os botões do fim de Contas fixas: uma conta a pagar (o principal, marcado como "billNew" para as demonstrações) e um
+ * recebimento fixo.
+ */
+@Composable
+internal fun NewBillButtons(onPay: () -> Unit, onReceive: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        CryoButton(onClick = onPay, modifier = Modifier.weight(1f).height(52.dp).demoMark("billNew")) {
+            Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text(Res.s(R.string.plan_conta_pagar))
+        }
+        OutlinedButton(onClick = onReceive, modifier = Modifier.weight(1f).height(52.dp)) {
+            Text(Res.s(R.string.plan_receber))
+        }
     }
 }
 
 @Composable
-private fun SummaryLine(title: String, sub: String, total: Long, hide: Boolean) {
+internal fun SummaryLine(title: String, sub: String, total: Long, hide: Boolean) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -1223,8 +1334,12 @@ private fun SummaryLine(title: String, sub: String, total: Long, hide: Boolean) 
     }
 }
 
+/**
+ * Uma conta fixa do mês: o nome, o valor, quando vence (ou quando foi paga) e o "Paguei" (ou a marca de paga). Marcada como
+ * "bill<id>", com o "Paguei" como "billPay<id>", para as demonstrações do "Aprender o Cryo" (RF-GUI-09).
+ */
 @Composable
-private fun BillRow(s: BillStatus, l: Ledger, hide: Boolean, onPay: () -> Unit, onUndo: () -> Unit, onSkip: (() -> Unit)? = null) {
+internal fun BillRow(s: BillStatus, l: Ledger, hide: Boolean, onPay: () -> Unit, onUndo: () -> Unit, onSkip: (() -> Unit)? = null) {
     val nav = LocalNav.current
     val b = s.bill
     val cat = b.categoryId?.let { l.category[it] }
@@ -1238,7 +1353,7 @@ private fun BillRow(s: BillStatus, l: Ledger, hide: Boolean, onPay: () -> Unit, 
         BillState.DUE_SOON -> Res.s(if (income) R.string.bill_arrives else R.string.bill_due, Dates.relative(s.due, l.today)) to CryoTheme.colors.warning
         BillState.UPCOMING -> Res.s(if (income) R.string.bill_arrives_day else R.string.bill_due_day, s.due.dayOfMonth) to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    FlatItem(onClick = { nav.go(Routes.billEdit(b.id, b.kind)) }) {
+    FlatItem(Modifier.demoMark("bill${b.id}"), onClick = { nav.go(Routes.billEdit(b.id, b.kind)) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (cat != null) CategoryBadge(cat.icon, Color(cat.color)) else IconBadge(Icons.Rounded.EventRepeat, MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(12.dp))
@@ -1268,7 +1383,10 @@ private fun BillRow(s: BillStatus, l: Ledger, hide: Boolean, onPay: () -> Unit, 
             }
             Spacer(Modifier.width(8.dp))
             if (s.payment == null) {
-                FilledTonalButton(onClick = onPay, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                FilledTonalButton(
+                    onClick = onPay, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.demoMark("billPay${b.id}"),
+                ) {
                     Text(if (income) Res.s(R.string.plan_recebi) else Res.s(R.string.debt_paguei))
                 }
             } else {
@@ -1407,8 +1525,13 @@ fun BillEditorScreen(id: Long?, kindArg: CategoryKind, preset: SimPurchase? = nu
     var amount by rememberSaveable { mutableLongStateOf(seed?.amount ?: 0L) }
     var day by rememberSaveable { mutableIntStateOf(seed?.dueDay ?: l.today.dayOfMonth.coerceAtMost(28)) }
     var cat by rememberSaveable { mutableStateOf(seed?.categoryId) }
+    // ERR-111 (RF-CON-06 e RF-CAR-08): a conta ou o cartão arquivado não vem escolhido (as escolhas só mostram o que
+    // está à vista): no lugar, a primeira conta à vista, que a pessoa vê marcada e pode trocar.
     var source by remember {
-        mutableStateOf<Source?>(seed?.cardId?.let { Source.Card(it) } ?: (seed?.accountId ?: l.activeAccounts.firstOrNull()?.id)?.let { Source.Acc(it) })
+        mutableStateOf<Source?>(
+            seed?.cardId?.takeIf { l.card[it]?.archived == false }?.let { Source.Card(it) }
+                ?: (l.activeAccount(seed?.accountId) ?: l.activeAccounts.firstOrNull()?.id)?.let { Source.Acc(it) },
+        )
     }
     var remind by rememberSaveable { mutableStateOf(existing?.remind ?: (kindArg == CategoryKind.EXPENSE)) }
     var before by rememberSaveable { mutableIntStateOf(existing?.remindDaysBefore ?: 1) }
@@ -1460,91 +1583,30 @@ fun BillEditorScreen(id: Long?, kindArg: CategoryKind, preset: SimPurchase? = nu
         },
         onDelete = existing?.let { { confirmDelete = true } },
     ) {
-        Segmented(
-            listOf(CategoryKind.EXPENSE to Res.s(R.string.plan_pagar), CategoryKind.INCOME to Res.s(R.string.plan_receber)), kind,
-            { kind = it; cat = null; if (it == CategoryKind.INCOME && source is Source.Card) source = l.activeAccounts.firstOrNull()?.let { a -> Source.Acc(a.id) } },
-        )
-        Spacer(Modifier.height(12.dp))
-        // RF-CFX-12: modelos, só ao criar uma conta a pagar. Preenchem o nome, o ritmo e o dia; o valor é de cada um.
-        if (existing == null && kind == CategoryKind.EXPENSE) {
-            FieldLabel(Res.s(R.string.bill_templates))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BillTemplates.all.forEach { t ->
-                    val label = BillTemplates.label(t)
-                    AssistChip(
-                        onClick = {
-                            name = label; every = t.every; day = t.dueDay; parts = 1
-                            startKey = BillTemplates.firstDue(t, l.today).key()
-                        },
-                        label = { Text(label) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-        OutlinedTextField(
-            name, { name = it }, label = { Text(Res.s(R.string.wallet_nome)) }, singleLine = true,
-            placeholder = { Text(if (kind == CategoryKind.EXPENSE) Res.s(R.string.plan_ex_aluguel_internet_netflix) else Res.s(R.string.plan_ex_salario)) },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
-        )
-        // O rótulo muda com o ritmo: "todo mês" só vale para a conta mensal; na anual em 3x é "o valor de cada parcela".
-        FieldLabel(
-            when {
-                every == 1 -> Res.s(R.string.plan_valor_todo_mes_aproximado)
-                parts > 1 -> Res.s(R.string.bill_amount_part)
-                else -> Res.s(R.string.bill_amount_each)
+        BillEditorFields(
+            l, creating = existing == null,
+            kind = kind,
+            onKind = { kind = it; cat = null; if (it == CategoryKind.INCOME && source is Source.Card) source = l.activeAccounts.firstOrNull()?.let { a -> Source.Acc(a.id) } },
+            onTemplate = { t ->
+                name = BillTemplates.label(t); every = t.every; day = t.dueDay; parts = 1
+                startKey = BillTemplates.firstDue(t, l.today).key()
             },
+            name = name, onName = { name = it },
+            amount = amount, onAmount = { amount = it },
+            day = day, onDay = { day = it },
+            every = every, onEvery = { every = it; if (parts > it) parts = it },
+            parts = parts, onParts = { parts = it },
+            cash = cash, onCash = { cash = it },
+            startKey = startKey, onStart = { startKey = it },
+            endKey = endKey, onEnd = { endKey = it },
+            alreadyPaid = alreadyPaid, onAlreadyPaid = { alreadyPaid = it },
+            cat = cat, onCat = { cat = it },
+            source = source, onSource = { source = it },
+            remind = remind, onRemind = { remind = it },
+            before = before, onBefore = { before = it },
+            active = active, onActive = { active = it },
+            preset = preset,
         )
-        AmountField(amount, { amount = it }, color = if (kind == CategoryKind.INCOME) CryoTheme.colors.income else MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.height(8.dp))
-        Stepper(
-            day, { day = it }, 1..31,
-            when {
-                every > 1 -> Res.s(if (kind == CategoryKind.EXPENSE) R.string.bill_due_on else R.string.bill_in_on)
-                kind == CategoryKind.EXPENSE -> Res.s(R.string.debt_vence_todo_dia)
-                else -> Res.s(R.string.plan_cai_todo_dia)
-            },
-        )
-        BillCycleFields(
-            every, { every = it; if (parts > it) parts = it }, parts, { parts = it }, cash, { cash = it },
-            startKey, { startKey = it }, endKey, { endKey = it }, day, amount, l.today,
-        )
-        // ERR-100: a conta fixa que veio de uma compra simulada mostra, antes do "Salvar", quanto soma e a diferença para
-        // o preço (com centavos que não dividem, ela soma um pouco menos; a pessoa vê e decide). Acompanha o que muda aqui.
-        if (preset != null && existing == null) {
-            val check = PurchaseSim.billCheck(
-                preset.amount,
-                Bill(name = "", amount = amount, dueDay = day, startYm = startKey, every = every, installments = parts.coerceIn(1, every), endYm = endKey),
-            )
-            if (check != null) {
-                Text(
-                    PurchaseSim.billCheckText(check, preset.amount, l.today),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (check.gap == 0L) MaterialTheme.colorScheme.onSurfaceVariant else CryoTheme.colors.warning,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-        }
-        // RF-FIX-10: só faz sentido ao criar uma conta cujo primeiro vencimento já passou (ou é deste mês).
-        if (existing == null && ymOf(startKey) <= l.today.ym()) {
-            Spacer(Modifier.height(8.dp))
-            SwitchRow(
-                Res.s(R.string.bill_already_paid, Dates.monthYearInSentence(ymOf(startKey), l.today)),
-                alreadyPaid, { alreadyPaid = it }, Res.s(R.string.bill_already_paid_hint),
-            )
-        }
-        FieldLabel(Res.s(R.string.plan_categoria))
-        CategoryGrid(l.categories(kind), cat, { cat = it.id })
-        FieldLabel(if (kind == CategoryKind.EXPENSE) Res.s(R.string.debt_paga_com) else Res.s(R.string.wallet_entra_conta))
-        SourceChips(l.activeAccounts, if (kind == CategoryKind.EXPENSE) l.activeCards else emptyList(), source, { source = it })
-        if (kind == CategoryKind.EXPENSE) {
-            Spacer(Modifier.height(8.dp))
-            SwitchRow(Res.s(R.string.debt_lembrar_vencimento), remind, { remind = it }, Res.s(R.string.debt_notificacao_celular))
-            if (remind) {
-                Stepper(before, { before = it }, 0..7, Res.s(R.string.debt_avisar_antes), format = { if (it == 0) Res.s(R.string.debt_dia) else Res.p(R.plurals.count_days, it, it) })
-            }
-        }
-        if (existing != null) SwitchRow(Res.s(R.string.plan_ativa), active, { active = it }, Res.s(R.string.plan_desligue_quando_conta_deixar))
     }
     if (confirmDelete && existing != null) {
         ConfirmDialog(
@@ -1553,6 +1615,119 @@ fun BillEditorScreen(id: Long?, kindArg: CategoryKind, preset: SimPurchase? = nu
             onDismiss = { confirmDelete = false },
         )
     }
+}
+
+/**
+ * O corpo do cadastro de uma conta fixa (`BillEditorScreen`): pagar ou receber, os modelos (só ao criar uma conta a pagar),
+ * o nome, o valor, o dia, o ritmo, "já paguei", a categoria, de onde sai e o lembrete. Sem estado próprio: a tela guarda
+ * tudo e recebe cada mudança. As partes que as demonstrações do "Aprender o Cryo" seguem têm marcas (RF-GUI-09): os modelos
+ * ("billTemplates", cada um "tpl<n>", na ordem de `BillTemplates.all`), o nome ("billName"), o valor ("billAmount"), o dia
+ * ("billDay") e o lembrete ("billRemind").
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun BillEditorFields(
+    l: Ledger,
+    creating: Boolean,
+    kind: CategoryKind, onKind: (CategoryKind) -> Unit,
+    onTemplate: (BillTemplates.Template) -> Unit,
+    name: String, onName: (String) -> Unit,
+    amount: Long, onAmount: (Long) -> Unit,
+    day: Int, onDay: (Int) -> Unit,
+    every: Int, onEvery: (Int) -> Unit,
+    parts: Int, onParts: (Int) -> Unit,
+    cash: Long, onCash: (Long) -> Unit,
+    startKey: Int, onStart: (Int) -> Unit,
+    endKey: Int, onEnd: (Int) -> Unit,
+    alreadyPaid: Boolean, onAlreadyPaid: (Boolean) -> Unit,
+    cat: Long?, onCat: (Long) -> Unit,
+    source: Source?, onSource: (Source) -> Unit,
+    remind: Boolean, onRemind: (Boolean) -> Unit,
+    before: Int, onBefore: (Int) -> Unit,
+    active: Boolean, onActive: (Boolean) -> Unit,
+    preset: SimPurchase? = null,
+) {
+    Segmented(
+        listOf(CategoryKind.EXPENSE to Res.s(R.string.plan_pagar), CategoryKind.INCOME to Res.s(R.string.plan_receber)), kind, onKind,
+    )
+    Spacer(Modifier.height(12.dp))
+    // RF-CFX-12: modelos, só ao criar uma conta a pagar. Preenchem o nome, o ritmo e o dia; o valor é de cada um.
+    if (creating && kind == CategoryKind.EXPENSE) {
+        FieldLabel(Res.s(R.string.bill_templates))
+        FlowRow(Modifier.demoMark("billTemplates"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BillTemplates.all.forEachIndexed { i, t ->
+                AssistChip(onClick = { onTemplate(t) }, label = { Text(BillTemplates.label(t)) }, modifier = Modifier.demoMark("tpl$i"))
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    OutlinedTextField(
+        name, onName, label = { Text(Res.s(R.string.wallet_nome)) }, singleLine = true,
+        placeholder = { Text(if (kind == CategoryKind.EXPENSE) Res.s(R.string.plan_ex_aluguel_internet_netflix) else Res.s(R.string.plan_ex_salario)) },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth().demoMark("billName"),
+    )
+    // O rótulo muda com o ritmo: "todo mês" só vale para a conta mensal; na anual em 3x é "o valor de cada parcela".
+    FieldLabel(
+        when {
+            every == 1 -> Res.s(R.string.plan_valor_todo_mes_aproximado)
+            parts > 1 -> Res.s(R.string.bill_amount_part)
+            else -> Res.s(R.string.bill_amount_each)
+        },
+    )
+    AmountField(
+        amount, onAmount, color = if (kind == CategoryKind.INCOME) CryoTheme.colors.income else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.demoMark("billAmount"),
+    )
+    Spacer(Modifier.height(8.dp))
+    Stepper(
+        day, onDay, 1..31,
+        when {
+            every > 1 -> Res.s(if (kind == CategoryKind.EXPENSE) R.string.bill_due_on else R.string.bill_in_on)
+            kind == CategoryKind.EXPENSE -> Res.s(R.string.debt_vence_todo_dia)
+            else -> Res.s(R.string.plan_cai_todo_dia)
+        },
+        modifier = Modifier.demoMark("billDay"),
+    )
+    BillCycleFields(every, onEvery, parts, onParts, cash, onCash, startKey, onStart, endKey, onEnd, day, amount, l.today)
+    // ERR-100: a conta fixa que veio de uma compra simulada mostra, antes do "Salvar", quanto soma e a diferença para o
+    // preço (com centavos que não dividem, ela soma um pouco menos; a pessoa vê e decide). Acompanha o que muda aqui.
+    if (preset != null && creating) {
+        val check = PurchaseSim.billCheck(
+            preset.amount,
+            Bill(name = "", amount = amount, dueDay = day, startYm = startKey, every = every, installments = parts.coerceIn(1, every), endYm = endKey),
+        )
+        if (check != null) {
+            Text(
+                PurchaseSim.billCheckText(check, preset.amount, l.today),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (check.gap == 0L) MaterialTheme.colorScheme.onSurfaceVariant else CryoTheme.colors.warning,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+    // RF-FIX-10: só faz sentido ao criar uma conta cujo primeiro vencimento já passou (ou é deste mês).
+    if (creating && ymOf(startKey) <= l.today.ym()) {
+        Spacer(Modifier.height(8.dp))
+        SwitchRow(
+            Res.s(R.string.bill_already_paid, Dates.monthYearInSentence(ymOf(startKey), l.today)),
+            alreadyPaid, onAlreadyPaid, Res.s(R.string.bill_already_paid_hint),
+        )
+    }
+    FieldLabel(Res.s(R.string.plan_categoria))
+    CategoryGrid(l.categories(kind), cat, { onCat(it.id) })
+    FieldLabel(if (kind == CategoryKind.EXPENSE) Res.s(R.string.debt_paga_com) else Res.s(R.string.wallet_entra_conta))
+    SourceChips(l.activeAccounts, if (kind == CategoryKind.EXPENSE) l.activeCards else emptyList(), source, onSource)
+    if (kind == CategoryKind.EXPENSE) {
+        Spacer(Modifier.height(8.dp))
+        Column(Modifier.demoMark("billRemind")) {
+            SwitchRow(Res.s(R.string.debt_lembrar_vencimento), remind, onRemind, Res.s(R.string.debt_notificacao_celular))
+            if (remind) {
+                Stepper(before, onBefore, 0..7, Res.s(R.string.debt_avisar_antes), format = { if (it == 0) Res.s(R.string.debt_dia) else Res.p(R.plurals.count_days, it, it) })
+            }
+        }
+    }
+    if (!creating) SwitchRow(Res.s(R.string.plan_ativa), active, onActive, Res.s(R.string.plan_desligue_quando_conta_deixar))
 }
 
 /* ================================= Metas ================================= */
@@ -1566,7 +1741,6 @@ private fun GoalsTab(l: Ledger) {
     val nav = LocalNav.current
     val hide = LocalSettings.current.hideValues
     val archived = l.s.goals.filter { it.archived }
-    val archivedSaved = archived.sumOf { l.goalSaved(it.id) }
     var action by remember { mutableStateOf<Pair<Goal, Boolean>?>(null) } // meta, guardar?
     var opened by remember { mutableStateOf<Goal?>(null) }
     val engine = rememberEngine()
@@ -1592,28 +1766,7 @@ private fun GoalsTab(l: Ledger) {
           // RF-ORG (1.7, LA8): o total e as metas são blocos que a pessoa arruma (com as arquivadas, no fim).
           arranged(goalLayout, listOfNotNull(
             Block("total", Res.s(R.string.org_block_goals_total)) {
-            item(key = "total") {
-                FlatItem {
-                    Text(Res.s(R.string.plan_guardado_metas), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    MoneyText(l.activeGoals.sumOf { l.goalSaved(it.id) }, style = MaterialTheme.typography.headlineSmall)
-                    if (archivedSaved > 0) {
-                        Text(
-                            Res.s(R.string.plan_mais_metas_arquivadas, if (hide) Money.HIDDEN else Money.format(archivedSaved)),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    // RF-MOT-16: a previsão das metas (antes em Análises) mora aqui; a explicação, fechada com setinha.
-                    if (forecast != null && forecast.neededMonthly > 0) {
-                        Text(
-                            Res.s(R.string.gf_top, if (hide) Money.HIDDEN else Money.format(forecast.neededMonthly), if (hide) Money.HIDDEN else Money.format(forecast.surplusMonthly.coerceAtLeast(0))),
-                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp),
-                        )
-                        Expandable(Res.s(R.string.insights_como_cheguei_nesse_numero)) {
-                            Text(Res.s(R.string.gf_how), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
+            item(key = "total") { GoalsTotalCard(l, hide, forecast) }
             },
             Block("metas", Res.s(R.string.home_goals_short)) {
             l.activeGoals.chunked(2).forEachIndexed { i, row ->
@@ -1632,11 +1785,7 @@ private fun GoalsTab(l: Ledger) {
             },
           ))
         }
-        item(key = "nova") {
-            CryoButton(onClick = { nav.go(Routes.goalEdit()) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(Res.s(R.string.plan_nova_meta))
-            }
-        }
+        item(key = "nova") { NewGoalButton { nav.go(Routes.goalEdit()) } }
         // Sem metas ativas, as arquivadas continuam à vista (não há o que arrumar).
         if (l.activeGoals.isEmpty() && archived.isNotEmpty()) {
             item(key = "arquivadas") {
@@ -1663,9 +1812,17 @@ private fun GoalsTab(l: Ledger) {
     action?.let { (g, deposit) -> GoalMoneySheet(g, deposit, l, onDismiss = { action = null }) }
 }
 
-/** RF-MET-07: o bloco de uma meta: a ilustração, o anel do progresso, o nome, o guardado e a frase curta da previsão. */
+/**
+ * RF-MET-07: o bloco de uma meta: a ilustração, o anel do progresso, o nome, o guardado e a frase curta da previsão. [ring]
+ * é a fração do anel já desenhada (só a demonstração das metas, que enche o anel depois de guardar); a linha de baixo fica
+ * marcada para o contorno dela ("goalLine<id>", RF-GUI-09).
+ */
 @Composable
-private fun GoalTile(g: Goal, l: Ledger, hide: Boolean, forecast: io.github.h3yk0.cryo.domain.engine.GoalForecastItem?, modifier: Modifier, onClick: () -> Unit) {
+internal fun GoalTile(
+    g: Goal, l: Ledger, hide: Boolean, forecast: io.github.h3yk0.cryo.domain.engine.GoalForecastItem?, modifier: Modifier,
+    ring: Float = 1f,
+    onClick: () -> Unit,
+) {
     val saved = l.goalSaved(g.id)
     val ratio = saved.toFloat() / g.target.coerceAtLeast(1)
     val line = when {
@@ -1679,9 +1836,47 @@ private fun GoalTile(g: Goal, l: Ledger, hide: Boolean, forecast: io.github.h3yk
         g.name, modifier, subtitle = line, onClick = onClick,
         tone = if (late) CryoTheme.tones.attention else null,
         leading = { io.github.h3yk0.cryo.ui.components.GoalBadge(g, 40.dp) },
-        trailing = { ProgressRing(ratio, Color(g.color)) },
+        trailing = { ProgressRing(ratio * ring, Color(g.color)) },
+        subtitleModifier = Modifier.demoMark("goalLine${g.id}"),
         valueContent = { MoneyText(saved, style = MaterialTheme.typography.titleLarge) },
     )
+}
+
+/**
+ * RF-MET-07 e RF-MOT-16: o cartão do alto de Planejar › Metas: o total guardado nas metas ativas, o que ficou nas
+ * arquivadas e quanto guardar por mês para todas chegarem lá (com a explicação, fechada).
+ */
+@Composable
+internal fun GoalsTotalCard(l: Ledger, hide: Boolean, forecast: io.github.h3yk0.cryo.domain.engine.GoalForecast?) {
+    val archivedSaved = l.s.goals.filter { it.archived }.sumOf { l.goalSaved(it.id) }
+    FlatItem {
+        Text(Res.s(R.string.plan_guardado_metas), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        MoneyText(l.activeGoals.sumOf { l.goalSaved(it.id) }, style = MaterialTheme.typography.headlineSmall)
+        if (archivedSaved > 0) {
+            Text(
+                Res.s(R.string.plan_mais_metas_arquivadas, if (hide) Money.HIDDEN else Money.format(archivedSaved)),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // RF-MOT-16: a previsão das metas (antes em Análises) mora aqui; a explicação, fechada com setinha.
+        if (forecast != null && forecast.neededMonthly > 0) {
+            Text(
+                Res.s(R.string.gf_top, if (hide) Money.HIDDEN else Money.format(forecast.neededMonthly), if (hide) Money.HIDDEN else Money.format(forecast.surplusMonthly.coerceAtLeast(0))),
+                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp),
+            )
+            Expandable(Res.s(R.string.insights_como_cheguei_nesse_numero)) {
+                Text(Res.s(R.string.gf_how), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** RF-MET-01: o botão do fim de Planejar › Metas que abre o cadastro de uma meta nova (marcado "goalNew", RF-GUI-09). */
+@Composable
+internal fun NewGoalButton(onClick: () -> Unit) {
+    CryoButton(onClick = onClick, modifier = Modifier.fillMaxWidth().height(52.dp).demoMark("goalNew")) {
+        Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(Res.s(R.string.plan_nova_meta))
+    }
 }
 
 /** RF-MET-07: a folha da meta: o progresso, quanto guardar por mês, a previsão e as quatro ações. */
@@ -1692,35 +1887,49 @@ private fun GoalSheet(
     onDismiss: () -> Unit, onMoney: (deposit: Boolean) -> Unit, onEdit: () -> Unit,
 ) {
     val c = LocalContainer.current
-    val saved = l.goalSaved(g.id)
     CryoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                io.github.h3yk0.cryo.ui.components.GoalBadge(g, 48.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(g.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        Res.s(R.string.goal_sheet_progress, if (hide) Money.HIDDEN else Money.format(saved), if (hide) Money.HIDDEN else Money.format(g.target)),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                ProgressRing(saved.toFloat() / g.target.coerceAtLeast(1), Color(g.color), size = 52.dp)
-            }
-            Spacer(Modifier.height(12.dp))
-            GoalDetails(g, l, hide, forecast, outlook)
-            Spacer(Modifier.height(16.dp))
-            CryoButton(onClick = { onMoney(true) }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(Res.s(R.string.plan_guardar)) }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = { onMoney(false) }, enabled = saved > 0, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(Res.s(R.string.plan_retirar)) }
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onEdit) {
-                    Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(Res.s(R.string.plan_editar))
-                }
-                TextButton(onClick = { onDismiss(); archiveGoal(c, g) }) {
-                    Icon(Icons.Rounded.Archive, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(Res.s(R.string.wallet_arquivar))
-                }
-            }
+            GoalSheetContent(g, l, hide, forecast, outlook, onMoney = onMoney, onEdit = onEdit, onArchive = { onDismiss(); archiveGoal(c, g) })
+        }
+    }
+}
+
+/**
+ * RF-MET-07: o corpo da folha da meta (sem estado próprio; as margens são da folha, como na `MoneyActionContent`): o
+ * progresso, quanto guardar por mês, a previsão e as quatro ações. O "Guardar" fica marcado para o dedo da demonstração
+ * das metas ("goalSave", RF-GUI-09).
+ */
+@Composable
+internal fun ColumnScope.GoalSheetContent(
+    g: Goal, l: Ledger, hide: Boolean,
+    forecast: io.github.h3yk0.cryo.domain.engine.GoalForecastItem?, outlook: GoalOutlook?,
+    onMoney: (deposit: Boolean) -> Unit, onEdit: () -> Unit, onArchive: () -> Unit,
+) {
+    val saved = l.goalSaved(g.id)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        io.github.h3yk0.cryo.ui.components.GoalBadge(g, 48.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(g.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                Res.s(R.string.goal_sheet_progress, if (hide) Money.HIDDEN else Money.format(saved), if (hide) Money.HIDDEN else Money.format(g.target)),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        ProgressRing(saved.toFloat() / g.target.coerceAtLeast(1), Color(g.color), size = 52.dp)
+    }
+    Spacer(Modifier.height(12.dp))
+    GoalDetails(g, l, hide, forecast, outlook)
+    Spacer(Modifier.height(16.dp))
+    CryoButton(onClick = { onMoney(true) }, modifier = Modifier.fillMaxWidth().height(52.dp).demoMark("goalSave")) { Text(Res.s(R.string.plan_guardar)) }
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(onClick = { onMoney(false) }, enabled = saved > 0, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(Res.s(R.string.plan_retirar)) }
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(onClick = onEdit) {
+            Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(Res.s(R.string.plan_editar))
+        }
+        TextButton(onClick = onArchive) {
+            Icon(Icons.Rounded.Archive, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(Res.s(R.string.wallet_arquivar))
         }
     }
 }
@@ -1777,15 +1986,16 @@ private fun GoalDetails(g: Goal, l: Ledger, hide: Boolean, forecast: io.github.h
         g.archived && saved <= 0 -> Res.s(R.string.plan_arquivada_sem_dinheiro_guardado)
         g.archived -> Res.s(R.string.debt_arquivada_faltavam, if (hide) Money.HIDDEN else Money.format(max(0, g.target - saved)))
         need != null && g.deadline != null -> {
-            val months = ChronoUnit.MONTHS.between(l.today.ym(), g.deadline.ym()) + 1
+            val months = l.goalMonthsLeft(g.deadline)
             Res.s(
                 R.string.goal_save_per_month, if (hide) Money.HIDDEN else Money.format(need),
-                Dates.monthYearInSentence(g.deadline.ym(), l.today), Res.p(R.plurals.count_months, months.toInt(), months.toInt()),
+                Dates.monthYearInSentence(g.deadline.ym(), l.today), Res.p(R.plurals.count_months, months, months),
             )
         }
         else -> Res.s(R.string.plan_faltam, if (hide) Money.HIDDEN else Money.format(max(0, g.target - saved)))
     }
-    Text(info, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+    // A demonstração das metas (RF-GUI-09) contorna esta linha: quanto guardar por mês até o prazo.
+    Text(info, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp).demoMark("goalInfo"))
     // RF-MOT-16 (1.6): a resposta da previsão de metas (a sobra prevista do ano, pelo prazo mais perto).
     if (forecast != null && !g.archived && forecast.fit != io.github.h3yk0.cryo.domain.engine.GoalFit.DONE) {
         Text(
@@ -1901,6 +2111,53 @@ fun GoalsArchiveScreen() {
     withdrawing?.let { g -> GoalMoneySheet(g, deposit = false, l = l, onDismiss = { withdrawing = null }) }
 }
 
+/**
+ * O corpo do cadastro de uma meta (`GoalEditorScreen`): o nome, a ilustração, quanto quer juntar, o prazo (opcional), o
+ * que já está guardado (só ao criar) e a cor. Sem estado próprio: a tela guarda tudo e recebe cada mudança. As partes que
+ * a demonstração das metas segue têm marcas (RF-GUI-09): o nome ("goalName"), o valor ("goalTarget"), o prazo
+ * ("goalDeadline", com o botão "goalDefine") e o que já está guardado ("goalInitial"). [nameTyping]: só nas
+ * demonstrações, o nome com a cor de quando está sendo escrito.
+ */
+@Composable
+internal fun GoalEditorFields(
+    creating: Boolean,
+    name: String, onName: (String) -> Unit,
+    art: String, onArt: (String) -> Unit,
+    target: Long, onTarget: (Long) -> Unit,
+    deadline: java.time.LocalDate?, onPickDate: () -> Unit, onClearDate: () -> Unit,
+    initial: Long, onInitial: (Long) -> Unit,
+    color: Int, onColor: (Int) -> Unit,
+    nameTyping: Boolean = false,
+) {
+    OutlinedTextField(
+        name, onName, label = { Text(Res.s(R.string.plan_nome_meta)) }, singleLine = true, placeholder = { Text(Res.s(R.string.plan_ex_viagem_reserva_emergencia)) },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        colors = if (nameTyping) io.github.h3yk0.cryo.ui.components.typingColors() else OutlinedTextFieldDefaults.colors(),
+        modifier = Modifier.fillMaxWidth().demoMark("goalName"),
+    )
+    FieldLabel(Res.s(R.string.plan_icone))
+    io.github.h3yk0.cryo.ui.components.GoalArtChooser(io.github.h3yk0.cryo.domain.GoalArt.of(art), Color(color)) { onArt(it.key) }
+    FieldLabel(Res.s(R.string.plan_quanto_quer_juntar))
+    AmountField(target, onTarget, label = Res.s(R.string.plan_valor_meta), modifier = Modifier.demoMark("goalTarget"))
+    FieldLabel(Res.s(R.string.plan_prazo_opcional))
+    Row(Modifier.demoMark("goalDeadline"), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            deadline?.let { Dates.full(it) } ?: Res.s(R.string.debt_sem_prazo),
+            style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).clickable(onClick = onPickDate),
+        )
+        TextButton(onClick = onPickDate, modifier = Modifier.demoMark("goalDefine")) {
+            Text(if (deadline == null) Res.s(R.string.debt_definir) else Res.s(R.string.debt_mudar))
+        }
+        if (deadline != null) TextButton(onClick = onClearDate) { Text(Res.s(R.string.debt_tirar)) }
+    }
+    if (creating) {
+        FieldLabel(Res.s(R.string.plan_ja_tem_algo_guardado))
+        AmountField(initial, onInitial, label = Res.s(R.string.plan_ja_guardado), modifier = Modifier.demoMark("goalInitial"))
+    }
+    FieldLabel(Res.s(R.string.wallet_cor))
+    ColorChooser(color, onColor)
+}
+
 @Composable
 fun GoalEditorScreen(id: Long?) {
     val l = rememberLedger() ?: return LoadingBox()
@@ -1945,29 +2202,15 @@ fun GoalEditorScreen(id: Long?) {
                 Modifier.padding(bottom = 12.dp),
             )
         }
-        OutlinedTextField(
-            name, { name = it }, label = { Text(Res.s(R.string.plan_nome_meta)) }, singleLine = true, placeholder = { Text(Res.s(R.string.plan_ex_viagem_reserva_emergencia)) },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
+        GoalEditorFields(
+            creating = existing == null,
+            name = name, onName = { name = it },
+            art = art, onArt = { art = it },
+            target = target, onTarget = { target = it },
+            deadline = deadline?.let { java.time.LocalDate.ofEpochDay(it) }, onPickDate = { pickDate = true }, onClearDate = { deadline = null },
+            initial = initial, onInitial = { initial = it },
+            color = color, onColor = { color = it },
         )
-        FieldLabel(Res.s(R.string.plan_icone))
-        io.github.h3yk0.cryo.ui.components.GoalArtChooser(io.github.h3yk0.cryo.domain.GoalArt.of(art), Color(color)) { art = it.key }
-        FieldLabel(Res.s(R.string.plan_quanto_quer_juntar))
-        AmountField(target, { target = it }, label = Res.s(R.string.plan_valor_meta))
-        FieldLabel(Res.s(R.string.plan_prazo_opcional))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                deadline?.let { Dates.full(java.time.LocalDate.ofEpochDay(it)) } ?: Res.s(R.string.debt_sem_prazo),
-                style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).clickable { pickDate = true },
-            )
-            TextButton(onClick = { pickDate = true }) { Text(if (deadline == null) Res.s(R.string.debt_definir) else Res.s(R.string.debt_mudar)) }
-            if (deadline != null) TextButton(onClick = { deadline = null }) { Text(Res.s(R.string.debt_tirar)) }
-        }
-        if (existing == null) {
-            FieldLabel(Res.s(R.string.plan_ja_tem_algo_guardado))
-            AmountField(initial, { initial = it }, label = Res.s(R.string.plan_ja_guardado))
-        }
-        FieldLabel(Res.s(R.string.wallet_cor))
-        ColorChooser(color) { color = it }
         if (existing != null) {
             Spacer(Modifier.height(20.dp))
             if (existing.archived) {

@@ -112,11 +112,44 @@ class I18nTest {
             AppLocale.set(AppLanguage.AR, LocaleSettings.latinDigits(AppLanguage.AR, l), cur)
             val v = Money.format(123456)
             assertTrue("$tag: $v", v.contains("1,234.56") && v.contains(sym) && v.none { it in ARABIC_INDIC })
-            assertTrue("$tag: compacto", Money.compact(12345678).contains("123${nb}ألف"))
+            // ERR-115: entre o espaço que não quebra e as letras vai a marca invisível da direita para a esquerda.
+            assertTrue("$tag: compacto", Money.compact(12345678).contains("123${nb}\u200Fألف"))
         }
         use("he-IL", "ILS")
         assertTrue(Money.format(123456).let { it.contains("1,234.56") && it.contains("₪") })
         assertTrue(Money.compact(12345678).contains("123K"))
+    }
+
+    /**
+     * ERR-115: nas moedas árabes, o espaço que não quebra entre o número e as letras da moeda leva a marca invisível da
+     * direita para a esquerda (RLM) do lado das letras. Sem ela, o Android media o valor de um jeito e quebrava a linha de
+     * outro: o último "." de "ر.س." caía sozinho na linha de baixo, ou virava reticências. As outras moedas e línguas saem
+     * iguais, caractere por caractere.
+     */
+    @Test fun moedasArabesComAMarcaDeDirecao() {
+        val rlm = '\u200F'
+        fun rtl(c: Char) = c.isLetter() && Character.getDirectionality(c).let { it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
+        /** Nenhum espaço que não quebra fica colado numa letra da direita para a esquerda: a marca vai no meio. */
+        fun marked(v: String) = v.indices.none { i ->
+            (v[i] == nb || v[i] == '\u202F') && (v.getOrNull(i + 1)?.let(::rtl) == true || v.getOrNull(i - 1)?.let(::rtl) == true)
+        }
+        for ((tag, cur) in listOf("ar-SA" to "SAR", "ar-AE" to "AED", "ar-EG" to "EGP")) {
+            AppLocale.set(AppLanguage.AR, LocaleSettings.latinDigits(AppLanguage.AR, Locale.forLanguageTag(tag)), cur)
+            for (v in listOf(Money.format(26970), Money.format(0), Money.format(-123456789), Money.signed(-26970), Money.HIDDEN, Money.compact(12345678))) {
+                assertTrue("$tag: a marca em \"$v\"", marked(v) && v.contains("$nb$rlm"))
+            }
+        }
+        // As outras moedas e línguas saem iguais ao formato do Android, caractere por caractere (nenhuma marca nova).
+        for ((tag, cur) in listOf("pt-BR" to "BRL", "he-IL" to "ILS", "fr-FR" to "EUR", "ru-RU" to "RUB", "hi-IN" to "INR", "ja-JP" to "JPY")) {
+            use(tag, cur)
+            val android = java.text.NumberFormat.getCurrencyInstance(AppLocale.locale).apply {
+                currency = AppLocale.currency
+                minimumFractionDigits = AppLocale.fractionDigits
+                maximumFractionDigits = AppLocale.fractionDigits
+                roundingMode = java.math.RoundingMode.HALF_UP
+            }.format(java.math.BigDecimal.valueOf(123456).movePointLeft(2))
+            assertEquals(tag, android, Money.format(123456))
+        }
     }
 
     /**

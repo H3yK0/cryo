@@ -194,7 +194,9 @@ class PhraseParser(private val ctx: ParseContext) {
                 cardId = c?.id ?: defaultCard()
                 val acc = accMatches.firstOrNull { a -> c == null || a.ranges.none { it in c.ranges } }
                 acc?.let { consume(it) }
-                accountId = acc?.id ?: ctx.cards.firstOrNull { it.id == cardId }?.payAccountId ?: methodAccount()
+                // ERR-111 (RF-CON-06): a conta de pagamento do cartão só vale se não foi arquivada.
+                accountId = acc?.id ?: ctx.cards.firstOrNull { it.id == cardId }?.payAccountId
+                    ?.takeIf { id -> ctx.accounts.any { it.id == id && !it.archived } } ?: methodAccount()
             }
             TxType.TRANSFER -> {
                 val ordered = accMatches.sortedBy { it.pos }.distinctBy { it.id }

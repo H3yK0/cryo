@@ -380,6 +380,30 @@ A folha de voz (`ui/tx/VoiceSheet.kt`, RF-VOZ-08) segue o protótipo aprovado pe
   cada toque em "Ver o Natal" ou "Ver o Réveillon", a animação), as datas (com "Agora" na festa do dia) e as quatro chaves.
   Imagem 144.
 
+### 6.2c O "Aprender o Cryo" animado (2.0, `ui/learn/`)
+
+Cada lição com demonstração é um mini-filme feito com as peças de verdade das telas (os mesmos cartões, botões e listas), no
+tema, na cor, na língua e na moeda de quem usa. Não é vídeo: nada pesa no APK, e a cena nunca grava nem navega.
+
+- **O tocador** (DS-COMP-32, TELA-DEMO): no alto, o X, o nome da lição e "3 de 6". No meio, o **palco**: um cartão com a
+  tela do Cryo em miniatura (a cena tem o tamanho de uma tela de celular e cabe inteira quando a câmera se afasta). Embaixo,
+  a **barrinha dos passos** (um traço por passo; o de agora enche com o tempo, e tocar num traço vai para o passo), a
+  **legenda** numerada ("3. Toque na setinha. O Cryo entende a frase.") e os controles redondos: voltar um passo, pausar e
+  continuar (o do meio, tonal) e ver de novo.
+- **O dedo**: a mão com a ponta do dedo. Ele chega pelo lado do toque e nunca passa por cima de outro botão; o toque é um
+  anel que se abre na peça tocada e sai com ela (uma folha ou um aviso que cobre a peça cobre o anel também).
+- **A câmera** segue a peça pelo nome e aproxima o que importa sem cortar a peça nos lados; o resto da tela esmaece
+  enquanto ela chega. Um bloco de meia tela fica de perto (o zoom de 2×, espelhado em árabe e hebraico).
+- **O contorno** (`DemoSpot`): o anel na cor principal em volta da peça do passo, rente ao que aparece.
+- **No fim**, a cena para no último quadro, com "Ver de novo" (contornado) e "Ir para" (o `CryoButton`, que abre a tela da
+  lição com o destaque).
+- **Parado** (as "Animações do app" desligadas, "Remover animações" ou o leitor de tela): cada passo é um quadro fixo, com
+  "Anterior" e "Próximo" no lugar dos controles.
+- Na lista do "Aprender o Cryo", a lição com demonstração tem o ▶ à direita e a abre; no cartão da dica, "Me mostra como"
+  (seção 11, o guia).
+- Imagens 177–201 (`LessonDemoTest`: 177 + a ordem da lição, a letra é o passo; 198 o fim, 199 parado, 200 em árabe e 201
+  com a fonte em 200%) e 89 (`GuideFlowTest`, a dica com os três botões).
+
 ### 6.2 Barra com voz, ilustrações e momentos (1.5)
 
 - **Barra de baixo com o botão de voz no centro** (RF-ALC-01): 2 abas de cada lado; o botão tem 68 dp, a cor principal com
@@ -505,6 +529,8 @@ Todos em `ui/components/Charts.kt`, desenhados em Canvas com as cores do tema:
 | <img src="visual/central-de-avisos.png" width="220"><br>Central de avisos (1.6) | <img src="visual/orcamento-geral.png" width="220"><br>Orçamento Geral (1.6) | <img src="visual/ajustes-voz.png" width="220"><br>Ajustes › Voz (1.6) |
 | <img src="visual/analises-funil.png" width="220"><br>Fluxo do dinheiro: o Funil (1.7) | <img src="visual/calendario-temperatura.png" width="220"><br>Calendário de temperatura (1.7) | <img src="visual/organizar-tela.png" width="220"><br>Organizar esta tela (1.7) |
 | <img src="visual/ajustes-bloqueio.png" width="220"><br>Bloquear de novo e modo privacidade (1.7) | <img src="visual/widget.png" width="220"><br>Widget, nos três tamanhos (1.7) | <img src="visual/widget-editar.png" width="220"><br>Editar o widget (1.7) |
+| <img src="visual/calculadora.png" width="220"><br>A calculadora no campo de valor (2.0) | <img src="visual/escolher-o-icone.png" width="220"><br>Escolher o ícone, com um emoji (2.0) | <img src="visual/categorias-sugeridas.png" width="220"><br>Categorias sugeridas (2.0) |
+| <img src="visual/me-devem.png" width="220"><br>"Me devem" (2.0) | <img src="visual/aprender-demonstracao.png" width="220"><br>"Aprender o Cryo": a demonstração (2.0) | <img src="visual/aprender-demonstracao-fim.png" width="220"><br>O fim da demonstração (2.0) |
 
 **Motor financeiro (1.5)**: os números vêm com a explicação de onde saíram e, quando são previsão, com a faixa (8 em cada 10
 cenários). A nota de saúde usa verde (Bem/Ótima), âmbar (Em construção) e vermelho (Atenção), sempre com a palavra junto.
@@ -533,15 +559,16 @@ há parcelas.
 | <img src="visual/escolher-a-fatura.png" width="220"><br>Escolher a fatura | <img src="visual/previsao-saldo-minimo.png" width="220"><br>Saldo mínimo previsto | <img src="visual/conta-fixa-anual.png" width="220"><br>Conta fixa anual em parcelas |
 
 **Perfil, guia e cartão (1.5)**: a bolinha do Início é um botão (48 dp) e abre o painel do perfil; "Todos os ajustes" fica à vista
-sem rolar. O guia fala pouco: um cartão acima da barra de abas, com o ícone do assunto, uma ou duas frases e dois botões
-("Me mostra" é o principal, `CryoButton`; "Agora não" é texto). O destaque escurece o resto e contorna o ponto com um anel na cor
-principal; um toque fecha. Em "Aprender o Cryo", o que a pessoa já usa ganha o visto na cor principal (nunca verde: verde é
+sem rolar. O guia fala pouco: um cartão acima da barra de abas, com o ícone do assunto, uma ou duas frases e os botões. Desde a
+2.0 são três: "Agora não" (texto), "Ir para" (contornado; o antigo "Me mostra") e, quando a lição tem demonstração, "Me mostra
+como" com o ▶, o principal (`CryoButton`); sem demonstração, "Ir para" é o principal (seção 6.2c). O destaque escurece o resto e
+contorna o ponto com um anel na cor principal; um toque fecha. Em "Aprender o Cryo", o que a pessoa já usa ganha o visto na cor principal (nunca verde: verde é
 dinheiro que entra). Na tela do cartão, "Nova compra" continua sendo a ação cheia; "Estorno" e "Ajustar total" são contornadas.
 
 | | | |
 |---|---|---|
 | <img src="visual/perfil.png" width="220"><br>Perfil | <img src="visual/perfil-editar.png" width="220"><br>Editar perfil | <img src="visual/guia-dica.png" width="220"><br>Dica do guia |
-| <img src="visual/guia-destaque.png" width="220"><br>"Me mostra": o destaque | <img src="visual/aprender-o-cryo.png" width="220"><br>Aprender o Cryo | <img src="visual/cartao-estorno-ajuste.png" width="220"><br>Cartão: estorno e ajustar total |
+| <img src="visual/guia-destaque.png" width="220"><br>"Ir para": o destaque | <img src="visual/aprender-o-cryo.png" width="220"><br>Aprender o Cryo | <img src="visual/cartao-estorno-ajuste.png" width="220"><br>Cartão: estorno e ajustar total |
 
 **Como usar o Cryo (passeio, 1.4)**: cada página anima a ilustração e para no quadro final (aqui, o final).
 

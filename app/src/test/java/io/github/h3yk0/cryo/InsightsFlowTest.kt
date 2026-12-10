@@ -38,6 +38,11 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.h3yk0.cryo.data.AppSettings
 import io.github.h3yk0.cryo.data.ThemeMode
 import io.github.h3yk0.cryo.domain.Dates
+import io.github.h3yk0.cryo.domain.Res
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.swipeUp
 import io.github.h3yk0.cryo.domain.FlowKind
 import io.github.h3yk0.cryo.domain.Ledger
 import io.github.h3yk0.cryo.domain.Money
@@ -269,8 +274,53 @@ class InsightsFlowTest {
         show(s = settings.copy(hideValues = true)) { FlowFunnel(flow, hide = true, onNode = {}) }
         val desc = rule.onAllNodes(hasContentDescription(flow.destinations.first().label, substring = true))[0]
             .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
-        assertTrue(desc.contains(Money.HIDDEN))
+        // ACS-04 (ERR-110): o leitor de tela diz "Valor escondido" (antes, os pontinhos do Money.HIDDEN).
+        assertTrue(desc.contains(Res.s(R.string.common_valor_escondido)))
         (flow.sources + flow.destinations).forEach { n -> assertFalse("${n.label} apareceu com valor", desc.contains(Money.format(n.value))) }
+        assertFalse("nenhum valor na descrição", Regex("""R\$[\s ]*[-−]?\d""").containsMatchIn(desc))
+    }
+
+    /** Todos os textos da tela agora, inclusive as descrições para o leitor de tela. */
+    private fun texts(): List<String> {
+        val out = ArrayList<String>()
+        fun walk(n: SemanticsNode) {
+            n.config.getOrNull(SemanticsProperties.Text)?.forEach { out += it.text }
+            n.config.getOrNull(SemanticsProperties.EditableText)?.let { out += it.text }
+            n.config.getOrNull(SemanticsProperties.ContentDescription)?.forEach { out += it }
+            n.children.forEach(::walk)
+        }
+        rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::walk)
+        return out
+    }
+
+    /**
+     * ERR-110 (RF-INI-04, ACS-04): com "Esconder valores", Análises inteira não mostra valor nenhum, nem para o leitor de
+     * tela. As barras dos 6 meses mostravam o que entrou e saiu no mês escolhido e liam o de cada mês; o calendário de
+     * calor lia o gasto de cada dia ("Dia 5: gastou …").
+     */
+    @Test fun analisesSemValoresQuandoEscondidos() {
+        val ym = YearMonth.from(day)
+        val daily = ledger().dailyExpenses(ym)
+        val spent = (1 until daily.size).first { daily[it] > 0 && !ym.atDay(it).isAfter(day) }
+        show(s = settings.copy(hideValues = true)) { InsightsScreen() }
+        waitText("Saúde financeira")
+        val money = Regex("""R\$[\s ]*[-−]?\d""")
+        val leaks = LinkedHashSet<String>()
+        val all = LinkedHashSet<String>()
+        // A tela inteira: o que fica fora da tela não está na árvore, então rola até o fim conferindo a cada passo.
+        repeat(10) {
+            texts().forEach { t -> all += t; if (money.containsMatchIn(t)) leaks += t }
+            rule.onAllNodes(hasScrollToKeyAction()).onFirst().performTouchInput { swipeUp() }
+            rule.waitForIdle()
+        }
+        texts().forEach { t -> all += t; if (money.containsMatchIn(t)) leaks += t }
+        assertTrue("valores à vista com \"Esconder valores\": $leaks", leaks.isEmpty())
+        // As barras e o calendário continuam lá (e o leitor de tela continua lendo o mês e o dia), só que sem os valores:
+        // ACS-04, o valor escondido é lido como "Valor escondido".
+        val said = Res.s(R.string.common_valor_escondido)
+        val month = Res.s(R.string.chart_entrou_saiu, Dates.monthName(ym), said, said)
+        assertTrue("a descrição das barras", all.any { month in it })
+        assertTrue("a descrição do dia com gasto", Res.s(R.string.chart_dia_gastou, spent, said) in all)
     }
 
     /** RF-ANA-02 e DS-COR-06: o calendário de calor nas cores da temperatura, no claro e no escuro. */

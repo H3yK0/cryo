@@ -3,20 +3,27 @@
 package io.github.h3yk0.cryo.ui.learn
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -62,9 +69,15 @@ class DemoStep(val caption: String, val end: Int, val still: Int)
  * (o normal), o zoom nunca corta a peça dos lados: ela cabe inteira na largura do palco, com uma folga, e um texto da
  * peça nunca aparece pela metade. Sem ele, um close de propósito numa parte da peça (o começo do campo, onde a frase é
  * escrita; o canto com a calculadora).
+ *
+ * Com [keep], a vista mostra duas peças juntas (a linha nova na lista e a mensagem com o "Desfazer" embaixo): a câmera
+ * olha para o retângulo que cobre as duas ([ax] e [ay] valem nele) e o zoom diminui até as duas caberem na altura do
+ * palco, no máximo até a cena inteira. Seja qual for o lugar da linha (a lista curta de quem tem poucas categorias, a
+ * longa de quem tem muitas), as duas aparecem.
  */
 class DemoCam(
     val t: Int, val anchor: String?, val z: Float = 1f, val ax: Float = .5f, val ay: Float = .5f, val fit: Boolean = true,
+    val keep: String? = null,
 )
 
 /**
@@ -81,8 +94,11 @@ class DemoPt(
  * Um destaque: um contorno em volta da peça [anchor] do instante [from] ao [to] (ele aparece e some em [DemoSpot.FADE] ms),
  * para mostrar "é aqui" quando o passo não pede um toque (o resultado no campo, a linha nova no fim do mês). A folga em
  * volta da peça é [padX] dos lados e [padY] em cima e embaixo, em dp (numa linha de lista, pouca: não cobre as vizinhas).
+ * Com [round], o contorno é um círculo em volta da peça (para um botão redondo, como o do meio da barra), com a folga [padX].
  */
-class DemoSpot(val anchor: String, val from: Int, val to: Int, val padX: Float = 6f, val padY: Float = 6f) {
+class DemoSpot(
+    val anchor: String, val from: Int, val to: Int, val padX: Float = 6f, val padY: Float = 6f, val round: Boolean = false,
+) {
     /** Quanto o destaque aparece no instante [t] (de 0 a 1). */
     fun alphaAt(t: Int): Float = if (t !in from..to) 0f else seg(t, from, from + FADE) * (1f - seg(t, to - FADE, to))
 
@@ -92,8 +108,17 @@ class DemoSpot(val anchor: String, val from: Int, val to: Int, val padX: Float =
 }
 
 /**
- * A demonstração de uma lição: os passos (com as legendas), a câmera, o dedo, os instantes dos toques, os destaques e a
- * cena, desenhada no instante pedido. A cena só pode depender do instante: a mesma hora dá sempre o mesmo quadro (é isso
+ * Um toque longo (o "segurar"): o dedo fica apertado de [from] a [to] e um anel em volta dele enche nesse tempo, como uma
+ * contagem; em [to] o gesto vale (ponha [to] também nos toques da demonstração, para o anel do toque sair ali).
+ */
+class DemoHold(val from: Int, val to: Int) {
+    /** Quanto o anel já encheu no instante [t] (de 0 a 1; fora do toque longo, nada). */
+    fun fillAt(t: Int): Float = if (t !in from..to) 0f else lin(t, from, to)
+}
+
+/**
+ * A demonstração de uma lição: os passos (com as legendas), a câmera, o dedo, os instantes dos toques, os toques longos,
+ * os destaques e a cena, desenhada no instante pedido. A cena só pode depender do instante: a mesma hora dá sempre o mesmo quadro (é isso
  * que deixa voltar, pausar e pular para um passo).
  */
 class Demo(
@@ -103,6 +128,7 @@ class Demo(
     val finger: List<DemoPt>,
     val taps: List<Int>,
     val spots: List<DemoSpot> = emptyList(),
+    val holds: List<DemoHold> = emptyList(),
     val scene: @Composable DemoScope.(t: Int) -> Unit,
 ) {
     init {
@@ -127,19 +153,73 @@ class Demo(
 
 /** O que a cena recebe: o jeito de marcar as peças que a câmera e o dedo seguem. */
 class DemoScope internal constructor(internal val anchors: DemoAnchors) {
-    /** Marca esta peça da cena com o nome [name] (único na cena). */
-    fun Modifier.anchor(name: String): Modifier = this.then(Modifier.onGloballyPositioned { anchors.coords[name] = it })
+    /** Marca esta peça da cena com o nome [name] (único na cena), na camada em que ela aparece ([LocalDemoLayer]). */
+    fun Modifier.anchor(name: String): Modifier = this.then(anchors.markModifier(name))
 }
+
+/**
+ * Em que camada da cena uma peça está: 0 = a tela; a folha, a janela e a mensagem de baixo ficam uma camada acima do que
+ * estava embaixo delas ([DemoLayer]). O anel do toque some quando a peça tocada fica coberta por uma camada de cima (a
+ * folha que sobe por cima do botão que a abriu): ali ele pareceria um toque na folha.
+ */
+internal val LocalDemoLayer = compositionLocalOf { 0 }
+
+/** As marcas da cena, para as peças que não recebem o [DemoScope] (a mensagem de baixo) se marcarem como camada. */
+internal val LocalDemoAnchors = staticCompositionLocalOf<DemoAnchors?> { null }
+
+/** Põe [content] uma camada acima do que já está na cena: uma folha, uma janela, a mensagem de baixo. */
+@Composable
+internal fun DemoLayer(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalDemoLayer provides LocalDemoLayer.current + 1, content = content)
+
+/**
+ * Marca esta peça como o corpo de uma camada, que cobre o que está embaixo dela (a folha, a janela, a mensagem; o fundo
+ * que escurece não: o que fica atrás dele continua à vista). Vai depois do `graphicsLayer` que a desloca ou a encolhe,
+ * para a medida ser a de onde ela aparece.
+ */
+internal fun Modifier.demoCover(): Modifier = composed {
+    val anchors = LocalDemoAnchors.current ?: return@composed Modifier
+    val layer = LocalDemoLayer.current
+    val key = remember { Any() }
+    DisposableEffect(anchors, key) { onDispose { anchors.covers.remove(key) } }
+    Modifier.onGloballyPositioned { anchors.covers[key] = DemoCover(it, layer) }
+}
+
+/** O corpo de uma camada da cena ([demoCover]): onde ele está e em que camada. */
+internal class DemoCover(val coords: LayoutCoordinates, val layer: Int)
 
 /** Onde cada peça marcada está agora, em pixels da cena (sem a câmera). */
 internal class DemoAnchors {
     val coords = HashMap<String, LayoutCoordinates>()
+
+    /** A camada de cada peça marcada ([LocalDemoLayer]). */
+    val layers = HashMap<String, Int>()
+
+    /** Os corpos das camadas que estão na cena ([demoCover]). */
+    val covers = HashMap<Any, DemoCover>()
     var root: LayoutCoordinates? = null
 
-    fun sceneRect(name: String): Rect? {
-        val c = coords[name] ?: return null
+    /** A marca da peça [name], com a camada lida onde ela aparece (a peça passada para dentro de uma folha é da folha). */
+    fun markModifier(name: String): Modifier = Modifier.composed {
+        val layer = LocalDemoLayer.current
+        Modifier.onGloballyPositioned { coords[name] = it; layers[name] = layer }
+    }
+
+    fun sceneRect(name: String): Rect? = coords[name]?.let { rectOf(it) }
+
+    private fun rectOf(c: LayoutCoordinates): Rect? {
         val r = root ?: return null
         return if (c.isAttached && r.isAttached) r.localBoundingBoxOf(c, clipBounds = false) else null
+    }
+
+    /**
+     * Se o meio da peça [name] está embaixo do corpo de uma camada de cima agora (a folha que subiu por cima do botão que
+     * a abriu, a janela por cima da linha tocada).
+     */
+    fun covered(name: String): Boolean {
+        val r = sceneRect(name) ?: return false
+        val layer = layers[name] ?: 0
+        return covers.values.any { k -> k.layer > layer && rectOf(k.coords)?.contains(r.center) == true }
     }
 
     /** Todas as peças que estão na cena agora. */
@@ -201,10 +281,16 @@ internal fun demoView(demo: Demo, t: Int, w: Float, h: Float, sw: Float, sh: Flo
     val base = w / sw
     val zFit = minOf(1f, (h / sh) / base)
     fun target(k: DemoCam): Triple<Float, Float, Float> {
-        val r = k.anchor?.let { probe?.rect(it, k.t) } ?: return Triple(sw / 2, sh / 2, zFit)
+        val one = k.anchor?.let { probe?.rect(it, k.t) } ?: return Triple(sw / 2, sh / 2, zFit)
+        val kept = k.keep?.let { probe?.rect(it, k.t) }
+        val r = if (kept == null) one else Rect(
+            minOf(one.left, kept.left), minOf(one.top, kept.top), maxOf(one.right, kept.right), maxOf(one.bottom, kept.bottom),
+        )
         val ax = if (rtl) 1f - k.ax else k.ax
         // A peça inteira na largura do palco (nunca menos que a largura da cena: o zoom só diminui até o normal).
-        val z = if (k.fit && r.width > 0f) minOf(k.z, maxOf(1f, CAM_FIT * sw / r.width)) else k.z
+        var z = if (k.fit && r.width > 0f) minOf(k.z, maxOf(1f, CAM_FIT * sw / r.width)) else k.z
+        // As duas peças também na altura do palco (a vista mostra h / (base × z) da cena), no máximo até a cena inteira.
+        if (kept != null && r.height > 0f) z = minOf(z, maxOf(zFit, CAM_FIT * (h / base) / r.height))
         return Triple(r.left + ax * r.width, r.top + k.ay * r.height, z)
     }
     val cams = demo.cams
@@ -238,8 +324,9 @@ private val NoCount: (String) -> Unit = {}
 internal fun DemoSceneLocals(anchors: DemoAnchors, content: @Composable () -> Unit) {
     val d = LocalDensity.current
     // As partes marcadas dentro das peças de verdade (`Modifier.demoMark`) entram nas mesmas marcas da cena.
-    val marks = remember(anchors) { DemoMarks { name -> Modifier.onGloballyPositioned { anchors.coords[name] = it } } }
+    val marks = remember(anchors) { DemoMarks { name -> anchors.markModifier(name) } }
     CompositionLocalProvider(
+        LocalDemoAnchors provides anchors,
         LocalDensity provides Density(d.density, minOf(1f, d.fontScale)),
         LocalAppearAnimations provides false,
         LocalGuideSpots provides null,
@@ -259,20 +346,61 @@ internal fun DemoSceneLocals(anchors: DemoAnchors, content: @Composable () -> Un
  */
 @Composable
 fun DemoScope.SheetOverlay(open: Float, scroll: Float = 0f, content: @Composable ColumnScope.() -> Unit) {
+    SheetFrame(open) { view ->
+        ScrolledColumn(scroll, view) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), content = content)
+        }
+    }
+}
+
+/**
+ * A folha de uma lista longa (como a "Escolher o ícone", uma `LazyColumn` com as margens de 20 dp dos lados e 32 dp
+ * embaixo): cada peça de [content] é um item, e a lista rola na fração [focus] até o item marcado com
+ * `Modifier.layoutId(DemoFocus)`, como a [FocusColumn]. [open] vai de 0 (fechada) a 1 (aberta).
+ */
+@Composable
+fun DemoScope.FocusSheetOverlay(open: Float, focus: Float, content: @Composable () -> Unit) {
+    SheetFrame(open) { view ->
+        FocusColumn(focus, view.padding(horizontal = 20.dp)) {
+            content()
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+/**
+ * A folha de um conteúdo comprido que não é uma lista (como a "Novo orçamento", com a grade das categorias), do jeito da
+ * [SheetOverlay]: na fração [focus], rola só o que falta para a parte marcada com `demoFocusPart` (pela [FocusPart])
+ * aparecer inteira; depois, na fração [toEnd], até o fim (o botão de salvar). [open] vai de 0 (fechada) a 1 (aberta).
+ */
+@Composable
+fun DemoScope.PartSheetOverlay(open: Float, focus: Float, toEnd: Float, content: @Composable ColumnScope.() -> Unit) {
+    SheetFrame(open) { view ->
+        FocusColumn(focus, view, next = toEnd, minimal = true, part = true) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), content = content)
+            Spacer(Modifier.layoutId(DemoFocusNext))
+        }
+    }
+}
+
+/** A moldura das folhas da cena: o fundo que escurece, a folha subindo com a alça e o conteúdo ("sheetView"). */
+@Composable
+private fun DemoScope.SheetFrame(open: Float, body: @Composable (view: Modifier) -> Unit) {
     if (open <= 0f) return
-    Box(Modifier.fillMaxSize()) {
-        val scrim = BottomSheetDefaults.ScrimColor
-        Box(Modifier.fillMaxSize().background(scrim.copy(alpha = scrim.alpha * open.coerceIn(0f, 1f))))
-        Surface(
-            shape = BottomSheetDefaults.ExpandedShape, color = BottomSheetDefaults.ContainerColor,
-            tonalElevation = BottomSheetDefaults.Elevation,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(top = 40.dp)
-                .graphicsLayer { translationY = (1f - open.coerceIn(0f, 1f)) * size.height },
-        ) {
-            Column {
-                BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
-                ScrolledColumn(scroll, Modifier.fillMaxWidth().clipToBounds().anchor("sheetView")) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), content = content)
+    // A folha é uma camada por cima da tela: o que ela cobre (o botão que a abriu) não leva mais o anel do toque.
+    DemoLayer {
+        Box(Modifier.fillMaxSize()) {
+            val scrim = BottomSheetDefaults.ScrimColor
+            Box(Modifier.fillMaxSize().background(scrim.copy(alpha = scrim.alpha * open.coerceIn(0f, 1f))))
+            Surface(
+                shape = BottomSheetDefaults.ExpandedShape, color = BottomSheetDefaults.ContainerColor,
+                tonalElevation = BottomSheetDefaults.Elevation,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(top = 40.dp)
+                    .graphicsLayer { translationY = (1f - open.coerceIn(0f, 1f)) * size.height }.demoCover(),
+            ) {
+                Column {
+                    BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
+                    body(Modifier.fillMaxWidth().clipToBounds().anchor("sheetView"))
                 }
             }
         }

@@ -33,11 +33,16 @@ import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerFormatter
+import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -63,12 +68,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -78,7 +88,10 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.h3yk0.cryo.data.Palette
 import io.github.h3yk0.cryo.data.db.Account
 import io.github.h3yk0.cryo.data.db.Category
@@ -133,6 +146,12 @@ fun AmountField(
     autoFocus: Boolean = false,
     onDone: (() -> Unit)? = null,
     calculatorModifier: Modifier = Modifier,
+    /**
+     * RF-GUI-10: só nas demonstrações, com "Esconder valores": a cena é um filme (ninguém digita ali), então o campo
+     * mostra o valor escondido, como o `MoneyText`, e nunca um valor da pessoa. Nas telas, o campo sempre mostra o que
+     * a pessoa digita.
+     */
+    hidden: Boolean = false,
 ) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -164,7 +183,14 @@ fun AmountField(
                 modifier = Modifier.padding(horizontal = 28.dp),
             )
             Spacer(Modifier.height(4.dp))
-            BasicTextField(
+            if (hidden) {
+                // A mesma letra e a mesma altura do campo; o leitor de tela diz "Valor escondido" (ACS-04).
+                val said = stringResource(R.string.common_valor_escondido)
+                Text(
+                    Money.HIDDEN, style = MaterialTheme.typography.displaySmall.copy(color = color, textAlign = TextAlign.Center),
+                    maxLines = 1, modifier = Modifier.fillMaxWidth().semantics { contentDescription = said },
+                )
+            } else BasicTextField(
                 value = TextFieldValue(digits, TextRange(digits.length)),
                 onValueChange = { v ->
                     val d = v.text.filter(Char::isDigit).trimStart('0').take(12)
@@ -222,6 +248,8 @@ fun CategoryGrid(categories: List<Category>, selectedId: Long?, onSelect: (Categ
                 val sel = c.id == selectedId
                 Column(
                     Modifier
+                        // RF-GUI-09: cada categoria marcada para o dedo das demonstrações (fora de uma cena, nada).
+                        .demoMark("cat${c.id}")
                         .width(itemW)
                         .clip(MaterialTheme.shapes.medium)
                         .selectable(selected = sel, role = Role.RadioButton, onClick = { onSelect(c) })
@@ -341,7 +369,68 @@ fun DatePickerDialogField(initial: LocalDate?, onDismiss: () -> Unit, onPick: (L
             TextButton(onClick = { state.selectedDateMillis?.let { onPick(it.utcMillisToDate()) } ?: onDismiss() }) { Text("OK") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(Res.s(R.string.wallet_cancelar)) } },
-    ) { DatePicker(state = state, showModeToggle = true) }
+    ) { CryoDatePicker(state) }
+}
+
+/**
+ * ERR-120: o miolo do calendário do app (a janela do [DatePickerDialogField]; a demonstração das metas desenha o mesmo).
+ * É o `DatePicker` do Material com o título (a data escolhida, no alto) que nunca corta a data: o do Material escreve a
+ * data numa linha só e corta o que não cabe, sem reticências; em português, "30 de set. de 2027" saía "30 de set. de",
+ * sem o ano, em qualquer dia de dois algarismos. Aqui a letra do título diminui só o que precisa para a data inteira
+ * caber; o resto (o texto, a cor, as margens e o que o leitor de tela diz) é o próprio título do Material.
+ */
+@Composable
+fun CryoDatePicker(state: DatePickerState) {
+    val formatter = remember { DatePickerDefaults.dateFormatter() }
+    val colors = DatePickerDefaults.colors()
+    DatePicker(
+        state = state, dateFormatter = formatter, colors = colors, showModeToggle = true,
+        headline = { WholeDateHeadline(state, formatter, colors.headlineContentColor) },
+    )
+}
+
+/** As margens do título do Material (as dele são internas: começo 24, fim 12, embaixo 12). */
+private val HeadlineStart = 24.dp
+private val HeadlineEnd = 12.dp
+private val HeadlineBottom = 12.dp
+
+/** A menor letra a que o título desce (com a fonte do celular no dobro, a data inteira ainda cabe e se lê). */
+private val HeadlineMinSize = 12.sp
+
+/**
+ * O título do calendário do Material ([DatePickerDefaults.DatePickerHeadline]) com a letra do tamanho em que a data
+ * inteira cabe na largura que ele tem (nunca maior que a do Material). Sem data (nada escolhido, ou a data digitada pela
+ * metade), o título do Material como ele é.
+ */
+@Composable
+private fun WholeDateHeadline(state: DatePickerState, formatter: DatePickerFormatter, color: Color) {
+    val style = LocalTextStyle.current
+    // A data na língua da janela, como o título do Material a escreve.
+    val text = formatter.formatDate(state.selectedDateMillis, LocalConfiguration.current.locales[0])
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints {
+        val room = with(density) { constraints.maxWidth - HeadlineStart.roundToPx() - HeadlineEnd.roundToPx() }
+        val size = remember(text, style, room, density) { fittedSize(text, style, room, measurer) }
+        ProvideTextStyle(style.copy(fontSize = size)) {
+            DatePickerDefaults.DatePickerHeadline(
+                state.selectedDateMillis, state.displayMode, formatter,
+                Modifier.padding(start = HeadlineStart, end = HeadlineEnd, bottom = HeadlineBottom), color,
+            )
+        }
+    }
+}
+
+/** O maior tamanho de letra, até o do [style], em que [text] cabe numa linha de [room] pixels (de 1 em 1 sp). */
+private fun fittedSize(text: String?, style: TextStyle, room: Int, measurer: TextMeasurer): TextUnit {
+    var size = style.fontSize
+    if (text == null || !size.isSp || room <= 0 || room == Constraints.Infinity) return size
+    while (size.value > HeadlineMinSize.value &&
+        measurer.measure(text, style.copy(fontSize = size), maxLines = 1, softWrap = false).size.width > room
+    ) {
+        size = (size.value - 1f).sp
+    }
+    return size
 }
 
 /* ============================ Seletores simples ============================ */
@@ -371,11 +460,16 @@ fun <T> Segmented(
 
 @Composable
 fun ColorChooser(selected: Int, onSelect: (Int) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    FlowRow(
+        // As demonstrações do "Aprender o Cryo" (RF-GUI-09) olham as cores juntas ("colors") e tocam numa pelo lugar dela.
+        Modifier.demoMark("colors"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Palette.colors.forEachIndexed { i, c ->
             val sel = c == selected
             Box(
                 Modifier
+                    .demoMark("color$i")
                     .size(40.dp)
                     .clip(CircleShape)
                     .background(Color(c))
@@ -391,12 +485,14 @@ fun ColorChooser(selected: Int, onSelect: (Int) -> Unit) {
 /** RF-ILU-03: escolher a ilustração da meta (no azulejo da cor escolhida); a escolhida ganha um aro. */
 @Composable
 fun GoalArtChooser(selected: io.github.h3yk0.cryo.domain.GoalArt, color: Color, onSelect: (io.github.h3yk0.cryo.domain.GoalArt) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // A demonstração das metas (RF-GUI-09) olha os desenhos juntos ("goalArts") e toca num pelo nome dele ("art_<chave>").
+    FlowRow(Modifier.demoMark("goalArts"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         io.github.h3yk0.cryo.domain.GoalArt.entries.forEach { a ->
             val sel = a == selected
             val desc = Res.s(R.string.goal_art_desc, Res.s(goalArtName(a)))
             Box(
                 Modifier
+                    .demoMark("art_${a.key}")
                     .size(52.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
                     .background(if (sel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)

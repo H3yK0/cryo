@@ -205,7 +205,12 @@ fun ScoreRing(score: Int, color: Color, modifier: Modifier = Modifier, size: Dp 
 /* ========================= Barras por mês ========================= */
 
 @Composable
-fun MonthBarsChart(bars: List<MonthBar>, modifier: Modifier = Modifier, height: Dp = 180.dp) {
+fun MonthBarsChart(
+    bars: List<MonthBar>,
+    modifier: Modifier = Modifier,
+    height: Dp = 180.dp,
+    hide: Boolean = LocalSettings.current.hideValues,
+) {
     val inc = CryoTheme.colors.income
     val exp = CryoTheme.colors.expense
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -215,16 +220,22 @@ fun MonthBarsChart(bars: List<MonthBar>, modifier: Modifier = Modifier, height: 
     var selected by remember(bars) { mutableIntStateOf(bars.lastIndex) }
     // DS-MOV-06: as barras sobem ao aparecer.
     val appear by rememberAppear()
+    // ERR-110 (RF-INI-04): com os valores escondidos, nem os números do mês escolhido nem o leitor de tela dizem quanto
+    // entrou ou saiu; as barras ficam (a altura é só a comparação entre os meses). ACS-04: o leitor de tela diz "Valor
+    // escondido", nunca os pontinhos.
+    val hiddenSaid = Res.s(R.string.common_valor_escondido)
     val desc = bars.joinToString(". ") {
-        Res.s(R.string.chart_entrou_saiu, Dates.monthName(it.ym), Money.format(it.income), Money.format(it.expense))
+        if (hide) Res.s(R.string.chart_entrou_saiu, Dates.monthName(it.ym), hiddenSaid, hiddenSaid)
+        else Res.s(R.string.chart_entrou_saiu, Dates.monthName(it.ym), Money.format(it.income), Money.format(it.expense))
     }
+    val legend = Modifier.semantics { if (hide) contentDescription = hiddenSaid }
     Column(modifier) {
         bars.getOrNull(selected)?.let { b ->
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(Dates.monthName(b.ym), style = MaterialTheme.typography.labelLarge)
                 Row {
-                    LegendDot(inc); Text(" ${Money.compact(b.income)}   ", style = MaterialTheme.typography.labelLarge)
-                    LegendDot(exp); Text(" ${Money.compact(b.expense)}", style = MaterialTheme.typography.labelLarge)
+                    LegendDot(inc); Text(" ${if (hide) Money.HIDDEN else Money.compact(b.income)}   ", style = MaterialTheme.typography.labelLarge, modifier = legend)
+                    LegendDot(exp); Text(" ${if (hide) Money.HIDDEN else Money.compact(b.expense)}", style = MaterialTheme.typography.labelLarge, modifier = legend)
                 }
             }
         }
@@ -301,6 +312,7 @@ fun HeatmapCalendar(
     selectedDay: Int?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    hide: Boolean = LocalSettings.current.hideValues,
 ) {
     val levels = remember(daily) { heatLevels(daily) }
     val heat = CryoTheme.heat
@@ -338,7 +350,9 @@ fun HeatmapCalendar(
                                 else -> heat.on[lvl - 1]
                             }
                             val sel = selectedDay == day
-                            val label = if (daily[day] > 0) Res.s(R.string.chart_dia_gastou, day, Money.format(daily[day])) else Res.s(R.string.chart_dia_sem_gastos, day)
+                            // ERR-110 e ACS-04: com os valores escondidos, o leitor de tela diz que houve gasto, sem o valor.
+                            val spent = if (hide) Res.s(R.string.common_valor_escondido) else Money.format(daily[day])
+                            val label = if (daily[day] > 0) Res.s(R.string.chart_dia_gastou, day, spent) else Res.s(R.string.chart_dia_sem_gastos, day)
                             Box(
                                 Modifier
                                     .matchParentSizeCompat()
@@ -486,11 +500,13 @@ fun FlowFunnel(
             max(measurer.measure(b.name, nameStyle, maxLines = 1).size.width, measurer.measure(valueOf(b.value), valueStyle, maxLines = 1).size.width)
         }.toFloat()
     }
-    // ACS-04 e ERR-068: com os valores escondidos, o leitor de tela também não lê valor nenhum.
+    // ACS-04 e ERR-068: com os valores escondidos, o leitor de tela também não lê valor nenhum: diz "Valor escondido"
+    // (ERR-110: antes lia os pontinhos do `Money.HIDDEN`).
+    val hiddenSaid = Res.s(R.string.common_valor_escondido)
     val desc = Res.s(
         R.string.chart_flow_a11y,
-        flow.sources.joinToString { if (hide) "${it.label} ${Money.HIDDEN}" else "${it.label} ${Money.format(it.value)}" },
-        flow.destinations.joinToString { if (hide) "${it.label} ${Money.HIDDEN}" else "${it.label} ${Money.format(it.value)}" },
+        flow.sources.joinToString { if (hide) "${it.label} $hiddenSaid" else "${it.label} ${Money.format(it.value)}" },
+        flow.destinations.joinToString { if (hide) "${it.label} $hiddenSaid" else "${it.label} ${Money.format(it.value)}" },
     )
     Column(modifier.fillMaxWidth()) {
         // A boca do funil: de onde o dinheiro veio, cada entrada uma etiqueta (as que são movimentações levam a elas).

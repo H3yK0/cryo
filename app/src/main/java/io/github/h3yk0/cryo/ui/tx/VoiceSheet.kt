@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp as lerpDp
 import io.github.h3yk0.cryo.R
 import io.github.h3yk0.cryo.domain.Dates
 import io.github.h3yk0.cryo.domain.Ledger
@@ -84,6 +85,7 @@ import io.github.h3yk0.cryo.ui.components.IconBadge
 import io.github.h3yk0.cryo.ui.components.LocalContainer
 import io.github.h3yk0.cryo.ui.components.LocalSettings
 import io.github.h3yk0.cryo.ui.components.animationsOn
+import io.github.h3yk0.cryo.ui.components.demoMark
 import io.github.h3yk0.cryo.ui.components.depthCard
 import io.github.h3yk0.cryo.ui.components.raised
 import io.github.h3yk0.cryo.ui.components.rememberAppear
@@ -183,67 +185,32 @@ fun VoiceSheet(
     var adjusting by remember { mutableStateOf<TxDraft?>(null) }
 
     CryoSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding()) {
-            StatusRow(ui, kind, hasResult = drafts.isNotEmpty(), devMs = if (devMode) ui.finalMs else null)
-            Words(ui)
-            Echo(ui, done && drafts.isNotEmpty(), onTap = { if (ui.phase == VoicePhase.LISTENING) listener.finish() })
-            if (done && drafts.size > 1) {
-                drafts.forEachIndexed { i, d -> EntryRow(entries.getOrNull(i), d, pctx, onClick = { adjusting = d }) }
-            } else {
-                Chips(entries.firstOrNull(), pctx)
-            }
-            Spacer(Modifier.height(16.dp))
-            when {
-                done && drafts.isEmpty() -> {
-                    Text(Res.s(R.string.voice_nothing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(12.dp))
-                    CryoButton(onClick = { round++ }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text(Res.s(R.string.voice_again)) }
-                    TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(Res.s(R.string.wallet_cancelar)) }
-                }
-                done -> {
-                    val ok = drafts.all { it.problem() == null }
-                    if (!ok) {
-                        Text(Res.s(R.string.voice_check), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    val total = Money.format(drafts.sumOf { it.amount })
-                    CryoButton(
-                        onClick = {
-                            val list = drafts.toList()
-                            c.launch {
-                                val results = list.map { saveDraft(it, c.repo, l) }
-                                if (results.size == 1) {
-                                    c.afterSave(results[0], income = list[0].type == io.github.h3yk0.cryo.data.db.TxType.INCOME)
-                                } else {
-                                    results.firstNotNullOfOrNull { it.moment }?.let(c.moments::show)
-                                        ?: Sounds.play(c.app, Sound.SAVE)
-                                    val msg = results.firstNotNullOfOrNull { it.alert } ?: Res.p(R.plurals.voice_saved_many, results.size, results.size)
-                                    c.message(msg, Res.s(R.string.wallet_desfazer)) { results.asReversed().forEach { it.undo() } }
-                                }
-                            }
-                            onDismiss()
-                        },
-                        enabled = ok,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                    ) {
-                        Text(if (drafts.size == 1) Res.s(R.string.voice_save, total) else Res.p(R.plurals.voice_save_many, drafts.size, drafts.size, total))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { adjusting = drafts.firstOrNull { it.problem() != null } ?: drafts.first() }, modifier = Modifier.weight(1f).height(48.dp)) {
-                            Text(Res.s(R.string.voice_adjust))
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding()) {
+            VoiceSheetBody(
+                ui, kind, entries, drafts, pctx,
+                devMs = if (devMode) ui.finalMs else null,
+                onMic = { if (ui.phase == VoicePhase.LISTENING) listener.finish() },
+                onFinish = { listener.finish() },
+                onAgain = { round++ },
+                onCancel = onDismiss,
+                onAdjust = { adjusting = drafts.firstOrNull { it.problem() != null } ?: drafts.first() },
+                onEntry = { adjusting = it },
+                onSave = {
+                    val list = drafts.toList()
+                    c.launch {
+                        val results = list.map { saveDraft(it, c.repo, l) }
+                        if (results.size == 1) {
+                            c.afterSave(results[0], income = list[0].type == io.github.h3yk0.cryo.data.db.TxType.INCOME)
+                        } else {
+                            results.firstNotNullOfOrNull { it.moment }?.let(c.moments::show)
+                                ?: Sounds.play(c.app, Sound.SAVE)
+                            val msg = results.firstNotNullOfOrNull { it.alert } ?: Res.p(R.plurals.voice_saved_many, results.size, results.size)
+                            c.message(msg, Res.s(R.string.wallet_desfazer)) { results.asReversed().forEach { it.undo() } }
                         }
-                        TextButton(onClick = { round++ }, modifier = Modifier.weight(1f).height(48.dp)) { Text(Res.s(R.string.voice_again)) }
                     }
-                }
-                else -> {
-                    CryoButton(
-                        onClick = { listener.finish() }, enabled = ui.phase == VoicePhase.LISTENING,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                    ) { Text(Res.s(R.string.voice_finish)) }
-                    TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(Res.s(R.string.wallet_cancelar)) }
-                }
-            }
+                    onDismiss()
+                },
+            )
         }
     }
 
@@ -253,6 +220,92 @@ fun VoiceSheet(
             adjusting = null
             if (drafts.isEmpty()) onDismiss()
         })
+    }
+}
+
+/**
+ * RF-GUI-09 (2.0, LA5): a folha de voz num instante de uma demonstração do "Aprender o Cryo". O que na folha de verdade
+ * anda num relógio próprio (cada palavra entrando, os anéis de cada sílaba, os cartõezinhos que saltam, o eco que encolhe)
+ * aqui vem pronto, calculado do instante da demonstração: a mesma hora dá sempre o mesmo quadro.
+ */
+class VoiceFrame(
+    /** Quanto a palavra de posição i já entrou (de 0 a 1). */
+    val word: (Int) -> Float,
+    /** Os anéis à vista: quanto cada um já andou (de 0 a 1) e a força da sílaba que o soltou (de 0 a 1). */
+    val rings: List<Pair<Float, Float>>,
+    /** Quanto o cartãozinho com este rótulo já saltou (de 0 a 1; no salto, passa um pouco de 1). */
+    val chip: (String) -> Float,
+    /** Quanto o eco já encolheu depois de "Entendi" (0 = ouvindo, 1 = encolhido). */
+    val shrink: Float,
+)
+
+/**
+ * O que a folha de voz mostra: o estado, as palavras ouvidas, o eco, o que foi entendido e os botões de cada momento. É a
+ * mesma peça na folha de verdade e na demonstração da voz do "Aprender o Cryo" (RF-GUI-09), que passa [frame] (o
+ * instante da demonstração). As partes que a demonstração aponta ficam marcadas ("voice_words", "voice_mic",
+ * "voice_chips" e "voice_save"; fora de uma demonstração, as marcas não fazem nada).
+ */
+@Composable
+internal fun VoiceSheetBody(
+    ui: VoiceUi,
+    kind: VoiceEngineKind,
+    entries: List<ParsedEntry>,
+    drafts: List<TxDraft>,
+    pctx: ParseContext,
+    onMic: () -> Unit,
+    onFinish: () -> Unit,
+    onAgain: () -> Unit,
+    onCancel: () -> Unit,
+    onAdjust: () -> Unit,
+    onEntry: (TxDraft) -> Unit,
+    onSave: () -> Unit,
+    devMs: Long? = null,
+    frame: VoiceFrame? = null,
+) {
+    val done = ui.phase == VoicePhase.DONE
+    Column(Modifier.fillMaxWidth()) {
+        StatusRow(ui, kind, hasResult = drafts.isNotEmpty(), devMs = devMs)
+        Words(ui, frame)
+        Echo(ui, done && drafts.isNotEmpty(), onTap = onMic, frame)
+        if (done && drafts.size > 1) {
+            drafts.forEachIndexed { i, d -> EntryRow(entries.getOrNull(i), d, pctx, onClick = { onEntry(d) }) }
+        } else {
+            Chips(entries.firstOrNull(), pctx, frame)
+        }
+        Spacer(Modifier.height(16.dp))
+        when {
+            done && drafts.isEmpty() -> {
+                Text(Res.s(R.string.voice_nothing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                CryoButton(onClick = onAgain, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text(Res.s(R.string.voice_again)) }
+                TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(Res.s(R.string.wallet_cancelar)) }
+            }
+            done -> {
+                val ok = drafts.all { it.problem() == null }
+                if (!ok) {
+                    Text(Res.s(R.string.voice_check), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(8.dp))
+                }
+                val total = Money.format(drafts.sumOf { it.amount })
+                CryoButton(onClick = onSave, enabled = ok, modifier = Modifier.fillMaxWidth().height(56.dp).demoMark("voice_save")) {
+                    Text(if (drafts.size == 1) Res.s(R.string.voice_save, total) else Res.p(R.plurals.voice_save_many, drafts.size, drafts.size, total))
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onAdjust, modifier = Modifier.weight(1f).height(48.dp)) {
+                        Text(Res.s(R.string.voice_adjust))
+                    }
+                    TextButton(onClick = onAgain, modifier = Modifier.weight(1f).height(48.dp)) { Text(Res.s(R.string.voice_again)) }
+                }
+            }
+            else -> {
+                CryoButton(
+                    onClick = onFinish, enabled = ui.phase == VoicePhase.LISTENING,
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                ) { Text(Res.s(R.string.voice_finish)) }
+                TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(Res.s(R.string.wallet_cancelar)) }
+            }
+        }
     }
 }
 
@@ -288,25 +341,27 @@ private fun StatusRow(ui: VoiceUi, kind: VoiceEngineKind, hasResult: Boolean, de
 /** O texto falado, palavra por palavra: cada palavra nova entra subindo, com um brilho que se apaga. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Words(ui: VoiceUi) {
+private fun Words(ui: VoiceUi, frame: VoiceFrame? = null) {
     val words = ui.text.split(' ').filter { it.isNotBlank() }
-    FlowRow(
-        Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(top = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (words.isEmpty()) {
-            if (ui.phase == VoicePhase.LISTENING || ui.phase == VoicePhase.STARTING) {
-                Text(Res.s(R.string.voice_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // A caixa guarda a altura mínima; a marca da demonstração fica só nas palavras (o destaque abraça o texto ouvido, sem
+    // o vazio do lado: a linha tem a largura das palavras e quebra na largura da caixa, como antes).
+    Box(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(top = 16.dp)) {
+        FlowRow(Modifier.demoMark("voice_words"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (words.isEmpty()) {
+                if (ui.phase == VoicePhase.LISTENING || ui.phase == VoicePhase.STARTING) {
+                    Text(Res.s(R.string.voice_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                words.forEachIndexed { i, w -> key(i, w) { Word(w, frame?.word?.invoke(i)) } }
             }
-        } else {
-            words.forEachIndexed { i, w -> key(i, w) { Word(w) } }
         }
     }
 }
 
+/** [appear] = quanto a palavra já entrou, quando vem de uma demonstração (sem ele, entra sozinha, no relógio dela). */
 @Composable
-private fun Word(w: String) {
-    val k by rememberAppear(450)
+private fun Word(w: String, appear: Float? = null) {
+    val k = appear ?: rememberAppear(450).value
     val primary = MaterialTheme.colorScheme.primary
     Text(
         w, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
@@ -319,7 +374,7 @@ private class Ring(val strength: Float) { val t = Animatable(0f) }
 
 /** O eco: anéis que saem do microfone a cada sílaba, e o microfone que cresce com o volume da voz. */
 @Composable
-private fun Echo(ui: VoiceUi, success: Boolean, onTap: () -> Unit) {
+private fun Echo(ui: VoiceUi, success: Boolean, onTap: () -> Unit, frame: VoiceFrame? = null) {
     val primary = MaterialTheme.colorScheme.primary
     val anim = animationsOn()
     val rings = remember { mutableStateListOf<Ring>() }
@@ -335,7 +390,8 @@ private fun Echo(ui: VoiceUi, success: Boolean, onTap: () -> Unit) {
     }
     val lv = if (ui.phase == VoicePhase.LISTENING) ui.level else 0f
     // Depois de "Entendi" o eco encolhe e dá lugar ao que foi entendido.
-    val h by animateDpAsState(if (ui.phase == VoicePhase.DONE) 170.dp else 260.dp, tween(if (anim) 400 else 0), label = "echo")
+    val shrinking by animateDpAsState(if (ui.phase == VoicePhase.DONE) 170.dp else 260.dp, tween(if (anim) 400 else 0), label = "echo")
+    val h = if (frame != null) lerpDp(260.dp, 170.dp, frame.shrink) else shrinking
     Box(Modifier.fillMaxWidth().height(h), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2, size.height / 2)
@@ -343,16 +399,17 @@ private fun Echo(ui: VoiceUi, success: Boolean, onTap: () -> Unit) {
             val rMax = size.minDimension / 2
             val glow = r0 * (1.6f + 1.4f * lv)
             drawCircle(Brush.radialGradient(listOf(primary.copy(alpha = 0.10f + 0.22f * lv), Color.Transparent), center, glow), glow, center)
-            for (ring in rings) {
-                val x = ring.t.value
+            fun ring(x: Float, strength: Float) {
                 val e = 1 - (1 - x) * (1 - x) * (1 - x)
-                val a = (1 - x) * (1 - x) * (0.20f + 0.55f * ring.strength)
-                drawCircle(primary.copy(alpha = a), r0 + (rMax - r0) * e, center, style = Stroke((1.5f + 5f * ring.strength * (1 - x)).dp.toPx()))
+                val a = (1 - x) * (1 - x) * (0.20f + 0.55f * strength)
+                drawCircle(primary.copy(alpha = a), r0 + (rMax - r0) * e, center, style = Stroke((1.5f + 5f * strength * (1 - x)).dp.toPx()))
             }
+            // Na demonstração, os anéis do instante; na folha de verdade, os que estão andando (lidos aqui, no desenho).
+            if (frame != null) frame.rings.forEach { (x, s) -> ring(x, s) } else for (r in rings) ring(r.t.value, r.strength)
         }
         val desc = Res.s(R.string.voice_mic_desc)
         Box(
-            Modifier.size(96.dp).scale(1f + 0.14f * lv)
+            Modifier.demoMark("voice_mic").size(96.dp).scale(1f + 0.14f * lv)
                 .raised(CircleShape, if (success) CryoTheme.colors.income else primary, shadowColor = primary.copy(alpha = 0.45f), glow = (14 + 18 * lv).dp)
                 .clip(CircleShape).clickable(onClick = onTap).semantics { contentDescription = desc },
             contentAlignment = Alignment.Center,
@@ -362,6 +419,9 @@ private fun Echo(ui: VoiceUi, success: Boolean, onTap: () -> Unit) {
 
 /** [category]: o ícone da categoria (pode ser um emoji, RF-AJU-16), no lugar de [icon]. */
 private data class ChipData(val icon: ImageVector, val label: String, val category: String? = null)
+
+/** RF-GUI-09: os rótulos dos cartõezinhos do que foi entendido, na ordem da folha (a demonstração sabe quando cada um entra). */
+internal fun voiceChipLabels(e: ParsedEntry?, ctx: ParseContext): List<String> = chips(e, ctx).map { it.label }
 
 private fun chips(e: ParsedEntry?, ctx: ParseContext): List<ChipData> = buildList {
     if (e == null) return@buildList
@@ -377,21 +437,28 @@ private fun chips(e: ParsedEntry?, ctx: ParseContext): List<ChipData> = buildLis
 /** O que o Cryo entendeu, em cartõezinhos que saltam quando aparecem. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chips(e: ParsedEntry?, ctx: ParseContext) {
-    FlowRow(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        chips(e, ctx).forEach { ch -> key(ch.label) { Chip(ch.icon, ch.label, ch.category) } }
+private fun Chips(e: ParsedEntry?, ctx: ParseContext, frame: VoiceFrame? = null) {
+    // A caixa guarda a altura mínima; a marca da demonstração fica só nos cartõezinhos (o destaque abraça o que o Cryo
+    // entendeu, sem o vazio do lado).
+    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+        FlowRow(
+            Modifier.demoMark("voice_chips"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            chips(e, ctx).forEach { ch -> key(ch.label) { Chip(ch.icon, ch.label, ch.category, frame?.chip?.invoke(ch.label)) } }
+        }
     }
 }
 
+/** [pop] = quanto o cartãozinho já saltou, quando vem de uma demonstração (sem ele, salta sozinho, com a mola dele). */
 @Composable
-private fun Chip(icon: ImageVector, label: String, category: String? = null) {
+private fun Chip(icon: ImageVector, label: String, category: String? = null, pop: Float? = null) {
     val anim = animationsOn()
     val k = remember { Animatable(if (anim) 0f else 1f) }
     LaunchedEffect(Unit) { if (k.value < 1f) k.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 420f)) }
+    val v = pop ?: k.value
     Row(
-        Modifier.scale(0.6f + 0.4f * k.value).alpha(k.value.coerceIn(0f, 1f)).depthCard(RoundedCornerShape(50))
+        Modifier.scale(0.6f + 0.4f * v).alpha(v.coerceIn(0f, 1f)).depthCard(RoundedCornerShape(50))
             .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

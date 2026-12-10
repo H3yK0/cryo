@@ -5,10 +5,10 @@ package io.github.h3yk0.cryo.domain.engine
 import io.github.h3yk0.cryo.data.db.Goal
 import io.github.h3yk0.cryo.domain.Ledger
 import io.github.h3yk0.cryo.domain.ym
+import java.math.BigInteger
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
-import kotlin.math.ceil
 
 /** RF-MOT-16: como a meta fica no ritmo de agora. */
 enum class GoalFit {
@@ -26,7 +26,9 @@ enum class GoalFit {
 
 /**
  * Uma meta na previsão. [need] = o que falta; [eta] = o mês em que chega lá com a sobra reservada para ela (null = não
- * sobra); [monthsLate] = quantos meses depois do prazo; [shortMonthly] = quanto por mês faltaria para chegar no prazo.
+ * sobra); [monthsLate] = quantos meses depois do prazo; [neededMonthly] = quanto guardar por mês até o prazo (o mesmo valor
+ * da folha da meta, `Ledger.goalMonthlyNeeded`); [shortMonthly] = quanto por mês faltaria para chegar no prazo: a parte do
+ * [neededMonthly] que a sobra não cobre (sem sobra nenhuma, ele inteiro; ERR-121).
  */
 data class GoalForecastItem(
     val goal: Goal,
@@ -92,8 +94,8 @@ object GoalForecasts {
                 reserved += need
                 continue
             }
-            val monthsLeft = ChronoUnit.MONTHS.between(today.ym(), deadline.ym()).toInt().coerceAtLeast(1)
-            val perMonth = ceil(need.toDouble() / monthsLeft).toLong()
+            // O valor por mês da folha da meta (o plano do mês, `Ledger.goalMonthlyNeeded`): a mesma conta em todo lugar (ERR-121).
+            val perMonth = l.goalMonthlyNeeded(g) ?: 0L
             neededMonthly += perMonth
             val available = (surplusUntil(deadline) - reserved).coerceAtLeast(0L)
             val fit = when {
@@ -102,10 +104,16 @@ object GoalForecasts {
                 else -> GoalFit.LATE
             }
             val late = if (fit == GoalFit.LATE && eta != null) ChronoUnit.MONTHS.between(deadline.ym(), eta).toInt().coerceAtLeast(1) else 0
-            val short = if (fit == GoalFit.ON_TIME) 0L else ceil((need - available).toDouble() / monthsLeft).toLong()
+            // O que faltaria por mês é a parte do valor por mês que a sobra não cobre: sem sobra nenhuma, o valor inteiro, o
+            // mesmo da linha de cima da folha; com a parte do mês já guardada, os meses que faltam pedem o mesmo (ERR-121).
+            val short = if (fit == GoalFit.ON_TIME) 0L else mulDivUp(perMonth, need - available, need)
             items += GoalForecastItem(g, need, fit, eta, late, perMonth, short)
             reserved += need
         }
         return GoalForecast(items, neededMonthly, surplusMonthly)
     }
+
+    /** ⌈[a] × [b] ÷ [c]⌉ no centavo exato ([a] × [b] pode passar do tamanho de um Long). */
+    private fun mulDivUp(a: Long, b: Long, c: Long): Long =
+        BigInteger.valueOf(a).multiply(BigInteger.valueOf(b)).add(BigInteger.valueOf(c - 1)).divide(BigInteger.valueOf(c)).toLong()
 }

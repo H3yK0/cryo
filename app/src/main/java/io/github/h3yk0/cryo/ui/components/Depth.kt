@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow
@@ -73,10 +74,13 @@ fun Modifier.depthCard(shape: Shape = Depth.CardShape, color: Color = CryoTheme.
 
 /**
  * DS-PROF-02: uma linha de lista agrupada, como as listas do iPhone: as linhas de um grupo (as movimentações de um dia, as
- * compras de uma fatura) formam um cartão só, com cantos só na primeira e na última.
+ * compras de uma fatura) formam um cartão só, com cantos só na primeira e na última. [tint] é uma cor por cima do cartão
+ * da linha inteira (as demonstrações do "Aprender o Cryo" acendem assim a linha de que a lição fala, RF-GUI-09). [margin]
+ * é a margem dos lados; uma demonstração que marca a linha põe a margem por fora da marca (com zero aqui), para o
+ * contorno do destaque ficar em volta do que aparece.
  */
 @Composable
-fun Modifier.groupedRow(index: Int, count: Int): Modifier {
+fun Modifier.groupedRow(index: Int, count: Int, tint: Color = Color.Unspecified, margin: Dp = Depth.Margin): Modifier {
     val r = 20.dp
     val first = index == 0
     val last = index == count - 1
@@ -84,7 +88,8 @@ fun Modifier.groupedRow(index: Int, count: Int): Modifier {
         topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp,
         bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp,
     )
-    return this.padding(horizontal = Depth.Margin).clip(shape).background(CryoTheme.depth.card)
+    return this.padding(horizontal = margin).clip(shape).background(CryoTheme.depth.card)
+        .then(if (tint.isSpecified) Modifier.background(tint) else Modifier)
         .padding(top = if (first) 6.dp else 0.dp, bottom = if (last) 6.dp else 0.dp)
 }
 

@@ -321,7 +321,7 @@ private fun ReceiveSheet(info: DebtInfo, l: Ledger, onDismiss: () -> Unit) {
         subtitle = Res.s(R.string.recv_falta_receber_valor, Money.format(info.remaining)),
         initialAmount = if (info.hasInstallments) info.nextAmount else info.remaining,
         l = l, accountLabel = Res.s(R.string.debt_entrou_conta),
-        initialAccount = d.accountId?.takeIf { id -> l.activeAccounts.any { it.id == id } } ?: settings.defaultAccountId,
+        initialAccount = l.activeAccount(d.accountId) ?: settings.defaultAccountId,
         confirmLabel = Res.s(R.string.debt_registrar),
         onDismiss = onDismiss,
         onConfirm = { amount, acc, date ->
@@ -360,7 +360,8 @@ internal fun ReceivableDetailScreen(d: Debt, l: Ledger) {
     var action by rememberSaveable { mutableStateOf<String?>(null) }
     val done = info.isPaidOff
     val fg = MaterialTheme.colorScheme.onSurface
-    val backAccount = d.accountId?.takeIf { id -> l.activeAccounts.any { it.id == id } } ?: settings.defaultAccountId
+    // ERR-111 (RF-CON-06): nunca uma conta arquivada (a folha confere de novo, `MoneyActionSheet`).
+    val backAccount = l.activeAccount(d.accountId) ?: l.activeAccount(settings.defaultAccountId)
 
     Scaffold(
         topBar = {
@@ -623,7 +624,8 @@ internal fun ReceivableEditorScreen(existing: Debt?, l: Ledger) {
     var startKey by rememberSaveable { mutableIntStateOf(existing?.startYm ?: DebtMath.suggestedStart(l.today, 10).key()) }
     var startTouched by rememberSaveable { mutableStateOf(!creating) }
     var deadline by rememberSaveable { mutableStateOf(existing?.deadline?.toEpochDay()) }
-    var backAcc by rememberSaveable { mutableStateOf(existing?.accountId ?: defaultAcc) }
+    // ERR-111 (RF-CON-06): a conta arquivada não vem escolhida (as escolhas só mostram as contas à vista).
+    var backAcc by rememberSaveable { mutableStateOf(l.activeAccount(existing?.accountId) ?: defaultAcc) }
     var remind by rememberSaveable { mutableStateOf(existing?.remind ?: true) }
     var remindBefore by rememberSaveable { mutableIntStateOf(existing?.remindDaysBefore ?: 0) }
     var color by rememberSaveable { mutableIntStateOf(existing?.color ?: Palette.pick(l.s.debts.size * 3 + 2)) }

@@ -49,6 +49,12 @@ import kotlinx.coroutines.runBlocking
 import io.github.h3yk0.cryo.ui.screens.MoneyActionSheet
 import io.github.h3yk0.cryo.ui.components.rememberLedger
 import io.github.h3yk0.cryo.domain.Res
+import io.github.h3yk0.cryo.domain.Ledger
+import io.github.h3yk0.cryo.domain.Money
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.isRoot
 import org.junit.Assert.assertEquals
 import io.github.h3yk0.cryo.ui.screens.TransactionsScreen
 import org.junit.Assert.assertTrue
@@ -79,12 +85,12 @@ class Screens19Test {
         rule.waitUntil(10_000) { (c.repo.snapshot.value?.txs?.size ?: 0) > 50 }
     }
 
-    private fun show(content: @Composable () -> Unit) {
+    private fun show(st: AppSettings = settings, content: @Composable () -> Unit) {
         rule.setContent {
             CryoTheme(mode = ThemeMode.LIGHT, dynamicColor = false) {
                 val nav = rememberNavController()
                 val navigator = remember { Navigator(nav) }
-                CompositionLocalProvider(LocalContainer provides c, LocalSettings provides settings, LocalNav provides navigator, LocalFixedToday provides day) {
+                CompositionLocalProvider(LocalContainer provides c, LocalSettings provides st, LocalNav provides navigator, LocalFixedToday provides day) {
                     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) { content() }
                 }
             }
@@ -117,6 +123,44 @@ class Screens19Test {
         waitText("Ajustar o total da fatura")
         waitText("Total no banco")
         captureScreenRoboImage("screenshots/93_ajustar_total_da_fatura.png")
+    }
+
+    /** Todos os textos da tela agora, inclusive as descrições para o leitor de tela. */
+    private fun texts(): List<String> {
+        val out = ArrayList<String>()
+        fun walk(n: SemanticsNode) {
+            n.config.getOrNull(SemanticsProperties.Text)?.forEach { out += it.text }
+            n.config.getOrNull(SemanticsProperties.EditableText)?.let { out += it.text }
+            n.config.getOrNull(SemanticsProperties.ContentDescription)?.forEach { out += it }
+            n.children.forEach(::walk)
+        }
+        rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::walk)
+        return out
+    }
+
+    /**
+     * ERR-109 (RF-INI-04): com "Esconder valores", a fatura paga em parte não diz quanto foi pago nem quanto falta. A
+     * linha "Pago: … · falta …" ficava à vista enquanto o total, o limite e as compras da mesma tela se escondiam.
+     */
+    @Test fun faturaPagaEmParteComOsValoresEscondidos() {
+        val s = c.repo.snapshot.value!!
+        val card = s.cards.first { !it.archived }
+        val inv = Ledger(s, day).focusInvoice(card)
+        assertTrue("a fatura dos exemplos tem o que pagar", inv.remaining > 1)
+        runBlocking { c.repo.payInvoice(card, inv.ym, inv.remaining / 2, s.accounts.first { !it.archived }.id, day) }
+        rule.waitUntil(10_000) { c.repo.snapshot.value!!.txs.size > s.txs.size }
+        show(settings.copy(hideValues = true)) { CardDetailScreen(card.id) }
+        waitText(Res.s(R.string.wallet_total_fatura))
+        waitText(Res.s(R.string.wallet_pago, ""))
+        val money = Regex("""R\$[\s ]*[-−]?\d""")
+        val shown = texts().filter { money.containsMatchIn(it) }
+        assertTrue("valores à vista com \"Esconder valores\": $shown", shown.isEmpty())
+        // A linha continua na tela (a pessoa vê que pagou uma parte), só que sem os valores; o leitor de tela diz "Valor
+        // escondido" (ACS-04).
+        val line = Res.s(R.string.wallet_pago, Money.HIDDEN) + Res.s(R.string.wallet_falta, Money.HIDDEN)
+        assertTrue(rule.onAllNodesWithText(line).fetchSemanticsNodes().isNotEmpty())
+        val said = Res.s(R.string.common_valor_escondido)
+        assertTrue(Res.s(R.string.wallet_pago, said) + Res.s(R.string.wallet_falta, said) in texts())
     }
 
     /** RF-CAR-07 e 10: a receita lançada no cartão é um estorno, com a fatura sugerida e as vizinhas para escolher. */

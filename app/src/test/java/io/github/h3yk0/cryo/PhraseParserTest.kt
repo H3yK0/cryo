@@ -222,6 +222,21 @@ class PhraseParserTest {
         assertEquals(1L, r.accountId)
     }
 
+    /**
+     * ERR-111 (RF-CON-06): a fatura dita por frase nunca sai de uma conta arquivada. A conta de pagamento do cartão foi
+     * arquivada (a pessoa trocou de banco): o pagamento sai da principal, à vista; a de pagamento à vista continua valendo.
+     */
+    @Test fun faturaComAContaDoCartaoArquivadaSaiDaPrincipal() {
+        val paidByInter = cards.map { if (it.id == 1L) it.copy(payAccountId = 4) else it }
+        val archived = PhraseParser(
+            ctx.copy(accounts = accounts.map { if (it.id == 4L) it.copy(archived = true) else it }, cards = paidByInter),
+        ).parse("paguei a fatura do nubank 850")
+        assertEquals(TxType.CARD_PAYMENT, archived.type)
+        assertEquals(1L, archived.cardId)
+        assertEquals("a principal, não a arquivada", 1L, archived.accountId)
+        assertEquals(4L, PhraseParser(ctx.copy(cards = paidByInter)).parse("paguei a fatura do nubank 850").accountId)
+    }
+
     @Test fun dizimo() {
         val r = p("dízimo 300")
         assertEquals(cat("Dízimo e doações"), r.categoryId)

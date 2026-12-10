@@ -11,7 +11,7 @@ Para mexer em telas, leia também **[docs/VISUAL.md](docs/VISUAL.md)**. Para a i
 
 Este arquivo é **público** (vai para o GitHub junto com o código): nunca escrever aqui senhas, chaves ou dados pessoais.
 
-Situação descrita aqui: **07/12/2026**.
+Situação descrita aqui: **10/12/2026**.
 
 ---
 
@@ -54,7 +54,7 @@ importação de extratos do banco (OFX, CSV, XLSX, PDF) com conferência antes d
 | 1.7 | 12 | **Publicada no GitHub em 23/11/2026** (o Hanry deu o "pode salvar e publicar": commit `e654824`, push de `versao-1.7` e `main`; a Release `v1.7` com `Cryo-1.7.apk`, SHA-256 `7b8fe0de…157af0`, foi criada por ele). Depois, o GitHub Sponsors (`.github/FUNDING.yml` e o botão nos 14 READMEs, commit `6705f7b`, em `main` e `versao-1.7`). F-Droid: o merge request **!58818** ("Update Cryo to 1.7") reprovou primeiro no build da **1.6, que não saiu reproduzível** (o `classes.dex` diferente); o mantenedor tirou o bloco da 1.6 e o **build da 1.7 passou** (a 1.7 é reproduzível). Falta o aceite. |
 | 1.8 | 13 | **Publicada no GitHub em 03/12/2026** ("publique esta versão": push de `versao-1.8` e `main`; a Release `v1.8`, com `Cryo-1.8.apk`, é do Hanry). Salva em 02/12/2026: o Hanry deu o "pode salvar e commitar" ("a 1.8 é muito grande, vamos lançar ela logo"; as próximas alterações vão para a 1.9). Commit no branch `versao-1.8`, saído do `6705f7b`; push no "publique esta versão" de 03/12/2026. A DLA foi aprovada por ele em 24/11/2026 (PRD 11.1d: as LAs 1, 2 e 4 a 12; a LA3, importar do XPENC, foi para a 1.9). APK de teste `Cryo-1.8.apk` (SHA-256 `5bedaf906c4f3ff7cb2224a931a51b24331ec6ba5984e61bdb373abd107302ac`, 9,7 MB), compilado num clone limpo do commit `90152e3` e entregue em 02/12/2026; compilado de novo em outra pasta, sem a chave e com a assinatura copiada (`apksigcopier`), sai idêntico byte a byte; permissões iguais às da 1.7 (nenhuma de internet). Não precisa de merge request no F-Droid (os mesmos passos de compilação). |
 | 1.9 | 14 | **Publicada no GitHub em 04/12/2026** ("lança a 1.9": push de `versao-1.9` e `main`; a Release `v1.9`, com `Cryo-1.9.apk`, é do Hanry). Testada por ele no mesmo dia (o APK de depuração: "o app tá simplesmente perfeito") e salva com o "pode comitar": commit `720db7f` no branch `versao-1.9`, saído do `4726f85` (os commits seguintes só mexem nos documentos). **Sem a LA11, que passou para a 2.0** (decisão do Hanry, 04/12/2026; as prévias dos ícones e do filtro do emoji esperam o ok dele). Os defeitos que ele achou no teste da 1.8 primeiro (ERR-073 a ERR-086), depois as novidades (PRD 11.1e; na revisão da LA10, o ERR-087). O APK do teste foi o de depuração (`Cryo-1.9-debug.apk`, ID `.debug`, SHA-256 `6a8eff9ea67d2c58d663e6bd31b9d7f7274f03ed29a2623f04f7369a89b33e18`, 31,8 MB por não ser encolhido, assinado com a chave de depuração do contêiner), compilado num clone limpo do `4726f85` com o backup 16 por cima; as permissões e as bibliotecas são as da 1.8 (o manifesto e as dependências não mudaram). A chave voltou ao contêiner no mesmo dia (`keystore/`, fora do git). APK assinado `Cryo-1.9.apk` (SHA-256 `b1d01875d9137da1e3c307777fada020d4895c5be9d412e683126567f87548c7`, 9,9 MB), compilado num clone limpo do commit `720db7f` e entregue em 04/12/2026; compilado de novo em outra pasta, sem a chave e com a assinatura copiada (`apksigcopier`), sai idêntico byte a byte; o certificado é o da seção 2, as permissões são as da 1.8 (nenhuma de internet) e as bibliotecas nativas estão alinhadas a 16 KB. Não precisa de merge request no F-Droid (os mesmos passos de compilação). |
-| 2.0 | 15 (sobe no fechamento) | **Em desenvolvimento desde 04/12/2026** (PRD 11.1f). Começa pelas correções ("comece a 2.0 pelas correções"): a **LA1**, Contas fixas que travavam ao abrir (issue #15, item 8) e o sino do Início (o mesmo remédio), com a DLA aprovada pelo Hanry e **feita em 04/12/2026, sem commit** (o trabalho está nos backups zip entregues a ele; commit-base `75d3713`). A **LA2**, a calculadora no campo de valor, a **LA4**, mais ícones, o emoji como ícone e as 15 categorias sugeridas, e a **LA3**, "Me devem" (banco 7, backup 3), **feitas em 04/12/2026, sem commit**. Em seguida, as correções da auditoria do Goiaba sobre o backup 4 (pedido do Hanry, 04/12/2026: as quatro da 2.0 e as duas pendências da auditoria da 1.9, ERR-090 a ERR-096), **feitas em 04/12/2026, sem commit**, antes da LA5. A **prévia da LA5** (duas demonstrações) foi **aprovada pelo Hanry em 05/12/2026** ("1: certo, aprovados"), com as duas dúvidas da resposta 14 respondidas no mesmo dia (sim nas duas), e as correções da auditoria do backup 6 (o Goiaba e a Maçã, ERR-097 a ERR-100; "Inclua e faça as correções antes de comitar") foram **feitas em 05/12/2026**, com o **commit local** no branch `versao-2.0` (saído do `75d3713`), **sem push**. **Lista fechada** pelo Hanry em 04/12/2026 (a DLA das novidades, no PRD 11.1f, foi **aprovada por ele no mesmo dia**, com 15 respostas; na ordem calculadora → ícones → "Me devem" → Aprender): a correção, a calculadora no campo de valor, as contas a receber, a LA11 da 1.9 e o "Aprender o Cryo" animado; a UPIE e o seletor vão para a 2.1; o iPhone e o XPENC ficam em stand-by. A **LA5** (o "Aprender o Cryo" animado, RF-GUI-09..13) está **em andamento desde 05/12/2026**: a base (o tocador, a tela TELA-DEMO, o cartão da dica com três botões e a lista) e 4 das 21 demonstrações (frase, calculadora, simular compras e "Me devem") estão prontas e conferidas quadro a quadro (backup 8); faltam as outras 17. No meio dela, as **correções da auditoria do backup 7** (a Maçã, ERR-102 a ERR-105; "Corrige primeiro") e o **livro de receitas** (PRD 11.8a, PRC-13), **feitos em 05/12/2026**, com o segundo **commit local** no `versao-2.0` (que leva também a base da LA5), **sem push**. Em 06 e 07/12/2026, as **correções da reauditoria do backup 10** (o Goiaba, ERR-104 reaberto, ERR-106, ERR-107 e o seguimento do ERR-103; "prioridade máxima"), com a LA5 pausada: um commit por erro no branch `correcoes-2.0` (saído do segundo commit local), depois levado ao `versao-2.0`, **sem push**; suíte inteira com 1.501 testes, nenhuma falha; backup 13. |
+| 2.0 | 15 | **Salva no GitHub em 10/12/2026** (o ok do Hanry: "faz o commit e o push para o GitHub dessa versão da 2.0"; commit no branch `versao-2.0` e push, PRD 3.71; sem merge no `main`, sem etiqueta e sem Release). Em desenvolvimento desde 04/12/2026 (PRD 11.1f). Começa pelas correções ("comece a 2.0 pelas correções"): a **LA1**, Contas fixas que travavam ao abrir (issue #15, item 8) e o sino do Início (o mesmo remédio), com a DLA aprovada pelo Hanry e **feita em 04/12/2026, sem commit** (o trabalho está nos backups zip entregues a ele; commit-base `75d3713`). A **LA2**, a calculadora no campo de valor, a **LA4**, mais ícones, o emoji como ícone e as 15 categorias sugeridas, e a **LA3**, "Me devem" (banco 7, backup 3), **feitas em 04/12/2026, sem commit**. Em seguida, as correções da auditoria do Goiaba sobre o backup 4 (pedido do Hanry, 04/12/2026: as quatro da 2.0 e as duas pendências da auditoria da 1.9, ERR-090 a ERR-096), **feitas em 04/12/2026, sem commit**, antes da LA5. A **prévia da LA5** (duas demonstrações) foi **aprovada pelo Hanry em 05/12/2026** ("1: certo, aprovados"), com as duas dúvidas da resposta 14 respondidas no mesmo dia (sim nas duas), e as correções da auditoria do backup 6 (o Goiaba e a Maçã, ERR-097 a ERR-100; "Inclua e faça as correções antes de comitar") foram **feitas em 05/12/2026**, com o **commit local** no branch `versao-2.0` (saído do `75d3713`), **sem push**. **Lista fechada** pelo Hanry em 04/12/2026 (a DLA das novidades, no PRD 11.1f, foi **aprovada por ele no mesmo dia**, com 15 respostas; na ordem calculadora → ícones → "Me devem" → Aprender): a correção, a calculadora no campo de valor, as contas a receber, a LA11 da 1.9 e o "Aprender o Cryo" animado; a UPIE e o seletor vão para a 2.1; o iPhone e o XPENC ficam em stand-by. A **LA5** (o "Aprender o Cryo" animado, RF-GUI-09..13) está **em andamento desde 05/12/2026**: a base (o tocador, a tela TELA-DEMO, o cartão da dica com três botões e a lista) e as 4 primeiras demonstrações (frase, calculadora, simular compras e "Me devem") ficaram prontas e conferidas quadro a quadro em 05/12/2026 (backup 8). No meio dela, as **correções da auditoria do backup 7** (a Maçã, ERR-102 a ERR-105; "Corrige primeiro") e o **livro de receitas** (PRD 11.8a, PRC-13), **feitos em 05/12/2026**, com o segundo **commit local** no `versao-2.0` (que leva também a base da LA5), **sem push**. Em 06 e 07/12/2026, as **correções da reauditoria do backup 10** (o Goiaba, ERR-104 reaberto, ERR-106, ERR-107 e o seguimento do ERR-103; "prioridade máxima"), com a LA5 pausada: um commit por erro no branch `correcoes-2.0` (saído do segundo commit local), depois levado ao `versao-2.0`, **sem push**; suíte inteira com 1.501 testes, nenhuma falha; backup 13. Em 07/12/2026 a **LA5b** voltou: **8 das 21** demonstrações prontas (frase, voz, editar, calculadora, categorias, cartão, simular compras e "Me devem"), com os defeitos achados no caminho (ERR-108 a ERR-111), **sem commit** (backups 14 a 16); em 08/12/2026, as 8 revistas pelos passos novos da REC-11 (o dedo e o contorno; backup 17) e a das contas fixas (**9 das 21**), com dois defeitos achados nela (ERR-115 e ERR-116; backup 18); no mesmo dia, a dos orçamentos (**10 das 21**), com o ERR-118 achado nela e os gastos de exemplo quando a pessoa ainda não gastou no mês (backup 19), e a do painel do mês (**11 das 21**), com o ERR-119 achado nela (backups 20 e 21). Em 09/12/2026, a das metas ficou pronta, com o ERR-120 e o ERR-121 achados nela, e o Hanry decidiu: **a 2.0 sai com as 11** ("Lançar com as 11"). As outras 10 vão para a **2.2**, inclusive a das metas, que está guardada fora do código no backup 24. A 2.1 continua só com a UPIE e o Motor de Seleção. **Pronta para o teste do Hanry em 09/12/2026** (o fechamento, LA5c, PRD 3.70: versão 15, as notas da versão, os READMEs, o guia visual e as imagens da loja; suíte inteira com 1.583 testes, nenhuma falha; APK de depuração `Cryo-2.0-debug.apk`, SHA-256 `f1f5bbb071e286bbcd08b7d401739fc4474ae980517a3f5662f8c1370da32667`, compilado num clone limpo do `75d3713` com o backup 25 por cima). Os três achados da Maçã no `b7cae29` (ERR-112 a 114, níveis 4 / 4 / 4 no Bugômetro, que bloqueiam o merge e a publicação) esperam a confirmação dela e o ok do Hanry. |
 
 > **Numeração (decisão do Hanry, 12/11/2026).** A próxima versão pública é a **1.5** e ela junta tudo o que veio depois da 1.4.
 > O trabalho foi feito em cinco etapas, que na época tinham nome de versão mas nunca saíram: **etapa 1** (ícone, profundidade,
@@ -494,7 +494,7 @@ as novidades.
 - 99 textos novos nas 14 línguas e 4 que saíram (dois só mudaram de nome). Nenhuma permissão nova, nenhuma biblioteca nova;
   banco de dados continua na versão 6 e o backup na versão 2.
 
-### O que a 2.0 traz (versionCode 15 no fechamento; em desenvolvimento desde 04/12/2026, sem commit)
+### O que a 2.0 traz (versionCode 15; salva no GitHub em 10/12/2026, branch `versao-2.0`, sem merge no `main` nem Release)
 
 Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pelas correções" (PRD 11.1f).
 
@@ -722,8 +722,79 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
     `BackupFlowTest.pastaComOutraSenhaOfereceOBackupAoLadoComOAviso`) e um novo
     (`BackupFlowTest.arquivoDeOutraSenhaSoESubstituidoPelaEscolhaDaPessoa`).
   - 2 textos novos nas 14 línguas (`backup_err_too_big`, `backup_check_decide`) e 9 reescritos. Banco e backup sem mudança.
-- **O "Aprender o Cryo" animado** (LA5, RF-GUI-09..13, TELA-DEMO `learn/demo/{lesson}`, DS-COMP-32; **em andamento**,
-  sem commit; a prévia de duas demonstrações foi aprovada pelo Hanry em 05/12/2026). Cada lição vira um mini-filme
+- **"Esconder valores" sem furos** (ERR-109 e ERR-110, PRD 3.57; achados durante a LA5b, 07/12/2026). Na tela do
+  cartão, a linha da fatura paga em parte ("Pago: R$ X · falta R$ Y") mostrava os valores; em Análises, as barras dos 6
+  meses mostravam o mês escolhido e o leitor de tela lia os valores das barras e de cada dia do calendário de calor. Agora
+  tudo mostra `R$ ••••` e o leitor de tela diz "Valor escondido" (ACS-04; o funil também, que lia os pontinhos).
+  `MonthBarsChart` e `HeatmapCalendar` ganharam o `hide` (padrão: o ajuste). O `CrashSmokeTest.comOsValoresEscondidos`
+  virou guarda: falha em qualquer valor de qualquer tela, fora dos campos de digitar valor e da lista `valuesShown`.
+  Guardas `Screens19Test.faturaPagaEmParteComOsValoresEscondidos` e `InsightsFlowTest.analisesSemValoresQuandoEscondidos`.
+- **Conta arquivada nunca paga nada** (ERR-111, RF-CON-06, PRD 3.58; achado durante a LA5b, 07/12/2026, ao preparar a
+  demonstração do cartão). Quem troca de banco arquiva a conta antiga, que ainda pagava o cartão, a conta fixa ou era a
+  principal; as folhas de pagar ("Pagar fatura", "Paguei", "Pagar parcela", "Recebi", aportar, guardar) vinham com ela
+  escolhida sem aparecer entre as escolhas, e o pagamento saía dela (o saldo à vista não mudava; o patrimônio subia o
+  valor pago). O mesmo no "Paguei" das Previstas, no "Já paguei" e no "Registrar salário" do aviso e na fatura dita por
+  frase; os cadastros regravavam a conta arquivada. Agora `Ledger.activeAccount` (a conta só vale à vista) e
+  `Ledger.payingAccount` (sem folha: a preferida à vista, a principal, a primeira corrente, a primeira à vista); a
+  `MoneyActionSheet` confere a conta que recebe; a projeção conta o que era da conta arquivada (`payer` em
+  `Projection.kt`). Guardas em `ArchivedAccountTest` (5), `AlertActionsTest`, `PhraseParserTest` e `DebtProjectionTest`.
+  **Para o Hanry decidir**: a conta fixa lançada num cartão arquivado continua indo para ele no "Paguei" sem folha.
+- **O valor em árabe numa linha só e os blocos das contas fixas inteiros** (ERR-115 e ERR-116, PRD 3.61; achados
+  durante a LA5b, 08/12/2026, ao conferir a demonstração das contas fixas). Em árabe, o valor em dinheiro quebrava a
+  linha e o ponto do fim de "ر.س." caía sozinho embaixo (numa linha só, o valor saía cortado): o Android mede a
+  "palavra" com o número, o espaço que não quebra e as letras árabes mais larga do que a medida que dá a largura do
+  texto. A correção é central, no `Money` (`domain/Format.kt`, `bidiSafe`): o espaço que não quebra colado em letras
+  da direita para a esquerda ganha a marca invisível de direção (RLM, U+200F) do lado delas; o hebraico e as outras
+  línguas ficam iguais. Os três blocos do alto de Contas fixas (`BillStat`) cortavam o total grande com reticências e
+  liam os pontinhos com "Esconder valores": agora são `MoneyText` (encolhe até caber) e dizem "Valor escondido".
+  Guardas `I18nTest.moedasArabesComAMarcaDeDirecao`, `ScreensVisualTest.valorEmArabeNumaLinhaSo`,
+  `blocosDasContasFixasNuncaCortamOValor`, `blocosDasContasFixasNuncaCortamOValorEmArabe` (imagens 121b e 121c) e
+  `blocosDasContasFixasComOsValoresEscondidos`. As linhas do `docs/ERROS.md` entram logo depois das três da auditoria
+  da Maçã (ERR-112 a ERR-114, que esperam o ok do Hanry): a biblioteca não tem buracos. **Para o Hanry decidir**
+  (candidato a ERR-117): com "Esconder valores", cerca de 30 frases em ~20 telas chegam ao leitor de tela com os
+  pontinhos ("Sobram R$ •••• até o fim do mês"), sem "Valor escondido". **Avisar o Hanry**: as imagens da loja em
+  árabe e todo valor em árabe passam a sair inteiros.
+- **O bloco do orçamento com a chance de passar inteira** (ERR-118, RF-ORC-11, PRD 3.63; achado durante a LA5b,
+  08/12/2026, ao conferir a demonstração dos orçamentos). A linha de baixo do `CryoTile` para em duas linhas; no bloco
+  do orçamento (meia tela), "Fecha o mês perto de R$ X" já ocupava as duas e "Chance de passar: Y%" nunca aparecia (o
+  valor saía com reticências), desde os blocos da 1.6 (em japonês, chinês e coreano a frase cabe numa linha). O
+  `CryoTile` ganhou `subtitleMaxLines` (duas, o padrão) e o `BudgetTile` pede todas. Guarda `BudgetTileTest` (as 14
+  línguas, com e sem os valores escondidos; imagens 119b e 119c), que falha no código anterior em 11 das 14. A linha do
+  `docs/ERROS.md` entra depois das de ERR-112 a ERR-117 (o 117 é o candidato que o Hanry decide: se ele não virar erro,
+  este passa a ser o 117).
+- **O painel do mês com os valores escondidos** (ERR-119, RF-ORC-06, PRD 3.65; achado durante a LA5b, 08/12/2026, ao
+  preparar a demonstração do painel do mês). Com "Esconder valores", o painel escondia o limite e o gasto, mas mostrava o
+  que mudou só neste mês ("Neste mês: +R$ 50,00" e a lista "Mudanças deste mês"), e as folhas mostravam o que sobra em
+  cada categoria ("Mercado · R$ 312,00 livres"), o valor no botão ("Passar R$ 50,00") e "Limite de todo mês: R$ X".
+  Agora tudo passa pelo `money()` da tela (`signed(v, money)`, `adjustmentRows(..., money)`); o campo de digitar continua
+  com o valor, de propósito. A folha "Remanejar" virou as regras puras das escolhas marcadas (`BudgetMove.to`, `from`,
+  `need` e `amount`, em `domain/BudgetMove.kt`, com o teste `BudgetMoveTest`) e um conteúdo sem estado (`MoveSheetContent`, com as marcas da demonstração).
+  A mensagem depois de remanejar continua com o valor (espera a decisão do Hanry sobre as mensagens rápidas e os campos
+  de valor). Guarda `Screens17Test.painelDoMesComOsValoresEscondidos` (5 valores à mostra no código anterior). A linha
+  do `docs/ERROS.md` entra depois das de ERR-112 a ERR-118.
+- **O calendário com a data inteira** (ERR-120, RF-LAN-06, ACS-06, PRD 3.67; achado durante a LA5b, 09/12/2026, ao
+  conferir a demonstração das metas). O título do calendário do Material (a data escolhida, no alto de toda janela do
+  `DatePickerDialogField`) escreve a data numa linha só e corta o que não cabe, sem reticências: em português, com
+  qualquer dia de dois algarismos, "30 de set. de 2027" saía "30 de set. de" (sem o ano), desde a 1.0. Agora o miolo
+  do calendário é o `CryoDatePicker` (`ui/components/Inputs.kt`), usado pela janela e pela demonstração das metas: o
+  título do Material com a letra do tamanho em que a data inteira cabe (o `TextMeasurer`, de 1 em 1 sp, nunca maior
+  que a do Material). Guarda `DatePickerHeadlineTest` (as 14 línguas e a fonte no dobro; imagens 203, 203b e 203c),
+  que falha no código anterior em português e com a fonte no dobro. A linha do `docs/ERROS.md` entra depois das de
+  ERR-112 a ERR-119.
+- **A meta com um valor por mês só** (ERR-121, RF-MET-03, RF-MOT-16, RF-PRV-10, PRD 3.68; achado durante a LA5b,
+  09/12/2026, ao conferir a demonstração das metas sem dados). Dois sintomas: a folha da meta dizia "Guarde R$ 300,00 por
+  mês para chegar lá em maio de 2027 (7 meses)" e, quando a sobra não cobria a meta, logo embaixo "Faltariam R$ 350,00 por
+  mês" (a previsão contava os meses sem este; o topo de Metas também, desde a 1.6); e, depois de guardar a parte do mês, a
+  folha, o topo e a sugestão do "Guardar" caíam para R$ 257,15 e voltavam a R$ 300,00 no dia 1º (desde a 1.0). Agora é uma
+  conta só no `Ledger`: `goalMonthsLeft` (os meses até o prazo, contando este; neste mês ou já passado, 1) e `goalPlan` (o
+  que faltava no começo do mês ÷ esses meses, o mesmo o mês inteiro), que é o `goalMonthlyNeeded` da folha, do topo e do
+  "Guardar", do fim do mês (`MonthEnds`, que tira dele o que já foi guardado no mês) e dos meses que vêm; a previsão
+  (`GoalForecasts`) usa o mesmo valor, e o "Faltariam" é a parte dele que a sobra não cobre; o ritmo (`GoalPlanner`) conta
+  os mesmos meses. Guardas `GoalForecastTest.aMesmaContaDaFolhaDaMeta` e `oValorPorMesNaoMudaDepoisDeGuardarAParteDoMes`;
+  o `sobraQueCabe` passou a esperar R$ 857,15 por mês (a regra mudou; ele não é guarda). A linha do `docs/ERROS.md` entra
+  depois das de ERR-112 a ERR-120.
+- **O "Aprender o Cryo" animado** (LA5, RF-GUI-09..13, TELA-DEMO `learn/demo/{lesson}`, DS-COMP-32; **11 das 21 lições na 2.0**;
+  a prévia de duas demonstrações foi aprovada pelo Hanry em 05/12/2026). Cada lição vira um mini-filme
   feito com as peças de verdade das telas (como o passeio: nada de vídeo nem de biblioteca), com os dados da pessoa e,
   quando falta o que a lição precisa, os de exemplo, só na memória e com ids negativos (`domain/LessonDemoData.kt`; a
   escala de cada moeda saiu do `SampleData` para `domain/SampleScale.kt`).
@@ -737,8 +808,19 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
     lados; `fit = false` só para um close de propósito), `DemoPt` (o dedo), `DemoSpot` (o contorno de uma peça) e a
     medida da cena em cada instante antes de tocar (os controles só acendem depois dela). A cena só depende do instante,
     não recebe toques e nunca navega nem grava (`Navigator.None`, `LocalDemoMarks`, `Modifier.demoMark`).
-  - As cenas (`Scenes.kt`) e os roteiros (`DemosStart.kt`: frase e calculadora; `DemosPlan.kt`: simular compras e "Me
-    devem"). `LessonDemos` (em `LessonDemoScreen.kt`) diz quais lições têm demonstração.
+  - As cenas (`Scenes.kt`) e os roteiros (`DemosStart.kt`: frase, voz, editar e calculadora; `DemosOrganize.kt`:
+    categorias, cartão e contas fixas; `DemosBudgets.kt`: orçamentos e o painel do mês; `DemosPlan.kt`: simular compras e "Me devem").
+    Cada roteiro tem a regra pura dele (`cardPlan`, `billsPlan`, `budgetsPlan`...), que os testes conferem. Um bloco
+    em meia tela, de perto: `DemoCam(z = 2f, ax = 0 ou 1)` (espelha sozinho em árabe e hebraico) e a lista que para
+    com ele no meio (`ListFocusColumn(centerTo = true)`); o resto da tela esmaece enquanto a câmera chega (o `focus`
+    do `BudgetsLook`). Uma parte de uma peça vira ponto de rolagem por `FocusPart`/`demoFocusPart`. Nos orçamentos, a
+    barra do bloco novo enche em saltos (`BudgetTile(fill)`, `UsageBar(fill)`), e a folha esconde o limite digitado
+    com os valores escondidos (`BudgetSheetContent(hideAmount)`). O contorno do destaque abraça o que aparece
+    (na linha agrupada, a margem fica por fora da marca: `groupedRow(margin = 0.dp)`), e o dedo nunca passa por cima de
+    outro botão (REC-11): chega pelo lado do toque, pousa no lugar quando a peça tem vizinhas de todos os lados e
+    levanta ali mesmo. O anel do toque fica na peça e sai com ela: a folha, o diálogo e o aviso entram com `DemoLayer`
+    e marcam o corpo com `demoCover`, e o anel não aparece numa peça coberta ou fora da cena. `LessonDemos` (em
+    `LessonDemoScreen.kt`) diz quais lições têm demonstração.
   - O cartão da dica (`GuideTipCard`, RF-GUI-11): "Agora não", "Ir para" (o antigo "Me mostra") e, quando a lição tem
     demonstração, "Me mostra como", o principal, com o ▶; os três numa linha em 393 dp (imagem 89), descendo para a
     linha de baixo quando não cabem (`TipButtons`). Na lista do "Aprender o Cryo", a lição com demonstração tem o ▶ e a
@@ -748,10 +830,43 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
     `GuidePlannerTest.dividasEInvestimentosMoramEmPlanejar`).
   Testes `LessonDemoTest` (as imagens 177 a 201), `LessonDemoDataTest`, `GuidePlannerTest`, `GuideFlowTest` (os três
   botões, "Me mostra como" e a lista que abre a demonstração) e o `CrashSmokeTest` (as demonstrações nas seis
-  situações). **Faltam as outras 17 demonstrações** (LA5b; os roteiros em rascunho estão no backup 8, em
-  `_sessao/roteiros-la5.md`, fora do repositório) e o fechamento (LA5c).
+  situações). **Na 2.0: 11 das 21** (decisão do Hanry, 09/12/2026: "Lançar com as 11"; frase, voz, editar, calculadora, categorias, cartão, contas fixas, orçamentos, o painel do mês,
+  simular compras e "Me devem"; o cartão nas imagens 182a a 182f, as contas fixas nas 183a a 183f os orçamentos nas
+  184a a 184e e o painel do mês nas 185a a 185e; as 8 primeiras revistas em 08/12/2026 pelos passos novos da REC-11). Quando falta o que a lição
+  mostra, os dados de exemplo entram só na memória (`LessonDemoData.Need`: `ACCOUNT`, `CARD`, `CATEGORY`,
+  `INSTALLMENT`, `FREE_CATEGORY` e `SPENDING`, os quatro gastos de exemplo do mês dos orçamentos, ids -200 a -203; no painel do
+  mês, `BUDGETS`, os orçamentos de exemplo, e `OVER`, o gasto que faz um passar do limite num valor quebrado, `overBy`,
+  id -300; a
+  regra de valor certo e de gasto do dia a dia é uma só, `LessonDemoData.fixed` e `everyday`, usada também pelo
+  roteiro). **As outras 10 vão para a 2.2**: metas, dívidas, investimentos, previsão, saúde, o que se repete, backup,
+  bloqueio, importar extrato e modo compras. Os roteiros em rascunho estão no backup 8 (`_sessao/roteiros-la5.md`), e a
+  das metas, pronta (`DemosGoals.kt`, a cena do calendário, 6 textos e 4 testes), está no backup 24
+  (`_sessao/metas-2.2/`, com o patch); os dois ficam fora do repositório. A lição sem demonstração continua como na
+  1.9: na lista, abre a tela com o destaque; no cartão da dica, só "Agora não" e "Ir para". Da demonstração das metas
+  ficaram na 2.0 as duas correções (ERR-120 e ERR-121), as peças sem estado das telas das metas (`GoalTile`,
+  `GoalSheetContent`, `GoalEditorFields`... em `PlanScreens.kt`; as telas iguais) e a conferência da ordem do tempo da
+  câmera e do dedo em todas as demonstrações (`outOfOrder` no `LessonDemoTest`).
 
 ### Para a próxima sessão
+
+1. **2.0 salva no GitHub em 10/12/2026** (o ok do Hanry: "Certo, faz o commit e o push para o GitHub dessa versão da
+   2.0"; PRD 3.71): o trabalho desde o `b7cae29`, igual ao backup 25, num commit no branch `versao-2.0` (@COMMIT@), e o
+   push do `versao-2.0` com os commits locais de antes. **Sem merge no `main`, sem etiqueta e sem Release** (ele não
+   pediu o lançamento). Para a 2.0 sair, esperam o Hanry:
+   - o teste do APK de depuração (`Cryo-2.0-debug.apk`; o que conferir está no relatório de 09/12/2026);
+   - os três achados da Maçã no `b7cae29` (ERR-112 a 114, 4 / 4 / 4 no Bugômetro, que bloqueiam o merge e a publicação;
+     esperam a confirmação dela e o ok dele);
+   - o candidato a ERR-117, a conta fixa num cartão arquivado e os valores nos campos de digitar e nas mensagens rápidas.
+
+   As linhas do ERR-115 a 121 no `docs/ERROS.md` entram depois das do ERR-112 a 114 (o `KnownIssuesTest` não deixa
+   buracos). Na publicação, os requisitos da 2.0 mudam de situação (PRC-01, passo 10).
+2. **2.1, o foco agora** ("O foco agora é a 2.1", 10/12/2026): a UPIE (`docs/UPIE.md`) e o Motor de Seleção, só os dois,
+   com a Maçã reportando os erros no caminho. Pelo PRC-11: anotar as LAs, perguntar se a lista está fechada, a DLA e
+   só então o código. Sem commit até o ok do Hanry: um backup zip a cada etapa, por cima do commit da 2.0.
+3. **2.2**: as outras 10 demonstrações do "Aprender o Cryo" (a das metas pronta no backup 24, `_sessao/metas-2.2/`).
+4. **F-Droid**: acompanhar o !58818 (a 1.7); a 1.8 e a 1.9 entram pelo robô.
+
+### Para a próxima sessão (anterior, 09/12/2026)
 
 1. **2.0 em desenvolvimento** (PRD 11.1f), com **dois commits locais** em `versao-2.0` (05/12/2026, saídos do
    `75d3713`: o `0006fce`, com as LAs 1 a 4 e as auditorias dos backups 4 e 6, e o seguinte, com a auditoria do backup 7,
@@ -769,9 +884,30 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
    **Agora**: a **LA5** (RF-GUI-09..13: o "Aprender o Cryo" como um mini-filme, as 21 lições). **Feito** (backup 8,
    05/12/2026, e no segundo commit local): a base (o tocador, a tela, o cartão da dica com três botões, a lista) e 4
    demonstrações (frase, calculadora, simular compras e "Me devem"), cada quadro conferido nas imagens 177 a 201.
-   **Falta**: as outras 17 (LA5b), uma de cada vez e conferidas quadro a quadro, com a câmera `fit` e os `DemoSpot`, a
-   partir dos roteiros do rascunho (no backup 8, `_sessao/roteiros-la5.md`); depois os docs, a suíte inteira e o backup
-   (LA5c). O backup 9 vale a partir do `75d3713` (o último commit no GitHub): os commits locais não saíram do contêiner.
+   Em 07/12/2026, sem commit (backups 14 a 16): mais 4, a voz, editar, categorias e o cartão (**8 das 21**), e os
+   defeitos achados no caminho (ERR-108 a ERR-111). Em 08/12/2026, a das contas fixas (**9 das 21**, imagens 183a a 183f) e dois defeitos achados nela, corrigidos com os
+   guardas (ERR-115, o valor em árabe numa linha só, e ERR-116, os blocos das contas fixas; PRD 3.61; backup 18).
+   No mesmo dia, a dos orçamentos (**10 das 21**, imagens 184a a 184e; PRD 3.64), com o ERR-118 achado nela (o bloco
+   do orçamento cortava a chance de passar; PRD 3.63) e os gastos de exemplo quando a pessoa ainda não gastou no mês
+   (`Need.SPENDING`; backup 19). Ao preparar a do painel do mês, o ERR-119 (o painel e a folha "Remanejar" mostravam
+   valores com "Esconder valores"; PRD 3.65). Em seguida, a do painel do mês (**11 das 21**, imagens 185a a 185e; PRD
+   3.66), com as regras do "Remanejar" em `domain/BudgetMove.kt` e os orçamentos e o gasto de exemplo (`Need.BUDGETS`
+   e `OVER`; backups 20 e 21).
+   Em 09/12/2026, a das metas ficou pronta (com o ERR-120 e o ERR-121; PRD 3.67 e 3.68), e o Hanry decidiu: **a 2.0
+   sai com as 11** (PRD 3.69). As outras 10 vão para a **2.2**, a das metas inclusive; ela está guardada no backup 24, em
+   `_sessao/metas-2.2/`, com o patch. **Fechamento da 2.0 feito em 09/12/2026** (LA5c, PRD 3.70; backup 25): a versão 15, as notas da versão, os READMEs, o
+   guia visual, as imagens da loja, a suíte inteira e o APK de depuração. Esperam o Hanry:
+   - o teste do APK (o que conferir está no relatório de 09/12/2026) e o ok para o commit (o trabalho desde o `b7cae29`
+     está só nos backups);
+   - os três achados da Maçã no `b7cae29`, que viram o ERR-112 a 114. No Bugômetro estão em 4 / 4 / 4 (provisórios) e
+     bloqueiam o merge e a publicação. Eles esperam a confirmação da Maçã no quadro e o ok dele;
+   - o candidato a ERR-117;
+   - a conta fixa num cartão arquivado;
+   - os valores nos campos de digitar e nas mensagens rápidas.
+
+   As linhas do ERR-115 a 121 no `docs/ERROS.md` entram depois das do ERR-112 a 114. O `KnownIssuesTest` não deixa
+   buracos na numeração. Em 08/12/2026 as 8 prontas foram
+   revistas pelos passos novos da REC-11 (o dedo e o contorno, PRD 3.60; backup 17). O backup 9 vale a partir do `75d3713` (o último commit no GitHub): os commits locais não saíram do contêiner.
    A prévia de duas demonstrações ("Anotar por frase" e "Simular compras") foi **aprovada pelo Hanry em 05/12/2026**
    ("1: certo, aprovados"), e as duas dúvidas da resposta 14 foram respondidas por ele no mesmo dia: sim nas duas (os dados reais
    também pela lista do "Aprender o Cryo", com os de exemplo quando falta o que a lição precisa; o botão do fim da
@@ -1013,6 +1149,12 @@ Pedido do Hanry de 04/12/2026, logo depois de publicar a 1.9: "comece a 2.0 pela
   agora" não passa por cima. Nenhum texto promete proteção absoluta (o seletor do Android não tem gravação condicional).
 - Os juros de "Me devem" são uma conta, nunca um número guardado à parte (ERR-098): tudo sai de
   `DebtMath.receivableTimeline`, refeita a cada vez a partir dos lançamentos e dos ajustes.
+- Um número que aparece em mais de um lugar sai de uma função só (ERR-121, REC-07): os meses até o prazo de uma meta e o
+  valor por mês são `Ledger.goalMonthsLeft` e `goalPlan` (pelo `goalMonthlyNeeded`), na folha, no "Guardar", no fim do
+  mês, na previsão e no ritmo; o valor por mês não muda depois de a pessoa guardar a parte do mês.
+- Conta que o Cryo escolhe sozinho passa por `Ledger.activeAccount` (ou `Ledger.payingAccount`, sem folha): conta
+  arquivada nunca vem escolhida nem paga nada, e o que vem marcado numa folha ou num cadastro é sempre uma das escolhas
+  à vista (ERR-111, REC-02).
 - Lista com campo de texto: `Modifier.keyboardSpace()` (RNF-ACS-02, ERR-080; o app é de borda a borda e o Android não
   encolhe a tela com o teclado). Folhas (`CryoSheet`) e cadastros (`EditorScaffold`) já sobem com o teclado.
 - Botão principal é sempre `CryoButton` (nunca `Button(` direto nas telas: `PrdConformanceTest` confere). Cartões e listas usam
@@ -1080,6 +1222,7 @@ app/src/main/java/io/github/h3yk0/cryo/
 │                       CategorySuggestions.kt (as categorias sugeridas: quais faltam e onde entram),
 │                       LessonDemoData.kt (os dados das demonstrações do "Aprender o Cryo"), SampleScale.kt
 │                       (a escala de cada moeda nos exemplos),
+│                       BudgetMove.kt (o "Remanejar" do painel do mês: para onde, de onde e quanto),
 │                       Debts.kt também com o "Me devem" (DebtMath.payType/moreType pelo lado da dívida),
 │                       engine/ (o motor financeiro: Engine.kt junta tudo; Stats, Recurrences, Outlook, Projection,
 │                       Signals, Health, Wealth, CategoryModel, TxKey),
@@ -1100,7 +1243,7 @@ app/src/main/java/io/github/h3yk0/cryo/
                         components/CategoryIcons.kt (os ícones das categorias, a folha "Escolher o ícone" e o emoji)
                         e screens/ReceivableScreens.kt (o "Me devem": a lista, a tela de cada pessoa e o cadastro)
                         e learn/ (o "Aprender o Cryo" animado: DemoKit.kt = as peças, DemoPlayer.kt = o tocador,
-                        Scenes.kt = as cenas, DemosStart.kt e DemosPlan.kt = os roteiros, LessonDemoScreen.kt = a tela)
+                        Scenes.kt = as cenas, DemosStart.kt, DemosOrganize.kt, DemosBudgets.kt e DemosPlan.kt = os roteiros, LessonDemoScreen.kt = a tela)
 ```
 
 Código nativo (1.5): `app/src/main/cpp/` = `CMakeLists.txt` (opções da compilação reproduzível), `cryo_whisper.cpp` (a ponte
@@ -1205,7 +1348,7 @@ apresentação vista; desde a 1.7, a vista do fluxo do dinheiro `flowView`, o te
 | Análises: previsão, calendário de calor, fluxo | `ui/screens/InsightsScreen.kt`, `ui/components/Charts.kt`, `domain/Analytics.kt` |
 | Dívidas (desde a 1.9, a parte Dívidas de Planejar: `DebtsPart`) | `ui/screens/DebtScreens.kt`, `domain/Debts.kt` |
 | "Me devem" (2.0): "Eu devo \| Me devem" em Planejar › Dívidas, quem te deve, "Recebi", "A receber" no Patrimônio, "Emprestei" no formulário | `ui/screens/ReceivableScreens.kt`, `DebtsPart` em `DebtScreens.kt`, `Ledger.receivableOverview`, `createReceivable`/`receiveBack`/`lendMore` em `data/Repository.kt`, `LendSection` em `ui/tx/TxForm.kt` |
-| "Aprender o Cryo" animado (2.0, LA5): a demonstração de cada lição, o tocador e o cartão da dica com três botões | `ui/learn/` (`DemoPlayer.kt`, `DemoKit.kt`, `Scenes.kt`, `DemosStart.kt`, `DemosPlan.kt`, `LessonDemoScreen.kt`), `domain/LessonDemoData.kt`, `GuideTipCard` e `showLesson` em `ui/components/Guide.kt`, `LearnScreen.kt` |
+| "Aprender o Cryo" animado (2.0, LA5): a demonstração de cada lição, o tocador e o cartão da dica com três botões | `ui/learn/` (`DemoPlayer.kt`, `DemoKit.kt`, `Scenes.kt`, `DemosStart.kt`, `DemosOrganize.kt`, `DemosBudgets.kt`, `DemosPlan.kt`, `LessonDemoScreen.kt`), `domain/LessonDemoData.kt`, `GuideTipCard` e `showLesson` em `ui/components/Guide.kt`, `LearnScreen.kt` |
 | Ajustes, categorias | `ui/screens/SettingsScreens.kt` |
 | Backup automático | `ui/screens/BackupScreens.kt`, `data/AutoBackup.kt`, `data/BackupRecovery.kt` (2.0), `notify/AutoBackupWork.kt` |
 | Importar extrato | `ui/screens/ImportScreen.kt`, `ui/screens/ImportModel.kt`, `importer/`; a transferência para outra conta da pessoa (1.9): `importer/OwnTransfer.kt` |
@@ -1219,7 +1362,7 @@ apresentação vista; desde a 1.7, a vista do fluxo do dinheiro `flowView`, o te
 | Ícone do app e marca | `res/drawable/ic_launcher_*.xml`, `ic_notification.xml`, `ic_cryo_badge.xml`, `ic_cryo_mark.xml` |
 | Lembretes e avisos (1.5) | `notify/` (`AlertPlanner.kt`, `Alerts.kt`, `AlertWork.kt`, `Shopping.kt`, `Sounds.kt`), `ui/screens/AlertScreens.kt` |
 | Momentos, ilustrações | `ui/components/Moments.kt`, `ui/components/Art.kt` |
-| Painel do mês (orçamento) | `ui/screens/BudgetMonthScreen.kt` |
+| Painel do mês (orçamento) | `ui/screens/BudgetMonthScreen.kt`, `domain/BudgetMove.kt` (o "Remanejar") |
 | Motor financeiro (previsão com faixa, recorrências, próximos meses, saúde, dívidas, rendimento) | `domain/engine/`, `ui/screens/EngineScreens.kt`, cartões em `InsightsScreen.kt` |
 | Contas fixas: ritmo, parcelas, juros, prazo e modelos (1.5) | `domain/Ledger.kt` (`BillCycle`), `data/BillTemplates.kt`, `ui/screens/PlanScreens.kt` (`BillCycleFields`) |
 | Importações feitas, apagar uma inteira (1.5) | `domain/ImportBatches.kt`, `ui/screens/ImportsScreen.kt` |
@@ -1250,12 +1393,12 @@ apresentação vista; desde a 1.7, a vista do fluxo do dinheiro `flowView`, o te
 
 ## 10. Testes
 
-Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 1.500 testes:
+Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 1.600 testes:
 
 | Arquivo | O que cobre |
 |---|---|
 | `LedgerTest`, `DebtsTest`, `PhraseParserTest` | Regras de dinheiro, faturas, previsão, dívidas, frases (JVM puro, com `JvmStrings`) |
-| `PhraseLanguagesTest`, `I18nTest` | Frases nas 9 outras línguas; valores, moedas e datas de cada língua; troca de língua e moeda |
+| `PhraseLanguagesTest`, `I18nTest` | Frases nas 9 outras línguas; valores, moedas e datas de cada língua; troca de língua e moeda; nas moedas árabes, a marca de direção junto do espaço que não quebra, e nas outras línguas o valor igual ao do Java (ERR-115) |
 | `RepositoryTest`, `MigrationTest` | Banco de dados e migrações (1→3 sem perder nada) |
 | `AutoBackupTest`, `BackupFlowTest` | Backup automático (regras e fluxo de tela com um provedor de arquivos falso, `TestDocsProvider`) |
 | `StatementImportTest`, `ImportFlowTest` | Leitores de extrato, conferência, importação de ponta a ponta |
@@ -1270,14 +1413,17 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
 | `SpokenTest`, `VoiceListenerTest`, `VoiceFlowTest` | Voz (1.5): português falado; a escuta com microfone e Whisper falsos (início, fim, cancelar, nada ouvido); a tela de eco (imagens 58–62) |
 | `WhisperHostTest` | A ponte JNI e o modelo de verdade, compilados para o computador (só com `-PwhisperHost=true`, depois de `app/src/test/cpp/build-host.sh`) |
 | `AlertPlannerTest`, `AlertActionsTest` | Avisos (1.5): cada regra com dados inventados (um por dia, dois horários, pessoa nova, tipo desligado, dispensado 3 vezes, ritmo, lembrete e sequência, resumo de domingo), exemplos, botões da notificação, desbloqueio, tela de bloqueio, figurinha no `MessagingStyle`, sons no silencioso |
-| `MomentsTest`, `BudgetMonthTest`, `Screens17Test` | Momentos depois de salvar e o modo compras; remanejar só no mês e backup; imagens 71–81 (painel, avisos, momentos, compras, botão de voz, fonte em 200%) |
+| `MomentsTest`, `BudgetMonthTest`, `BudgetMoveTest`, `Screens17Test` | Momentos depois de salvar e o modo compras; remanejar só no mês e backup; as escolhas que a folha "Remanejar" traz marcadas (para onde, de onde e quanto; JVM puro); imagens 71–81 (painel, avisos, momentos, compras, botão de voz, fonte em 200%); com os valores escondidos, o painel do mês com um remanejamento e um ajuste, a folha "Remanejar" e a da categoria sem nenhum valor (ERR-119) |
 | `ForecastTest`, `ForecastLabTest`, `Audit18Test`, `Audit18DataTest`, `KnownIssuesTest`, `Screens18Test` | Etapa 4: o previsor contra o primeiro motor em mundos inventados (`ForecastWorld`), a faixa de 80%, a época do ano, categorias e investimentos; o laboratório completo (só com `-PforecastLab=true`); as correções da auditoria; a biblioteca de erros (`docs/ERROS.md`) inteira e com as guardas ligadas; imagens 82–85 (previsão conferida, orçamentos, investimento, carteira) |
 | `BillCycleTest` | Contas fixas não mensais: ritmo, parcelas, juros, prazo, os modelos de cada língua e o `Ledger` seguindo o ciclo (JVM puro) |
 | `BillMatchTest`, `BillFlowTest`, `ProfileTest`, `GuidePlannerTest`, `GuideFlowTest`, `CardFixTest`, `Screens19Test` | Etapa 5: o casador de contas fixas e a previsão sem dobro; importar, ligar, desligar, juntar e criar a conta fixa depois; o perfil (imagens 86–88); as regras do guia com datas inventadas e as telas dele (89–91); estorno, fatura mantida ao editar, escolha da fatura e ajustar total (92–94) |
 | `MonthEndTest`, `IncomePlanTest`, `BudgetBillsTest`, `WhisperModelStoreTest`, `SourceTreeTest` | 1.6: o fim do mês (com os orçamentos), o orçamento pela renda e com as contas fixas, o modelo de voz baixado, nenhum binário no repositório |
-| `AccountStatementTest`, `StatementTest`, `EntryDefaultsTest`, `BillSkipTest`, `YearOutlookTest`, `GoalForecastTest`, `Screens16Test` | 1.6 (lotes LA): extrato da conta, filtro por conta, último dia e fatura da tela, pular o mês (com o backup), o ano, as metas e as imagens 106–114 |
+| `AccountStatementTest`, `StatementTest`, `EntryDefaultsTest`, `BillSkipTest`, `YearOutlookTest`, `GoalForecastTest`, `Screens16Test` | 1.6 (lotes LA): extrato da conta, filtro por conta, último dia e fatura da tela, pular o mês (com o backup), o ano, as metas (com a mesma conta dos meses e o mesmo valor por mês da folha da meta, ERR-121) e as imagens 106–114 |
 | `InboxTest`, `GeneralBudgetTest`, `MonthEndTest`, `ScreensVisualTest` | Reforma visual da 1.6 (LA9–LA13): a central (grupos, ordem, o sino, o destaque, nada repetido, o "visto" só em HMAC), o Geral (o gasto que conta, a sugestão, o dividido, nunca vira categoria), o fim do mês real (a soma das linhas, nada estimado) e as imagens 115–125 |
-| `CrashSmokeTest`, `HeatLevelsTest`, `InsightsFlowTest` | 1.7: todas as telas em seis situações difíceis (RNF-EST-01); os seis níveis do calendário e as iniciais da semana (JVM puro); a saúde no topo, Barras e Funil com a escolha guardada, o toque que abre o Extrato (categoria no mês, "Outras categorias" nas saídas), o funil sem valores escondidos e as imagens 126–132 |
+| `DatePickerHeadlineTest` | 2.0 (ERR-120, RF-LAN-06, ACS-06): o calendário do app (o `DatePickerDialogField` de verdade) com a data escolhida inteira no título, numa linha só, nas 14 línguas e com a fonte no dobro, em 30 de setembro de 2027 (a linha leva o texto inteiro e cabe na caixa; imagens 203, 203b em árabe e 203c com a fonte no dobro) |
+| `BudgetTileTest` | 2.0 (ERR-118, RF-ORC-11): o bloco do orçamento ao lado de outro (393 dp), nas 14 línguas, com e sem os valores escondidos: como fecha o mês e a chance de passar inteiros, cada linha cabendo, nenhuma com reticências e a chance numa linha própria (imagens 119b e 119c) |
+| `ArchivedAccountTest` | 2.0 (ERR-111, RF-CON-06): a conta arquivada nunca é escolhida sozinha: "Pagar fatura" com a conta do cartão arquivada, o "Paguei" das Previstas, "Pagar parcela" com a conta da dívida e a principal arquivadas, os cadastros da conta fixa e do cartão; a regra pura `activeAccount`/`payingAccount` |
+| `CrashSmokeTest`, `HeatLevelsTest`, `InsightsFlowTest` | 1.7: todas as telas em seis situações difíceis (RNF-EST-01), e com os valores escondidos nenhum valor fora dos campos de digitar (ERR-110); os seis níveis do calendário e as iniciais da semana (JVM puro); a saúde no topo, Barras e Funil com a escolha guardada, o toque que abre o Extrato (categoria no mês, "Outras categorias" nas saídas), o funil sem valores escondidos e as imagens 126–132 |
 | `LockRulesTest`, `LockFlowTest` | 1.7 (ERR-070): o tempo escolhido manda na volta, a folga do que o Cryo abriu, a janela protegida (JVM puro); no app de verdade: "Na hora" a cada volta, 1 minuto, girar a tela, voltar do seletor de arquivos, o modo privacidade, o Android antigo e a imagem 133 |
 | `TabSwipeTest`, `ArrangeTest` | 1.7: arrastar troca de aba, a borda livre, rolar não troca, as partes de Planejar, o gráfico do ano, árabe; a arrumação (blocos novos no lugar de sempre, nunca tudo escondido, o texto guardado, a folha, o Início, o backup) e a imagem 134 |
 | `ThemeSeedTest`, `ThemeScreensTest` (com `ThemeAppFlowTest`) | 1.8: o contraste em mil cores, o Gelo de sempre, quem nunca escolheu; a tela da cor (140–141), o app inteiro e o bloqueio na cor (142), o ícone ao sair, "Animações do app" |
@@ -1297,7 +1443,7 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
 | `CalculatorTest`, `CalculatorFlowTest` | 2.0 (LA2, RF-CAL-01..04): a conta (a ordem, a porcentagem como no celular, o arredondamento no centavo e na unidade do iene e do won, o limite do campo, a divisão por zero, o negativo e o zero, as teclas, a conta que começa com o valor do campo, cada língua e teclas sorteadas que nunca quebram a conta; JVM puro); na tela: "Usar" põe o valor no campo, Voltar não muda nada, o porquê quando não dá, os nomes das teclas, girar o celular, a fonte em 200%, o árabe da esquerda para a direita e a calculadora de dentro de outra folha (imagens 162 a 165) |
 | `EmojiIconTest`, `CategoryIconsTest`, `CategoryPickerFlowTest` | 2.0 (LA4, RF-AJU-15 e 16): o emoji guardado no ícone, o último emoji digitado e o filtro B (JVM puro); os 84 ícones em 10 grupos com o nome nas 14 línguas, as 15 sugeridas com as palavras-chave sem repetir no mesmo tipo, a ordem de quem instala, onde a sugerida entra, a que a pessoa já tem não aparece, os ícones novos de necessidade e, no empate de palavra-chave, a sugerida que ganha (opção A; JVM puro); na tela: a folha e o "Salvar", as sugeridas com o + e o desfazer nas duas abas, quem instala agora sem a seção, dois toques que não duplicam, o emoji, o Extrato com o emoji e o backup (imagens 166 a 169) |
 | `ReceivablesTest`, `ReceivablesDataTest`, `ReceivablesFlowTest` | 2.0 (LA3, RF-DIV-10..14, DAD-18): o lado da dívida, quanto falta receber, as parcelas divididas sozinhas, o atraso, emprestar e receber fora do "Saiu", do "Entrou" e dos orçamentos, a linha do fim do mês, o fluxo e o patrimônio (JVM puro); no banco: criar com e sem a saída, receber (com os juros do que volta a mais), emprestar mais, cada um com o desfazer, e o backup com o lado; na tela: "Eu devo \| Me devem", o cadastro "Emprestei agora" e "É de antes", "Recebi" com o desfazer, "Emprestei mais" e o perdão, "A receber" no Patrimônio e a saída que vira "Emprestei" (imagens 170 a 174) |
-| `LessonDemoTest`, `LessonDemoDataTest` | 2.0 (LA5, RF-GUI-09..13): cada demonstração quadro a quadro (imagens 177 a 197: 177 + a ordem da lição, a letra é o passo), o fim com "Ver de novo" e "Ir para" (198), parado com "Anterior" e "Próximo" (199), em árabe (200) e com a fonte em 200% (201); pausar, voltar um passo e a barrinha; passar por todas, do primeiro ao último instante, sem gravar nada; os dados da pessoa e os de exemplo só quando faltam (na moeda dela); os valores escondidos. No `GuideFlowTest`, os três botões da dica (imagem 89), "Me mostra como" e a lista que abrem a demonstração e o "Ir para" do fim |
+| `LessonDemoTest`, `LessonDemoDataTest` | 2.0 (LA5, RF-GUI-09..13): cada demonstração quadro a quadro (imagens 177 a 197: 177 + a ordem da lição, a letra é o passo), o fim com "Ver de novo" e "Ir para" (198), parado com "Anterior" e "Próximo" (199), em árabe (200) e com a fonte em 200% (201); pausar, voltar um passo e a barrinha; passar por todas, do primeiro ao último instante, sem gravar nada; os dados da pessoa e os de exemplo só quando faltam (na moeda dela); os valores escondidos; as contas fixas também depois do dia do modelo (até o último dia do mês, com o "+" em até 1 s) e sem dados; os orçamentos também no último dia do mês (sem como fecha o mês, com a legenda do resto do mês), sem categoria livre (uma das de sempre) e sem dados (os gastos de exemplo do mês enchem a barra); o painel do mês com a folha "Remanejar" já escolhida, nos dias 1 e no último e sem dados (os orçamentos de exemplo e o gasto que passa do limite num valor quebrado, em toda moeda); a regra pura dos dados de exemplo (cada `Need`, os gastos de exemplo só sem gasto no mês nas categorias livres, na moeda da pessoa). No `GuideFlowTest`, os três botões da dica (imagem 89), "Me mostra como" e a lista que abrem a demonstração e o "Ir para" do fim |
 | `AutoBackupTest`, `BillFlowTest`, `OwnTransferTest`, `ImportFlowTest`, `OwnTransferFlowTest`, `EmojiIconTest`, `CategoryPickerFlowTest`, `PurchaseSimTest` (os guardas da auditoria do backup 4 da 2.0) | ERR-090 a ERR-096: o backup único que nunca fica sem cópia inteira (na pasta e na nuvem, com a falha que esvazia o arquivo); a sugestão de conta fixa que mudou e não liga nem junta; a linha desmarcada que não fica com o outro lado da transferência; a importação e o desfazer que gravam tudo ou nada (com uma falha de verdade do banco) e a falha do cofre depois de gravar; só emoji de verdade no campo (e a tabela dos pictogramas igual à do Java 21); a conta fixa da simulação com a parcela de sempre; mudar só a arrumação, que faz o backup automático gravar |
 | `AutoBackupTest`, `BackupFlowTest`, `ReceivablesTest`, `ReceivablesDataTest`, `ReceivablesFlowTest`, `MigrationTest`, `PurchaseSimTest`, `SimulateFlowTest` (os guardas da auditoria do backup 6 da 2.0) | ERR-097 a ERR-100: a cópia do backup da nuvem guardada no celular antes de substituir (sem ler ou sem guardar, nada muda; o app fechado no meio; a gravação pela metade sem erro; outro celular; o backup trancado continua trancado; a cópia velha que não volta no lugar da nova), salvar, restaurar e descartar a cópia em Ajustes (imagem 175), o backup inteiro ao lado do arquivo danificado na pasta (176), a arrumação só depois de ler o arquivo novo e o backup de outro celular que fica; os juros de "Me devem" pela folha e pelo formulário, o crédito do extrato, editar, apagar e desfazer, a ordem do mesmo dia e o ajuste com a hora depois da migração; o centavo exato em "Me devem"; o total e a diferença da conta fixa que vem de uma compra, antes do "Salvar" |
 | `AutoBackupTest`, `BackupFlowTest`, `PrdConformanceTest` (os guardas da auditoria do backup 7 da 2.0) | ERR-102 a ERR-105: o "Descartar" que espera o backup que usa a cópia e só apaga a cópia que a pessoa viu (uma mais nova, uma usada de novo, uma em uso, a que já saiu), também pela tela; o backup trancado e cortado (ou mexido) que oferece o backup inteiro ao lado, e o de outra senha que oferece o do lado com o aviso e o "Substituir"; a cópia que não volta por cima do backup de outro celular na nuvem (nem depois de decidir substituir), com os próximos backups esperando, e as regras de "backup de outro celular"; os caminhos de menu com os nomes de verdade nas 14 línguas |
@@ -1326,7 +1472,8 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
   Patrimônio: `ReceivablesFlowTest`), 175–176 o backup (a cópia da nuvem guardada no celular e o backup inteiro ao lado
   do arquivo danificado: `BackupFlowTest`), 177–201 as demonstrações do "Aprender o Cryo" (177 + a ordem da lição,
   com a letra do passo; 198 o fim, 199 parado, 200 em árabe e 201 com a fonte em 200%: `LessonDemoTest`), 202 o conflito na
-  nuvem (o aviso, "Conferir e decidir" e a cópia com "Salvar uma cópia": `BackupFlowTest`).
+  nuvem (o aviso, "Conferir e decidir" e a cópia com "Salvar uma cópia": `BackupFlowTest`), 203 o calendário com a data
+  inteira (203b em árabe, 203c com a fonte no dobro: `DatePickerHeadlineTest`).
 - **`CryoRoot("insights")` num teste com `createAndroidComposeRule`** dá "You must call setGraph() before calling getGraph()":
   ali o `LaunchedEffect` da abertura roda antes do `NavHost` (que fica dentro do `Scaffold`, num subcompose) pôr o grafo. No
   celular a ordem é outra (o NavHost compõe no mesmo quadro). Nos testes, abra `CryoRoot(null)` e toque na aba (veja
@@ -1424,7 +1571,21 @@ Robolectric 4.16.1 (JVM, sem celular) + Roborazzi (imagens das telas). Cerca de 
   raízes e os toques não chegam); e no começo do mês os dados do mês são poucos (ainda sem salário, poucas categorias de
   gasto, nenhuma conta vencida). O `TestApp` dá o momento por visto (`markMonthClosedSeen`, também nos fluxos com o
   `CryoApp`), e os testes que dependem dos dados do mês usam `midMonthDay()` (hoje, do dia 15 em diante; antes, o dia 20
-  do mês passado).
+  do mês passado). E o último dia do mês também muda telas: nele, os orçamentos não mostram como a categoria fecha
+  (RF-PRV-06). O `LessonDemoTest` nunca usa o último dia como o dia dos testes (usa o dia antes), e o caso do último dia
+  tem o teste dele (`orcamentosNoUltimoDiaDoMes`). Teste novo que depende do dia: conferir também o dia 1 e o último.
+- **Texto em árabe nos testes** (2.0, ERR-115): o Robolectric com `@GraphicsMode(NATIVE)` usa o leitor de texto de
+  verdade do Android (é ele que desenha as imagens da loja em árabe), então a imagem mostra a quebra que o celular faria.
+  Para conferir num teste, use a linha desenhada de verdade (`Text(onTextLayout = ...)`: `lineCount`,
+  `isLineEllipsized(0)`); a ação de semântica `GetTextLayoutResult` refaz o texto na largura máxima e, num `Text`
+  comum, diz que passa da caixa sem passar (veja `ScreensVisualTest.valorEmArabeNumaLinhaSo` e `statsWhole`).
+- **Várias linhas cortadas num `Text`** (2.0, ERR-118): aí a ação de semântica `GetTextLayoutResult` serve, porque refaz o
+  texto com a mesma largura máxima que ele recebeu (as quebras e as reticências são as mesmas); confira linha a linha
+  (`isLineEllipsized`, o fim da última linha, a largura de cada uma), nunca pelo `hasVisualOverflow` dela, que diz que
+  passa sempre que o texto é mais estreito que a caixa (veja `BudgetTileTest`).
+- **O cache do Gradle e as imagens** (`org.gradle.caching=true`): depois de pôr um arquivo de volta como estava (ao
+  conferir que o guarda falha no código anterior), a rodada seguinte pode vir pronta do cache, com o resultado certo mas
+  sem refazer as imagens. Para refazer as imagens, rode com `--rerun`.
 - **Imagem de tela sem `@GraphicsMode(GraphicsMode.Mode.NATIVE)`**: o Roborazzi grava um "dump" (caixas coloridas com
   textos) em vez da tela. Toda classe que tira imagem precisa da anotação.
 - **Duas rodadas do Gradle ao mesmo tempo** corrompem o cache incremental do Kotlin ("Storage ... is already registered",
@@ -1723,11 +1884,12 @@ confirmação; caixa de marcar da conferência sem descrição para leitores de 
 1. **1.3** e **1.4**: publicadas no GitHub (06/11/2026); receita do F-Droid atualizada (!56186, 07/11/2026): acompanhar a 1.4 na loja.
 2. **1.5**: publicada no GitHub (16/11/2026); não vai para o F-Droid. **1.6**: publicada no GitHub (Releases de 22/11/2026); entra no F-Droid quando o merge request da receita for aceito. **1.7**: publicada no GitHub (23/11/2026); no F-Droid pelo !58818 (a 1.6 ficou de fora: não reproduziu). **1.8**: publicada no GitHub (03/12/2026); no F-Droid pelo robô (não precisa de merge request). **1.9**: publicada no GitHub (04/12/2026); no F-Droid pelo robô (não precisa de merge request); a LA11 passou para a 2.0.
 3. Revisão das traduções por quem fala cada língua (RF-LNG-08).
-4. **2.0** (em desenvolvimento desde 04/12/2026, PRD 11.1f; lista fechada e DLA aprovada): Contas fixas e o sino sem travar (LA1, feita), a calculadora no campo
+4. **2.0** (em desenvolvimento desde 04/12/2026, pronta para o teste do Hanry em 09/12/2026 e salva no GitHub em 10/12/2026, no branch `versao-2.0`, sem merge nem Release; PRD 11.1f, 3.70 e 3.71; lista fechada e DLA aprovada): Contas fixas e o sino sem travar (LA1, feita), a calculadora no campo
    de valor (LA2, feita), as contas a receber ("Me devem", LA3, feita), mais categorias e ícones com o emoji do teclado como ícone (a LA11 da 1.9, RF-AJU-15 e
-   16; LA4, feita), as correções das auditorias dos backups 4 e 6 (ERR-090 a ERR-100, feitas; commit local em `versao-2.0`, sem push) e
-   o "Aprender o Cryo" animado (a prévia aprovada em 05/12/2026). **2.1**: a UPIE (o motor que entende o que aconteceu com o dinheiro, documento do
-   Hanry de 03/12/2026, `docs/UPIE.md`) e o seletor. **Em stand-by**: o XPENC (sem o arquivo de teste) e o Cryo para
+   16; LA4, feita), as correções das auditorias dos backups 4 e 6 (ERR-090 a ERR-100, feitas) e
+   o "Aprender o Cryo" animado (a prévia aprovada em 05/12/2026; 11 das 21 lições, decisão do Hanry de 09/12/2026). **2.1**: a UPIE (o motor que entende o que aconteceu com o dinheiro, documento do
+   Hanry de 03/12/2026, `docs/UPIE.md`) e o Motor de Seleção (o seletor), só os dois ("A 2.1 continua só UPIE e Motor de
+   Seleção", 09/12/2026). **2.2**: as outras 10 demonstrações do "Aprender o Cryo" (a das metas já pronta, no backup 24). **Em stand-by**: o XPENC (sem o arquivo de teste) e o Cryo para
    iPhone na AltStore PAL. Ideias para depois: corrigir o saldo de uma conta, escolher vários lançamentos, dívida quitada
    como momento, as lições que ficaram fora do guia, corrigir um número no meio do valor (em todos os campos de valor) e
    anotar "Me devem" por frase e por voz.

@@ -777,11 +777,9 @@ fun DebtPaySheet(info: DebtInfo, l: Ledger, payoff: Boolean, onDismiss: () -> Un
         else -> info.monthlyNeeded ?: 0L
     }
     var amount by remember { mutableLongStateOf(suggested) }
+    // ERR-111 (RF-CON-06): nem a conta da dívida nem a principal vêm escolhidas se foram arquivadas.
     var acc by remember {
-        mutableStateOf(
-            d.accountId?.takeIf { id -> l.activeAccounts.any { it.id == id } } ?: settings.defaultAccountId
-                ?: l.activeAccounts.firstOrNull()?.id,
-        )
+        mutableStateOf(l.activeAccount(d.accountId) ?: l.activeAccount(settings.defaultAccountId) ?: l.activeAccounts.firstOrNull()?.id)
     }
     var date by remember { mutableStateOf(l.today) }
     var extraIsInterest by remember { mutableStateOf(true) }
@@ -903,7 +901,8 @@ fun DebtEditorScreen(id: Long?, owed: Boolean = false) {
     var receivedAmount by rememberSaveable { mutableLongStateOf(0L) }
     val defaultAcc = settings.defaultAccountId?.takeIf { id -> l.activeAccounts.any { it.id == id } } ?: l.activeAccounts.firstOrNull()?.id
     var receivedAcc by rememberSaveable { mutableStateOf(defaultAcc) }
-    var payAcc by rememberSaveable { mutableStateOf(existing?.accountId ?: defaultAcc) }
+    // ERR-111 (RF-CON-06): a conta arquivada da dívida não vem escolhida (as escolhas só mostram as contas à vista).
+    var payAcc by rememberSaveable { mutableStateOf(l.activeAccount(existing?.accountId) ?: defaultAcc) }
     var remind by rememberSaveable { mutableStateOf(existing?.remind ?: true) }
     var remindBefore by rememberSaveable { mutableIntStateOf(existing?.remindDaysBefore ?: 1) }
     var color by rememberSaveable { mutableIntStateOf(existing?.color ?: Palette.pick(l.s.debts.size * 3 + 1)) }

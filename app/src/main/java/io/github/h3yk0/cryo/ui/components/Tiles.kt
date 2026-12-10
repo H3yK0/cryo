@@ -99,6 +99,15 @@ fun CryoTile(
     /** No lugar da setinha (o anel de progresso da meta, por exemplo). */
     trailing: (@Composable () -> Unit)? = null,
     valueContent: (@Composable () -> Unit)? = null,
+    /** RF-GUI-09: a fração da barra já desenhada (só as demonstrações; veja `UsageBar`). */
+    progressFill: Float = 1f,
+    /** RF-GUI-09: a marca da linha de baixo, para o contorno das demonstrações (`demoMark`; fora delas, nada). */
+    subtitleModifier: Modifier = Modifier,
+    /**
+     * Quantas linhas a linha de baixo pode ter: duas, com reticências, numa frase só de resumo. Quem põe ali mais de uma
+     * informação (o bloco do orçamento: como fecha o mês e a chance de passar) pede todas, para nada sumir (ERR-118).
+     */
+    subtitleMaxLines: Int = 2,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val fg = tone?.onContainer ?: MaterialTheme.colorScheme.onSurface
@@ -137,12 +146,12 @@ fun CryoTile(
             if (subtitle != null) {
                 Text(
                     subtitle, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.72f),
-                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
+                    maxLines = subtitleMaxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp).then(subtitleModifier),
                 )
             }
             if (progress != null) {
                 Spacer(Modifier.height(8.dp))
-                UsageBar(progress, height = 6.dp, baseColor = progressColor ?: tone?.accent ?: MaterialTheme.colorScheme.primary)
+                UsageBar(progress, height = 6.dp, baseColor = progressColor ?: tone?.accent ?: MaterialTheme.colorScheme.primary, fill = progressFill)
             }
         }
     }

@@ -92,6 +92,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.isRoot
+import io.github.h3yk0.cryo.domain.Res
+import org.junit.Assert.assertTrue
 
 /**
  * RNF-EST-01 (1.7, LA1 da 1.7): nenhuma tela fecha nem trava. Cada teste abre **todas** as telas do app, uma de cada vez,
@@ -300,8 +306,37 @@ class CrashSmokeTest {
         CompositionLocalProvider(io.github.h3yk0.cryo.ui.components.LocalFixedToday provides day, content = content)
     }
 
+    /**
+     * ERR-110 (RF-INI-04, ACS-04): com "Esconder valores", nenhuma tela mostra um valor, nem na descrição para o leitor de
+     * tela. Fora da conferência, de propósito: os campos de digitar valor (o texto e a descrição do `AmountField`: é o que
+     * a pessoa digita) e as telas desta lista, com o porquê. As demonstrações ficam com o `LessonDemoTest`.
+     */
+    private val valuesShown = mapOf(
+        "passeio" to "os valores do passeio são os do almoço de exemplo, não os da pessoa",
+        "lançamento vindo da simulação" to "a fatura e as parcelas saem do valor do campo, que a pessoa digitou na simulação",
+        "conta fixa vinda da simulação" to "a soma da conta fixa sai do valor do campo, que a pessoa digitou (RF-SIM-03)",
+    )
+    private val money = Regex("""R\$[\s ]*[-−]?\d""")
+
+    /** Os textos e as descrições com um valor na tela agora, sem os campos de digitar valor. */
+    private fun valuesOnScreen(): List<String> {
+        val field = Res.s(R.string.amount_a11y, "", "\u0000").substringAfter('\u0000')
+        val out = ArrayList<String>()
+        fun walk(n: SemanticsNode) {
+            n.config.getOrNull(SemanticsProperties.Text)?.forEach { if (money.containsMatchIn(it.text)) out += it.text }
+            n.config.getOrNull(SemanticsProperties.ContentDescription)?.forEach { if (money.containsMatchIn(it) && !it.endsWith(field)) out += it }
+            n.children.forEach(::walk)
+        }
+        rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::walk)
+        return out
+    }
+
     private fun openAll(settings: AppSettings, dark: Boolean = false) {
         val list = screens()
+        val shown = LinkedHashMap<String, MutableSet<String>>()
+        fun check(name: String) {
+            if (settings.hideValues && name !in valuesShown) valuesOnScreen().forEach { shown.getOrPut(name) { LinkedHashSet() } += it }
+        }
         val index = mutableIntStateOf(0)
         rule.setContent {
             CryoTheme(mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, dynamicColor = false) {
@@ -319,6 +354,7 @@ class CrashSmokeTest {
                 demoState = null
                 rule.runOnUiThread { index.intValue = i }
                 rule.waitForIdle()
+                check(name)
                 // RF-GUI-09: a demonstração no instante que resume cada passo e no fim (a linha do tempo inteira, de 100
                 // em 100 ms, fica com o LessonDemoTest).
                 demoState?.let { d ->
@@ -339,6 +375,7 @@ class CrashSmokeTest {
                         if (e.message?.startsWith("Failed to inject touch input") != true) throw e
                     }
                     rule.waitForIdle()
+                    check(name)
                 }
             } catch (e: Throwable) {
                 throw AssertionError("A tela \"$name\" quebrou: ${e::class.simpleName}: ${e.message}", e)
@@ -346,6 +383,7 @@ class CrashSmokeTest {
         }
         // Cada demonstração abriu de verdade (e o atalho antigo, não).
         assertEquals(Lesson.entries.count(LessonDemos::has), demos)
+        assertTrue("valores à vista com \"Esconder valores\": $shown", shown.isEmpty())
     }
 
     @Test fun semDadoNenhum() = openAll(base)

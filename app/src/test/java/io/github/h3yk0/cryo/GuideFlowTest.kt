@@ -281,7 +281,10 @@ class GuideFlowTest {
         assertFalse(has(Res.s(R.string.demo_close)))
     }
 
-    /** RF-GUI-06: pelo perfil, a lista inteira com o que já se usa marcado; tocar numa lição a mostra de novo. */
+    /**
+     * RF-GUI-06: pelo perfil, a lista inteira com o que já se usa marcado; tocar numa lição a mostra de novo (pela
+     * demonstração dela, que também a conta como vista); o X da demonstração volta para a lista.
+     */
     @Test fun aprenderOCryoPeloPerfil() {
         showApp()
         waitText("Saldo em contas")
@@ -294,20 +297,18 @@ class GuideFlowTest {
         captureScreenRoboImage("screenshots/91_aprender_o_cryo.png")
         val before = runBlocking { GuidePlanner.progress(guideFacts(c, day), c.guide.log()) }
         assertTrue("os dados de exemplo já usam várias coisas", before in 3 until GuidePlanner.total)
-        // A lição da voz (ainda sem demonstração): a lista abre a tela da lição, o Início, e contorna o botão do meio da barra.
+        // A lição da voz: a lista a conta como vista e abre a demonstração dela, por cima da lista.
         val voice = Res.s(Lesson.VOICE.titleRes())
         rule.onNodeWithText(voice).performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(voice).fetchSemanticsNodes().isNotEmpty() }
+        val demo = openedDemo()
+        assertEquals(Lesson.VOICE, demo.demo.lesson)
         assertTrue(c.guide.log().lessons[Lesson.VOICE]?.seen == true)
         assertEquals(before + 1, runBlocking { GuidePlanner.progress(guideFacts(c, day), c.guide.log()) })
-        rule.onNodeWithContentDescription(voice).performClick()
-        waitText("Saldo em contas")
-        // O Início ficou limpo: ir a outra aba e voltar não reabre a lista.
-        rule.onNodeWithText("Extrato").performClick()
-        rule.waitForIdle()
-        rule.onNodeWithText("Início").performClick()
-        waitText("Saldo em contas")
-        assertFalse(has("Você já conhece"))
+        waitText(caption(demo, 0))
+        // O X volta para a lista, com a lição já marcada.
+        rule.onNodeWithContentDescription(Res.s(R.string.demo_close)).performClick()
+        waitText("Você já conhece")
+        assertFalse(has(caption(demo, 0)))
     }
 
     /** RF-GUI-01: o caderninho só tem chaves de lição e de tela, números, dias e sim/não. Nenhum valor, nome ou descrição. */

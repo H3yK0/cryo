@@ -3,28 +3,44 @@
 package io.github.h3yk0.cryo
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.h3yk0.cryo.data.AppSettings
+import io.github.h3yk0.cryo.data.LocaleSettings
 import io.github.h3yk0.cryo.data.ThemeMode
 import io.github.h3yk0.cryo.data.db.Bill
+import io.github.h3yk0.cryo.data.db.CategoryKind
+import io.github.h3yk0.cryo.domain.AppLanguage
+import io.github.h3yk0.cryo.domain.AppLocale
 import io.github.h3yk0.cryo.domain.GeneralBudget
 import io.github.h3yk0.cryo.domain.Inbox
 import io.github.h3yk0.cryo.domain.Ledger
+import io.github.h3yk0.cryo.domain.Money
+import io.github.h3yk0.cryo.domain.Res
 import io.github.h3yk0.cryo.domain.predict.MonthEnds
+import io.github.h3yk0.cryo.domain.ym
 import io.github.h3yk0.cryo.ui.LocalNav
 import io.github.h3yk0.cryo.ui.Navigator
 import io.github.h3yk0.cryo.ui.components.LocalContainer
@@ -39,6 +55,7 @@ import io.github.h3yk0.cryo.ui.screens.VoiceSettingsScreen
 import io.github.h3yk0.cryo.ui.theme.CryoTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -48,6 +65,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
+import java.util.Locale
 
 /**
  * Imagens 115–124 (reforma visual da 1.6, lotes LA9 a LA13): o Início com o sino, o destaque e os blocos (RF-INI-19/20/21),
@@ -72,12 +90,12 @@ class ScreensVisualTest {
         rule.waitUntil(10_000) { (c.repo.snapshot.value?.txs?.size ?: 0) > 50 }
     }
 
-    private fun show(dark: Boolean = false, content: @Composable () -> Unit) {
+    private fun show(dark: Boolean = false, s: AppSettings = settings, content: @Composable () -> Unit) {
         rule.setContent {
             CryoTheme(mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, dynamicColor = false) {
                 val nav = rememberNavController()
                 val navigator = remember { Navigator(nav) }
-                CompositionLocalProvider(LocalContainer provides c, LocalSettings provides settings, LocalNav provides navigator, LocalFixedToday provides day) {
+                CompositionLocalProvider(LocalContainer provides c, LocalSettings provides s, LocalNav provides navigator, LocalFixedToday provides day) {
                     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) { content() }
                 }
             }
@@ -184,6 +202,110 @@ class ScreensVisualTest {
         waitText("Total do mês")
         waitText("O que se repete")
         captureScreenRoboImage("screenshots/121_contas_fixas.png")
+    }
+
+    /**
+     * ERR-116 (RF-FIX-13): os três blocos do topo das contas fixas (A pagar, Pagas, Total do mês) nunca cortam o valor. Num
+     * terço da largura, um total grande saía com reticências ("R$ 12.346.…"); agora ele encolhe até caber, como todo valor
+     * do app (`MoneyText`).
+     */
+    @Test fun blocosDasContasFixasNuncaCortamOValor() {
+        val big = "Reforma da casa"
+        runBlocking {
+            c.repo.saveBill(Bill(name = big, amount = 12_345_678_90, dueDay = minOf(day.dayOfMonth + 3, day.lengthOfMonth()), startYm = day.year * 100 + day.monthValue, accountId = c.repo.snapshot.value!!.accounts.first().id))
+        }
+        rule.waitUntil(10_000) { c.repo.snapshot.value?.bills?.any { it.name == big } == true }
+        statsWhole("121b_contas_fixas_valor_grande")
+    }
+
+    /**
+     * ERR-115 e ERR-116: em árabe o símbolo da moeda vem depois do número ("ر.س."), e os totais dos dados de exemplo saíam
+     * cortados ("…4,267.44 ر.س"), mesmo com espaço de sobra (imagem 121c). Os guardas são o `valorEmArabeNumaLinhaSo` e o
+     * `I18nTest.moedasArabesComAMarcaDeDirecao` (a causa) e os outros dois testes dos blocos.
+     */
+    @Config(qualifiers = "+ar-rSA-ldrtl-w393dp-h852dp-xxhdpi")
+    @Test fun blocosDasContasFixasNuncaCortamOValorEmArabe() = statsWhole("121c_contas_fixas_arabe")
+
+    /** ERR-116 (ACS-04): com "Esconder valores", cada um dos três blocos é lido como "Valor escondido", nunca os pontinhos. */
+    @Test fun blocosDasContasFixasComOsValoresEscondidos() {
+        show(s = settings.copy(hideValues = true)) { PlanScreen(1) }
+        waitText(Res.s(R.string.bills_total))
+        val said = Res.s(R.string.common_valor_escondido)
+        statNodes().forEach { n ->
+            assertEquals(listOf(Money.HIDDEN), n.config.getOrNull(SemanticsProperties.Text)?.map { it.text })
+            assertEquals("o leitor de tela diz o que é", listOf(said), n.config.getOrNull(SemanticsProperties.ContentDescription))
+        }
+    }
+
+    /**
+     * ERR-115: nas três moedas árabes, o valor numa linha só, em todos os tamanhos de texto do app, com espaço de sobra. O
+     * espaço que não quebra entre o número e as letras da moeda fazia o Android medir de um jeito e quebrar de outro, e o
+     * último "." de "ر.س." caía sozinho na linha de baixo.
+     */
+    @Config(qualifiers = "+ar-rSA-ldrtl-w393dp-h852dp-xxhdpi")
+    @Test fun valorEmArabeNumaLinhaSo() {
+        val values = ArrayList<String>()
+        try {
+            for ((tag, cur) in listOf("ar-SA" to "SAR", "ar-AE" to "AED", "ar-EG" to "EGP")) {
+                AppLocale.set(AppLanguage.AR, LocaleSettings.latinDigits(AppLanguage.AR, Locale.forLanguageTag(tag)), cur)
+                for (v in listOf(0L, 26970L, 168000L, 123456789L)) values += Money.format(v)
+                values += Money.signed(-26970)
+                values += Money.HIDDEN
+                values += Money.compact(12345678)
+            }
+        } finally {
+            LocaleSettings.install(ApplicationProvider.getApplicationContext())
+        }
+        val layouts = HashMap<String, TextLayoutResult>()
+        rule.setContent {
+            CryoTheme(dynamicColor = false) {
+                val t = MaterialTheme.typography
+                val styles = listOf(
+                    "bodySmall" to t.bodySmall, "bodyMedium" to t.bodyMedium, "bodyLarge" to t.bodyLarge, "labelLarge" to t.labelLarge,
+                    "titleSmall" to t.titleSmall, "titleMedium" to t.titleMedium, "headlineSmall" to t.headlineSmall,
+                )
+                Column(Modifier.fillMaxWidth()) {
+                    for ((i, v) in values.withIndex()) for ((name, style) in styles) {
+                        Box(Modifier.fillMaxWidth()) { Text(v, style = style, onTextLayout = { layouts["$i $name: $v"] = it }) }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(values.size * 7, layouts.size)
+        val broken = layouts.filterValues { it.lineCount > 1 || it.isLineEllipsized(0) }.keys.sorted()
+        assertTrue("valores quebrados em duas linhas: $broken", broken.isEmpty())
+    }
+
+    /** Os valores dos três blocos do topo das contas fixas: cada um é o irmão do rótulo, dentro do mesmo bloco. */
+    private fun statNodes(): List<SemanticsNode> = listOf(R.string.plan_pagar, R.string.bills_paid, R.string.bills_total).map { id ->
+        val label = rule.onAllNodesWithText(Res.s(id), useUnmergedTree = true).fetchSemanticsNodes().first { it.parent?.children?.size == 2 }
+        label.parent!!.children.single { it.id != label.id }
+    }
+
+    /** Os três valores do topo das contas fixas, cada um inteiro: nenhuma reticência, uma linha só e nada passando da caixa. */
+    private fun statsWhole(image: String) {
+        show { PlanScreen(1) }
+        val pay = ledger().billStatuses(day.ym()).filter { it.bill.kind == CategoryKind.EXPENSE }
+        val values = listOf(
+            pay.filter { it.payment == null }.sumOf { it.bill.amount },
+            pay.filter { it.payment != null }.sumOf { it.payment?.amount ?: it.bill.amount },
+            pay.sumOf { it.payment?.amount ?: it.bill.amount },
+        ).map { Money.format(it) }
+        waitText(values.last())
+        statNodes().forEachIndexed { i, n ->
+            val v = values[i]
+            assertEquals(listOf(v), n.config.getOrNull(SemanticsProperties.Text)?.map { it.text })
+            val layouts = mutableListOf<TextLayoutResult>()
+            n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val layout = layouts.single()
+            assertFalse("$v cortado com reticências", layout.isLineEllipsized(0))
+            assertEquals("$v numa linha só", 1, layout.lineCount)
+            // A largura do valor inteiro, numa linha, cabe no lugar que ele ocupa no bloco.
+            val whole = layout.getLineRight(0) - layout.getLineLeft(0)
+            assertTrue("$v não cabe no bloco (${n.size.width} < $whole)", n.size.width + 1 >= whole)
+        }
+        captureScreenRoboImage("screenshots/$image.png")
     }
 
     /** RF-MET-07: o total guardado e cada meta num bloco; tocar abre a folha com as quatro ações. */

@@ -2,6 +2,43 @@
 
 **English** · [Português](docs/CHANGELOG.pt-BR.md)
 
+## 2.0 — a calculator in every amount field, "Owed to me", your own icons and an animated Learn Cryo
+
+**Fixes first**
+- **Bills no longer freezes** (issue #15): Plan › Bills and the bell on Home open right away. Cryo used to ask Android's secure keystore about each recent entry while drawing the screen; now it does that in the background, once per description
+- **Backups you can trust.** The single backup file is never left without a complete copy:
+  - in a folder, the new file is written beside the old one and read back before it replaces it;
+  - in the cloud, a copy of what was there stays on your phone until the new file is read back whole.
+
+  If something else changed the file (another phone, an upload cut in the middle), Cryo pauses that destination and asks you, with "Check and decide", instead of writing over it. You can also "Save a copy" of what it kept. A password-protected file cut in the middle is called damaged, never "another password". Backups and spreadsheets saved by hand only say "saved" after Cryo reads them back. Old copies in a folder are only deleted when Cryo can prove from their content that it wrote them
+- **"Hide amounts" hides more**: the line of a card bill paid in part, the six-month bars and the heat calendar in Insights (also for the screen reader), the month overview with "Move budget", and the three blocks at the top of Bills
+- **An archived account never pays anything**: payment sheets, "I paid" in Upcoming, the notification buttons and card bills said in a phrase always use an account you still use
+- **Smaller fixes**:
+  - amounts in Arabic stay on one line;
+  - the budget block shows the whole chance of going over;
+  - the calendar shows the full date (in Portuguese the year was cut off);
+  - a goal has one amount per month: the same in its sheet, in "Save" and in the forecast, and it no longer changes after you save this month's part;
+  - bill suggestions ("Yes, this one", "Merge") check again before saving;
+  - importing and undoing an import save all or nothing;
+  - only a ticked line claims the other side of a transfer;
+  - the emoji field only takes an emoji;
+  - "Make it a bill" in Simulate purchases shows the total and the difference before you save;
+  - changing only the layout of a screen now triggers the automatic backup;
+  - menu paths in messages use the real screen names in Japanese, Chinese and Hindi.
+
+**New**
+- **A calculator in every amount field**: the small button in the corner opens Cryo's own calculator keys, with the sum you typed and the result as you go ("32.50 + 18.90" gives "$51.40"); "Use $51.40" puts it in the field. Multiplication and division come first, and percentages work like on your phone (100 + 10% = 110)
+- **"Owed to me"** (issue #3): Plan › Debts now has "I owe | Owed to me". Each person shows how much is left to receive and what you agreed, with "Received", "Lent more" and "Update balance", each with undo.
+  - Lending is not spending, and being paid back is not income: neither counts in what went out, what came in or the budgets. They have a line of their own at the end of the month, and "To receive" shows in your net worth.
+  - In the entry form, money going out of an account can become "Lent", and money coming in can become "Paid back to me".
+  - Database version 7 and backup version 3. Older backups still open, and older versions of Cryo refuse the new backup with the usual message.
+- **Your icons**: 84 icons in 10 groups ("Change the icon" in each category), or **any emoji from your keyboard**, painted in the category colour. **15 suggested categories** in Settings › Categories, each with + and undo; new installs start with them
+- **Learn Cryo, animated**: 11 lessons now play a short film made with Cryo's own screens. A finger taps, the camera zooms in on what matters, and each step has a caption.
+  - It uses your own data. When something is missing, sample data fills the gap only in memory, and nothing is saved.
+  - Pause, go back a step or "Watch again". On the tip of the day, "Show me how" plays it and "Take me there" opens the feature.
+  - Three new lessons: the calculator, Simulate purchases and "Owed to me".
+  - With animations off or a screen reader on, the steps stand still, with "Previous" and "Next".
+
 ## 1.9 — changes that show up right away, simulate a purchase, notes and Plan in five parts
 
 **Fixes first** (found while testing 1.8; several came from older versions)

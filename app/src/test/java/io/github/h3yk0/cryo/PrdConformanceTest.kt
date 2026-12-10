@@ -438,6 +438,9 @@ class PrdConformanceTest {
             "import_app_banco_procure_extrato", // o menu do app do banco, não o do Cryo
             "import_compras_vieram_com_valor", // "menu" é o dos três pontinhos da conferência
             "demo_recv_1", // os nomes chegam pelos marcadores, já traduzidos
+            "demo_categories_1", // os nomes chegam pelos marcadores: os títulos de verdade de Ajustes e de Categorias
+            "demo_bills_1", // os nomes chegam pelos marcadores: a aba Planejar e a parte Contas fixas (os rótulos da tela)
+            "demo_budgets_1", // os nomes chegam pelos marcadores: a aba Planejar e a parte Orçamentos (os rótulos da tela)
         )
     }
 }

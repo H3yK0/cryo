@@ -80,6 +80,7 @@ import io.github.h3yk0.cryo.ui.Routes
 import io.github.h3yk0.cryo.ui.components.keyboardSpace
 import io.github.h3yk0.cryo.ui.components.CardPadding
 import io.github.h3yk0.cryo.ui.components.CryoSection
+import io.github.h3yk0.cryo.ui.components.demoMark
 import io.github.h3yk0.cryo.ui.components.CryoTile
 import io.github.h3yk0.cryo.ui.components.Depth
 import io.github.h3yk0.cryo.ui.components.HomeHeader
@@ -504,7 +505,8 @@ internal fun BalanceBlock(
 @Composable
 private fun BalanceColumn(l: Ledger, onClick: () -> Unit, modifier: Modifier) {
     // Sem recorte de canto: ele cortava a primeira letra de "Saldo" e "Patrimônio", que ficam rente à margem.
-    Column(modifier.clickable(onClick = onClick)) {
+    // RF-GUI-09: o saldo marcado para o dedo da demonstração do cartão (é por ele que a Carteira abre).
+    Column(modifier.demoMark("balance").clickable(onClick = onClick)) {
         Text(stringResource(R.string.home_balance), style = MaterialTheme.typography.labelLarge, color = LocalContentColor.current.copy(alpha = 0.85f))
         MoneyText(l.totalBalance, style = MaterialTheme.typography.displaySmall, color = LocalContentColor.current, animate = true)
         Spacer(Modifier.height(4.dp))

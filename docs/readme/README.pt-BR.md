@@ -34,20 +34,21 @@ App Android de finanças pessoais: simples de usar, completo, offline e de códi
 
 ## O que ele faz
 
-- **Registro por frase ou voz.** Escreva ou fale "almoço 32,50 no débito" ou "tv 1300 em 10x no cartão". O Cryo entende o valor, a categoria, a conta, a data e as parcelas. Você só confere e salva.
+- **Registro por frase ou voz.** Escreva ou fale "almoço 32,50 no débito" ou "tv 1300 em 10x no cartão". O Cryo entende o valor, a categoria, a conta, a data e as parcelas. Você só confere e salva. Todo campo de valor também tem uma calculadora: faça a conta (32,50 + 18,90) e use o resultado.
 - **Um motor financeiro no seu celular.** A previsão do fim do mês agora vem com uma faixa e a chance de fechar no vermelho (2.000 cenários simulados com o seu próprio histórico). O Cryo também acha sozinho salário, aluguel e assinaturas, projeta o saldo dos próximos 12 meses, avisa de gastos fora do comum e cobranças repetidas, dá uma nota de saúde financeira com dicas, mostra os juros embutidos nas dívidas com um plano para quitar e o rendimento real dos investimentos. Tudo calculado sem internet.
 - **Calendário de calor e fluxo do dinheiro.** Veja em quais dias você mais gasta, nas cores da temperatura, e de onde o dinheiro veio e para onde foi — em barras ou num funil. Toque numa parte para ver as movimentações dela.
 - **Importar extrato do banco.** OFX, CSV, planilha (XLSX) ou PDF: você confere a lista antes de entrar, com categorias sugeridas, o que já está no Cryo desmarcado e o pagamento da fatura do cartão reconhecido. As transferências entre as suas contas também são reconhecidas: o Cryo pergunta na própria linha e lembra a resposta.
 - **Cartões de crédito.** Faturas, limite disponível e compras parceladas, cada parcela na fatura certa.
-- **Dívidas.** Empréstimos, financiamentos, acordos e dinheiro que você deve a alguém, separados do resto: quanto falta, parcelas atrasadas, quanto da renda vai para parcelas e quando você fica livre.
+- **Dívidas.** Empréstimos, financiamentos, acordos e dinheiro que você deve a alguém, separados do resto: quanto falta, parcelas atrasadas, quanto da renda vai para parcelas e quando você fica livre. E o outro lado também, "Me devem": quem deve para você, quanto falta receber e o que vocês combinaram — emprestar não é gasto e receber de volta não é renda.
 - **Planejamento.** Contas fixas com lembrete, orçamento por categoria e metas com valor mensal sugerido.
 - **Simular compras.** Anote o que você pensa comprar — à vista ou parcelado, neste mês ou mais à frente — e veja na hora se cabe no fim do mês; se não couber, o Cryo diz em quantas parcelas no cartão cabe. Nada é gravado até você decidir lançar.
 - **Investimentos e transferências** entre contas.
 - **14 línguas e a sua moeda.** Português, inglês, espanhol, francês, alemão, italiano, japonês, coreano, chinês, hindi, russo, ucraniano, árabe e hebraico (da direita para a esquerda), na moeda que você escolher (real, dólar, euro, libra, iene, won, rúpia, rublo, grívnia, shekel, rial e outras). O registro por frase e a importação de extratos funcionam em todas elas.
-- **Um passeio animado** mostra como usar o app na primeira vez (e de novo quando quiser, em Ajustes).
+- **Um passeio animado** mostra como usar o app na primeira vez (e de novo quando quiser, em Ajustes). E no "Aprender o Cryo", 11 lições agora passam como mini-filmes feitos com as telas do próprio app e com os seus dados: toque em "Me mostra como" numa dica, ou numa lição com ▶ na lista, e assista.
 - **Widget na tela inicial**, do tamanho que você quiser e com o que importa para você: o fim do mês, o saldo, quanto resta do orçamento Geral ou o patrimônio, com as próximas contas, os orçamentos ou as metas e um botão "Lançar".
 - **As telas do seu jeito.** Arraste para os lados para trocar de aba e organize cada tela: os blocos na ordem que você preferir, escondendo os que não usa.
 - **As suas cores.** Uma das 10 cores prontas, as do papel de parede (Material You) ou uma cor sua — o ícone e o widget acompanham —, no claro ou no escuro, com animações suaves que você pode desligar. No Natal e no Réveillon: enfeites leves, o trenó do Papai Noel e fogos, cada um com a sua chave.
+- **As suas categorias, os seus ícones.** 84 ícones em 10 grupos ou qualquer emoji do teclado, desenhado na cor da categoria. E 15 categorias sugeridas (Farmácia, Combustível, App de transporte e táxi, Filhos…) que você adiciona com um toque, em Ajustes › Categorias.
 
 ## Privacidade
 

@@ -84,14 +84,14 @@ import kotlin.math.roundToInt
  */
 
 /** Os algarismos que a pessoa digita num campo de valor para chegar a [cents] (o campo anda da direita para a esquerda). */
-private fun digitsOf(cents: Long): String = (cents / digitScale()).toString()
+internal fun digitsOf(cents: Long): String = (cents / digitScale()).toString()
 
 /** O valor do campo depois de digitar os [n] primeiros algarismos de [digits] (0 = o campo vazio). */
-private fun valueOf(digits: String, n: Int): Long =
+internal fun valueOf(digits: String, n: Int): Long =
     if (n <= 0) 0L else digits.substring(0, n.coerceAtMost(digits.length)).toLong() * digitScale()
 
 /** Quantas teclas de uma sequência que começa em [start], uma a cada [step] ms, já foram tocadas no instante [t]. */
-private fun pressed(t: Int, start: Int, step: Int, count: Int): Int =
+internal fun pressed(t: Int, start: Int, step: Int, count: Int): Int =
     if (t < start) 0 else ((t - start) / step + 1).coerceAtMost(count)
 
 /* ====================================== Simular compras ====================================== */
@@ -160,29 +160,40 @@ fun simulateDemo(input: DemoInput): Demo {
         DemoCam(14800, "answer", 1.05f, ay = .8f), DemoCam(18500, "answer", 1.05f, ay = .8f),
     )
     val chip = card?.let { "card$it" } ?: "acc$main"
+    // O dedo (REC-11): chega pelo lado onde vir de baixo passaria por outro botão e, depois do toque, levanta ali mesmo.
+    // No "Simular" (entre os outros atalhos) e no chip do cartão (no meio dos outros chips), ele pousa no lugar.
     val finger = buildList {
-        add(DemoPt(0, "sc1", .5f, 4f, alpha = 0f)); add(DemoPt(800, "sc1", .5f, 3f, alpha = 0f))
-        add(DemoPt(1500, "sc1", .5f, .45f)); add(DemoPt(2050, "sc1", .5f, .45f))
-        add(DemoPt(2400, "sc1", .6f, 1.5f, alpha = 0f))
-        add(DemoPt(3000, "add", .6f, 3f, alpha = 0f)); add(DemoPt(3600, "add", .55f, .5f)); add(DemoPt(4150, "add", .55f, .5f))
-        add(DemoPt(4500, "add", .6f, 1.6f, alpha = 0f))
-        add(DemoPt(4700, "name", .3f, 1.8f, alpha = 0f)); add(DemoPt(4900, "name", .3f, .55f)); add(DemoPt(5300, "name", .3f, .55f))
-        add(DemoPt(5700, "name", .5f, 2.5f, alpha = 0f))
-        add(DemoPt(6100, "amount", .4f, 1.5f, alpha = 0f)); add(DemoPt(6400, "amount", .4f, .5f)); add(DemoPt(6750, "amount", .4f, .5f))
-        add(DemoPt(7100, "amount", .6f, 2.2f, alpha = 0f))
-        add(DemoPt(8400, chip, .5f, 1.6f, alpha = 0f)); add(DemoPt(8750, chip, .5f, .5f)); add(DemoPt(9200, chip, .5f, .5f))
-        // O "+" das parcelas, no fim da linha (em árabe e hebraico, no começo: o lugar espelha sozinho).
+        add(DemoPt(0, "sc1", .5f, .5f, alpha = 0f)); add(DemoPt(tapSim - 650, "sc1", .5f, .5f, alpha = 0f))
+        add(DemoPt(tapSim - 250, "sc1", .5f, .5f)); add(DemoPt(tapSim + 120, "sc1", .5f, .5f))
+        add(DemoPt(tapSim + 350, "sc1", .54f, .68f, alpha = 0f))
+        // "Adicionar uma compra" fica no pé da tela: vem de baixo e some antes de a folha subir por cima dele.
+        add(DemoPt(tapAdd - 900, "add", .6f, 3f, alpha = 0f)); add(DemoPt(tapAdd - 300, "add", .55f, .5f))
+        add(DemoPt(tapAdd + 80, "add", .55f, .5f)); add(DemoPt(tapAdd + 300, "add", .58f, .7f, alpha = 0f))
+        // O nome pela direita (embaixo dele está o valor); o valor pela esquerda (no canto direito dele, a calculadora).
+        add(DemoPt(tapName - 450, "name", 1.08f, .55f, alpha = 0f)); add(DemoPt(tapName - 100, "name", .3f, .55f))
+        add(DemoPt(tapName + 250, "name", .3f, .55f)); add(DemoPt(tapName + 500, "name", .36f, .68f, alpha = 0f))
+        add(DemoPt(tapAmount - 500, "amount", -.1f, .6f, alpha = 0f)); add(DemoPt(tapAmount - 150, "amount", .4f, .5f))
+        add(DemoPt(tapAmount + 250, "amount", .4f, .5f)); add(DemoPt(tapAmount + 500, "amount", .44f, .7f, alpha = 0f))
+        add(DemoPt(tapCard - 450, chip, .5f, .5f, alpha = 0f)); add(DemoPt(tapCard - 150, chip, .5f, .5f))
+        add(DemoPt(tapCard + 120, chip, .5f, .5f)); add(DemoPt(tapCard + 330, chip, .54f, .68f, alpha = 0f))
+        // O "+" das parcelas, no fim da linha, chegando pela borda (em árabe e hebraico, no começo: o lado e o deslocamento
+        // espelham sozinhos). Embaixo dele está o "Preço à vista": levanta ali mesmo.
         if (plusTimes.isNotEmpty()) {
-            add(DemoPt(9500, "stepper", 1f, .5f, dx = -24f)); add(DemoPt(11200, "stepper", 1f, .5f, dx = -24f))
+            add(DemoPt(tapCard + 330, "stepper", 1f, .5f, dx = 30f, alpha = 0f)); add(DemoPt(plusTimes.first() - 120, "stepper", 1f, .5f, dx = -24f))
+            add(DemoPt(plusTimes.last() + 150, "stepper", 1f, .5f, dx = -24f))
+            add(DemoPt(plusTimes.last() + 400, "stepper", 1f, .66f, dx = -20f, alpha = 0f))
         }
-        add(DemoPt(11700, "stepper", .8f, 2f, alpha = 0f))
-        // Desce a folha arrastando para cima, como o dedo de alguém (reto e constante; a folha continua sozinha).
-        add(DemoPt(12100, "sheetView", .5f, .8f, alpha = 0f)); add(DemoPt(12400, "sheetView", .5f, .8f))
+        // Desce a folha arrastando para cima, como o dedo de alguém (reto e constante; a folha continua sozinha). Ele pousa no
+        // nome do mês (um texto, não um botão) e levanta no fim do arrasto, sem passar pelas categorias.
+        add(DemoPt(dragA - 400, "sheetView", .5f, .8f, alpha = 0f)); add(DemoPt(dragA - 100, "sheetView", .5f, .8f))
         add(DemoPt(dragA, "sheetView", .5f, .8f, lin = true)); add(DemoPt(dragB, "sheetView", .5f, .3f))
-        add(DemoPt(13000, "sheetView", .5f, .3f)); add(DemoPt(13450, "addThis", .5f, .5f)); add(DemoPt(13950, "addThis", .5f, .5f))
-        add(DemoPt(14300, "addThis", .6f, 2f, alpha = 0f))
-        add(DemoPt(14900, "switch", .5f, 2.5f, alpha = 0f)); add(DemoPt(15300, "switch")); add(DemoPt(17300, "switch"))
-        add(DemoPt(17900, "switch", .7f, 2.5f, alpha = 0f))
+        add(DemoPt(dragB + 250, "sheetView", .54f, .36f, alpha = 0f))
+        // "Pôr na simulação" pela direita (embaixo dele estão "Lançar" e "Virar conta fixa"); levanta enquanto a folha desce.
+        add(DemoPt(flingB - 50, "addThis", 1.08f, .55f, alpha = 0f)); add(DemoPt(tapThis - 200, "addThis", .55f, .5f))
+        add(DemoPt(tapThis + 150, "addThis", .55f, .5f)); add(DemoPt(closeA + 150, "addThis", .58f, .68f, alpha = 0f))
+        // A chave da compra pela direita (embaixo dela está "Como cheguei nesse número"): fica nela enquanto desliga e liga.
+        add(DemoPt(tapOff - 550, "switch", 1.6f, .5f, alpha = 0f)); add(DemoPt(tapOff - 200, "switch"))
+        add(DemoPt(tapOn + 250, "switch")); add(DemoPt(tapOn + 500, "switch", .58f, .7f, alpha = 0f))
     }
     val taps = listOf(tapSim, tapAdd, tapName, tapAmount, tapCard) + plusTimes + listOf(tapThis, tapOff, tapOn)
     // A resposta: o destaque fica enquanto o dedo desliga e liga a compra (é ali que a resposta muda).
@@ -360,32 +371,39 @@ fun receivablesDemo(input: DemoInput): Demo {
         DemoSpot(card, toastA + 100, 12600),
         DemoSpot("end_lent", fadeB + 400, total + DemoSpot.FADE, padX = 8f, padY = 2f),
     )
+    // O dedo (REC-11): chega pelo lado onde vir de baixo passaria por outro botão e, depois do toque, levanta ali mesmo. O
+    // "Anotar quem me deve" (sem nada embaixo), o "Salvar" e a aba Análises (no pé da tela) ele toca vindo de baixo.
     val finger = listOf(
-        DemoPt(0, "owed1", .5f, 3f, alpha = 0f), DemoPt(900, "owed1", .5f, 2.5f, alpha = 0f),
+        DemoPt(0, "owed1", 1.15f, .55f, alpha = 0f), DemoPt(900, "owed1", 1.15f, .55f, alpha = 0f),
         // O dedo fica em "Me devem" até o lado novo entrar (o quadro do passo mostra o toque e o resultado).
         DemoPt(1400, "owed1", .5f, .5f), DemoPt(2250, "owed1", .5f, .5f),
-        DemoPt(2650, "owed1", .6f, 2f, alpha = 0f),
+        DemoPt(2500, "owed1", .56f, .7f, alpha = 0f),
         DemoPt(2900, "recvNew", .6f, 2.5f, alpha = 0f), DemoPt(3300, "recvNew", .5f, .5f), DemoPt(3650, "recvNew", .5f, .5f),
-        DemoPt(3950, "recvNew", .6f, 1.8f, alpha = 0f),
-        DemoPt(4300, "recvName", .3f, 1.8f, alpha = 0f), DemoPt(4550, "recvName", .3f, .55f), DemoPt(4800, "recvName", .3f, .55f),
-        DemoPt(5150, "recvName", .5f, 2.2f, alpha = 0f),
-        DemoPt(5350, "recvAmount", .4f, 1.6f, alpha = 0f), DemoPt(5600, "recvAmount", .4f, .5f), DemoPt(5850, "recvAmount", .4f, .5f),
-        DemoPt(6200, "recvAmount", .6f, 2f, alpha = 0f),
-        DemoPt(7200, "recvNow1", .5f, 2f, alpha = 0f), DemoPt(7450, "recvNow1", .5f, .5f), DemoPt(7750, "recvNow1", .5f, .5f),
-        DemoPt(8100, "recvNow1", .4f, 1.6f, alpha = 0f),
-        DemoPt(8300, "recvNow0", .5f, 1.6f, alpha = 0f), DemoPt(8550, "recvNow0", .5f, .5f), DemoPt(8850, "recvNow0", .5f, .5f),
-        DemoPt(9200, "recvNow0", .6f, 2f, alpha = 0f),
-        // O "Salvar" fica embaixo, perto da borda: o dedo chega e sai por cima.
-        DemoPt(9800, "save", .55f, -1.2f, alpha = 0f), DemoPt(10300, "save", .55f, .5f), DemoPt(10650, "save", .55f, .5f),
-        DemoPt(10950, "save", .65f, -1f, alpha = 0f),
-        DemoPt(12500, receive, .5f, 2f, alpha = 0f), DemoPt(12850, receive, .5f, .5f), DemoPt(13150, receive, .5f, .5f),
-        DemoPt(13450, receive, .6f, 1.8f, alpha = 0f),
-        DemoPt(13850, "actionAmount", .4f, 1.6f, alpha = 0f), DemoPt(14050, "actionAmount", .4f, .5f), DemoPt(14300, "actionAmount", .4f, .5f),
-        DemoPt(14600, "actionAmount", .6f, 2f, alpha = 0f),
-        DemoPt(tapConfirm - 450, "actionConfirm", .55f, 2f, alpha = 0f), DemoPt(tapConfirm - 150, "actionConfirm", .55f, .5f),
-        DemoPt(tapConfirm + 150, "actionConfirm", .55f, .5f), DemoPt(tapConfirm + 450, "actionConfirm", .65f, 2f, alpha = 0f),
-        DemoPt(tapTab - 600, "tab3", .5f, -1.5f, alpha = 0f), DemoPt(tapTab - 200, "tab3", .5f, .45f),
-        DemoPt(tapTab + 150, "tab3", .5f, .45f), DemoPt(tapTab + 500, "tab3", .5f, -1.2f, alpha = 0f),
+        DemoPt(3900, "recvNew", .56f, .72f, alpha = 0f),
+        // O nome pela direita (embaixo dele está o valor); o valor pela esquerda (no canto direito dele, a calculadora).
+        DemoPt(tapName - 400, "recvName", 1.08f, .55f, alpha = 0f), DemoPt(tapName - 100, "recvName", .3f, .55f),
+        DemoPt(tapName + 150, "recvName", .3f, .55f), DemoPt(tapName + 400, "recvName", .36f, .68f, alpha = 0f),
+        DemoPt(tapAmount - 400, "recvAmount", -.1f, .6f, alpha = 0f), DemoPt(tapAmount - 100, "recvAmount", .4f, .5f),
+        DemoPt(tapAmount + 200, "recvAmount", .4f, .5f), DemoPt(tapAmount + 450, "recvAmount", .44f, .7f, alpha = 0f),
+        // "É de antes" pela direita e "Emprestei agora" pela esquerda: embaixo deles vêm o texto e os chips das contas.
+        DemoPt(tapBefore - 450, "recvNow1", 1.15f, .55f, alpha = 0f), DemoPt(tapBefore - 150, "recvNow1", .5f, .5f),
+        DemoPt(tapBefore + 150, "recvNow1", .5f, .5f), DemoPt(tapBefore + 400, "recvNow1", .56f, .7f, alpha = 0f),
+        DemoPt(tapNow - 450, "recvNow0", -.15f, .55f, alpha = 0f), DemoPt(tapNow - 150, "recvNow0", .5f, .5f),
+        DemoPt(tapNow + 150, "recvNow0", .5f, .5f), DemoPt(tapNow + 400, "recvNow0", .56f, .7f, alpha = 0f),
+        DemoPt(tapSave - 600, "save", .55f, 2.4f, alpha = 0f), DemoPt(tapSave - 200, "save", .55f, .5f),
+        DemoPt(tapSave + 150, "save", .55f, .5f), DemoPt(tapSave + 400, "save", .6f, .75f, alpha = 0f),
+        // O "Recebi" pela direita (embaixo dele está o "Anotar quem me deve"); some antes de a folha subir por cima dele.
+        DemoPt(tapReceive - 450, receive, 1.6f, .5f, alpha = 0f), DemoPt(tapReceive - 150, receive, .5f, .5f),
+        DemoPt(tapReceive + 120, receive, .5f, .5f), DemoPt(tapReceive + 350, receive, .56f, .7f, alpha = 0f),
+        // O valor da folha pela esquerda (no canto direito, a calculadora; embaixo, os chips das contas).
+        DemoPt(tapField - 350, "actionAmount", -.1f, .6f, alpha = 0f), DemoPt(tapField - 100, "actionAmount", .4f, .5f),
+        DemoPt(tapField + 150, "actionAmount", .4f, .5f), DemoPt(tapField + 400, "actionAmount", .44f, .7f, alpha = 0f),
+        // "Registrar" pela direita (embaixo dele está o "Cancelar"); levanta enquanto a folha desce.
+        DemoPt(tapConfirm - 450, "actionConfirm", 1.08f, .55f, alpha = 0f), DemoPt(tapConfirm - 150, "actionConfirm", .55f, .5f),
+        DemoPt(tapConfirm + 150, "actionConfirm", .55f, .5f), DemoPt(tapConfirm + 400, "actionConfirm", .58f, .68f, alpha = 0f),
+        // A aba Análises, de baixo (por cima dela fica o aviso com o "Desfazer").
+        DemoPt(tapTab - 600, "tab3", .5f, 2.2f, alpha = 0f), DemoPt(tapTab - 200, "tab3", .5f, .45f),
+        DemoPt(tapTab + 150, "tab3", .5f, .45f), DemoPt(tapTab + 400, "tab3", .54f, .7f, alpha = 0f),
     )
     val taps = listOf(tapOwed, tapNew, tapName, tapAmount, tapBefore, tapNow, tapSave, tapReceive, tapField, tapConfirm, tapTab)
     val title = Res.s(R.string.recv_new)
@@ -496,7 +514,7 @@ private fun DemoScope.ReceivablesLook(l: Ledger, hide: Boolean, from: String?, t
         key == "new" -> last
         else -> ov.open.indexOfFirst { "d${it.debt.id}" == key }.takeIf { it >= 0 }?.let { it + head }
     }
-    FocusColumn(indexOf(from), indexOf(to), p, Modifier.fillMaxSize()) {
+    ListFocusColumn(indexOf(from), indexOf(to), p, Modifier.fillMaxSize()) {
         if (empty) {
             EmptyState(Icons.Rounded.Handshake, Res.s(R.string.recv_empty_title), Res.s(R.string.recv_empty_text)) {
                 CryoButton(onClick = NoOp, modifier = Modifier.anchor("recvNew")) { Text(Res.s(R.string.recv_new)) }
@@ -579,10 +597,14 @@ private fun InsightsLook(l: Ledger, end: MonthEnd) {
 /**
  * Uma lista da cena com as margens e o espaço entre as peças da lista de verdade (16 e 10 dp) que rola sozinha para a peça
  * de índice [to] ficar inteira à vista, vindo da de [from] enquanto [p] vai de 0 a 1 (null = o começo). Mede e posiciona
- * na mesma passada: a mesma hora dá sempre o mesmo quadro.
+ * na mesma passada: a mesma hora dá sempre o mesmo quadro. A peça fica encostada embaixo (a lista rola só o que falta);
+ * com [centerTo], a de [to] para no meio da lista, quando dá para rolar até lá: a câmera que chega perto dela não pega a
+ * barra de baixo.
  */
 @Composable
-private fun FocusColumn(from: Int?, to: Int?, p: Float, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun ListFocusColumn(
+    from: Int?, to: Int?, p: Float, modifier: Modifier = Modifier, centerTo: Boolean = false, content: @Composable () -> Unit,
+) {
     Layout(content, modifier) { ms, c ->
         val pad = 16.dp.roundToPx()
         val gap = 10.dp.roundToPx()
@@ -595,8 +617,12 @@ private fun FocusColumn(from: Int?, to: Int?, p: Float, modifier: Modifier = Mod
         val contentH = (if (ps.isEmpty()) pad else y - gap) + pad
         val h = if (c.hasBoundedHeight) c.maxHeight else contentH
         val most = (contentH - h).coerceAtLeast(0)
-        fun shiftFor(i: Int?): Int = if (i == null || i !in ps.indices) 0 else (tops[i] + ps[i].height + pad - h).coerceIn(0, most)
-        val shift = lerp(shiftFor(from).toFloat(), shiftFor(to).toFloat(), p.coerceIn(0f, 1f)).roundToInt()
+        fun shiftFor(i: Int?, center: Boolean = false): Int = when {
+            i == null || i !in ps.indices -> 0
+            center -> (tops[i] + ps[i].height / 2 - h / 2).coerceIn(0, most)
+            else -> (tops[i] + ps[i].height + pad - h).coerceIn(0, most)
+        }
+        val shift = lerp(shiftFor(from).toFloat(), shiftFor(to, centerTo).toFloat(), p.coerceIn(0f, 1f)).roundToInt()
         layout(w, h) { ps.forEachIndexed { i, pl -> pl.placeRelative(pad, tops[i] - shift) } }
     }
 }

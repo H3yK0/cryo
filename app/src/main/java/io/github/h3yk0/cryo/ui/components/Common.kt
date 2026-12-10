@@ -537,6 +537,11 @@ fun UsageBar(
     height: Dp = 10.dp,
     baseColor: Color = MaterialTheme.colorScheme.primary,
     warn: Boolean = true,
+    /**
+     * RF-GUI-09: a fração da barra já desenhada, como o crescer ao aparecer (só as demonstrações do "Aprender o Cryo", que
+     * enchem a barra no relógio delas; a cor continua a de [ratio]). Nas telas, sempre a barra inteira.
+     */
+    fill: Float = 1f,
 ) {
     val color = when {
         !warn -> baseColor
@@ -548,7 +553,7 @@ fun UsageBar(
     val appear by rememberAppear()
     val value by animateFloatAsState(ratio.coerceIn(0f, 1f), motion(tween(Motion.LONG, easing = Motion.Emphasized)), label = "uso")
     LinearProgressIndicator(
-        progress = { value * appear },
+        progress = { value * appear * fill.coerceIn(0f, 1f) },
         modifier = modifier.fillMaxWidth().height(height),
         color = color,
         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -565,14 +570,17 @@ fun MonthSelector(
     prevLabel: String = Res.s(R.string.common_mes_anterior), nextLabel: String = Res.s(R.string.common_proximo_mes),
     /** RF-SIM-01: a simulação não volta para antes do mês de hoje. */
     prevEnabled: Boolean = true,
+    /** RF-GUI-09: as setas marcadas para o dedo das demonstrações (nas telas, nada muda). */
+    prevModifier: Modifier = Modifier,
+    nextModifier: Modifier = Modifier,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        IconButton(onClick = onPrev, enabled = prevEnabled) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, prevLabel) }
+        IconButton(onClick = onPrev, enabled = prevEnabled, modifier = prevModifier) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, prevLabel) }
         Text(
             label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f, fill = false).padding(horizontal = 8.dp),
         )
-        IconButton(onClick = onNext, enabled = nextEnabled) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, nextLabel) }
+        IconButton(onClick = onNext, enabled = nextEnabled, modifier = nextModifier) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, nextLabel) }
     }
 }
 
@@ -582,11 +590,15 @@ fun CryoTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    /** RF-GUI-09: o Voltar marcado para o dedo das demonstrações (nas telas, nada muda). */
+    backModifier: Modifier = Modifier,
 ) {
     TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
-            if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, Res.s(R.string.onboarding_voltar)) }
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = backModifier) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, Res.s(R.string.onboarding_voltar)) }
+            }
         },
         actions = actions,
         scrollBehavior = scrollBehavior,

@@ -225,10 +225,11 @@ object MonthEnds {
      * guardada a parte do mês.
      */
     fun goalLeftThisMonth(l: Ledger, g: io.github.h3yk0.cryo.data.db.Goal, @Suppress("UNUSED_PARAMETER") monthTxs: List<Tx>): Long {
-        val plan = goalPlan(l, g) ?: return 0L
+        // O plano do mês é o da folha da meta (`Ledger.goalPlan`, uma conta só: ERR-121).
+        val plan = l.goalPlan(g) ?: return 0L
         val now = l.today.ym()
         // O que entrou nela neste mês (o agendado também: ele já conta acima).
-        val thisMonth = l.goalHistory(g.id).filter { it.date.ym() == now }.sumOf(::goalNet)
+        val thisMonth = l.goalHistory(g.id).filter { it.date.ym() == now }.sumOf { l.goalNet(it) }
         return (plan - thisMonth).coerceAtLeast(0L)
     }
 
@@ -239,28 +240,9 @@ object MonthEnds {
     private fun goalLeftIn(l: Ledger, g: io.github.h3yk0.cryo.data.db.Goal, ym: YearMonth): Long {
         val deadline = g.deadline ?: return 0L
         if (ym.isAfter(deadline.ym())) return 0L
-        val plan = goalPlan(l, g) ?: return 0L
-        val scheduled = l.goalHistory(g.id).filter { it.date.ym() == ym }.sumOf(::goalNet)
+        val plan = l.goalPlan(g) ?: return 0L
+        val scheduled = l.goalHistory(g.id).filter { it.date.ym() == ym }.sumOf { l.goalNet(it) }
         return (plan - scheduled).coerceAtLeast(0L)
     }
 
-    /**
-     * O plano por mês de uma meta com prazo: o que faltava no começo deste mês ÷ os meses até o prazo, contando este.
-     * Null sem prazo ou com a meta já cumprida no começo do mês.
-     */
-    private fun goalPlan(l: Ledger, g: io.github.h3yk0.cryo.data.db.Goal): Long? {
-        val deadline = g.deadline ?: return null
-        val start = l.today.ym().atDay(1)
-        val savedAtStart = l.goalHistory(g.id).filter { it.date.isBefore(start) }.sumOf(::goalNet)
-        val missingAtStart = g.target - savedAtStart
-        if (missingAtStart <= 0) return null
-        val months = ChronoUnit.MONTHS.between(l.today.ym(), deadline.ym()).coerceAtLeast(0) + 1
-        return (missingAtStart + months - 1) / months
-    }
-
-    private fun goalNet(t: Tx) = when (t.type) {
-        TxType.GOAL_IN -> t.amount
-        TxType.GOAL_OUT -> -t.amount
-        else -> 0L
-    }
 }

@@ -3,6 +3,14 @@
 package io.github.h3yk0.cryo.ui.learn
 
 import androidx.compose.foundation.background
+import kotlin.math.min
+import kotlin.math.max
+import io.github.h3yk0.cryo.ui.components.LocalDemoMarks
+import io.github.h3yk0.cryo.ui.components.DemoMarks
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.HorizontalAlignmentLine
+import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -30,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -60,6 +69,35 @@ import androidx.compose.material3.Icon
 import io.github.h3yk0.cryo.ui.components.BottomBarSurface
 import io.github.h3yk0.cryo.ui.components.CryoButton
 import io.github.h3yk0.cryo.ui.components.CryoTopBar
+import io.github.h3yk0.cryo.ui.components.Depth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layoutId
+import io.github.h3yk0.cryo.data.db.TxType
+import io.github.h3yk0.cryo.domain.AccountStatement
+import io.github.h3yk0.cryo.domain.ym
+import io.github.h3yk0.cryo.ui.components.FlatItem
+import io.github.h3yk0.cryo.ui.components.MonthSelector
+import io.github.h3yk0.cryo.ui.components.Segmented
+import io.github.h3yk0.cryo.ui.components.groupedRow
+import io.github.h3yk0.cryo.ui.screens.DayHeader
+import io.github.h3yk0.cryo.ui.screens.SourceChip
+import io.github.h3yk0.cryo.ui.screens.SummaryCell
+import io.github.h3yk0.cryo.ui.screens.TxFilter
+import io.github.h3yk0.cryo.ui.theme.CryoTheme
+import kotlin.math.roundToInt
 
 /*
  * RF-GUI-09 (2.0, LA5): as telas das demonstrações, montadas com as mesmas peças das telas de verdade (o cabeçalho do
@@ -109,9 +147,10 @@ fun DemoScope.TabScene(
 }
 
 /**
- * Uma tela de cadastro do app (o Novo lançamento e as do `EditorScaffold`): a barra de cima com o Voltar e o [title], o
- * conteúdo com as margens de sempre (rolado na fração [scroll]) e, embaixo, o problema que impede salvar ([problem], em
- * vermelho, como no Novo lançamento) e o botão de salvar ("save"). As folhas vão em [overlay], por cima de tudo.
+ * Uma tela de cadastro do app (o Novo lançamento e as do `EditorScaffold`): a barra de cima com o Voltar, o [title] e os
+ * botões dela ([actions], como a lixeira do Editar lançamento), o conteúdo com as margens de sempre (rolado na fração
+ * [scroll]) e, embaixo, o problema que impede salvar ([problem], em vermelho, como no Novo lançamento) e o botão de salvar
+ * ("save"). As folhas e as janelas vão em [overlay], por cima de tudo.
  */
 @Composable
 fun DemoScope.EditorScene(
@@ -120,12 +159,13 @@ fun DemoScope.EditorScene(
     canSave: Boolean = true,
     problem: String? = null,
     scroll: Float = 0f,
+    actions: @Composable RowScope.() -> Unit = {},
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            CryoTopBar(title, onBack = NoOp)
+            CryoTopBar(title, onBack = NoOp, actions = actions)
             ScrolledColumn(scroll, Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), content = content)
             }
@@ -229,19 +269,41 @@ internal fun DemoTypedText(text: String, focused: Boolean, placeholder: String, 
 }
 
 /**
- * A mensagem de baixo (a "snackbar" do app), subindo enquanto [p] vai de 0 a 1; [action] é o botão dela ("Desfazer").
+ * A mensagem de baixo (a "snackbar" do app), aparecendo enquanto [p] vai de 0 a 1; [action] é o botão dela
+ * ("Desfazer"). Ela surge no lugar, crescendo de 80% e acendendo, e some do mesmo jeito, como a do Material no app
+ * (o SnackbarHost não desliza a mensagem); assim o dedo e o anel de um toque no "Desfazer" ficam onde ela estava.
+ * [modifier] marca a mensagem e [actionModifier], o botão (para a câmera e o dedo).
  */
 @Composable
-fun BoxScope.DemoSnackbar(text: String, p: Float, action: String? = null) {
+fun BoxScope.DemoSnackbar(
+    text: String, p: Float, action: String? = null, modifier: Modifier = Modifier, actionModifier: Modifier = Modifier,
+) {
     if (p <= 0f) return
-    Snackbar(
-        action = action?.let { a ->
-            { TextButton(onClick = NoOp, colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor)) { Text(a) } }
-        },
-        modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
-            .graphicsLayer { translationY = (1f - p.coerceIn(0f, 1f)) * 140.dp.toPx(); alpha = p.coerceIn(0f, 1f) },
-    ) { Text(text) }
+    // A mensagem é uma camada por cima da tela (o que ela cobre não leva mais o anel do toque).
+    DemoLayer {
+        Snackbar(
+            action = action?.let { a ->
+                {
+                    TextButton(
+                        onClick = NoOp, colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+                        modifier = actionModifier,
+                    ) { Text(a) }
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
+                .graphicsLayer {
+                    val q = p.coerceIn(0f, 1f)
+                    alpha = q
+                    scaleX = .8f + .2f * q
+                    scaleY = .8f + .2f * q
+                }
+                .then(modifier).demoCover(),
+        ) { Text(text) }
+    }
 }
+
+/** A altura da mensagem de baixo com a margem dela: o quanto o botão "Lançar" sobe quando ela aparece (ERR-046). */
+internal val DemoSnackLift = 72.dp
 
 /**
  * A troca de tela do app (DS-MOV-01): a tela nova [to] entra pelo lado (a da frente; em árabe e hebraico, a outra) e a
@@ -284,6 +346,254 @@ fun TabFade(p: Float, from: @Composable () -> Unit, to: @Composable () -> Unit) 
         if (q >= .5f) {
             val r = (q - .5f) * 2
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = r; scaleX = .92f + .08f * r; scaleY = .92f + .08f * r }) { to() }
+        }
+    }
+}
+
+/* ============================================ o Extrato ============================================ */
+
+/** O item que a [FocusColumn] traz para a vista (marcado com `Modifier.layoutId(DemoFocus)`). */
+internal object DemoFocus
+
+/** O segundo item que a [FocusColumn] traz para a vista, depois do primeiro (marcado com `Modifier.layoutId(DemoFocusNext)`). */
+internal object DemoFocusNext
+
+/**
+ * Uma coluna que mostra só o que cabe e rola, na fração [focus], até o item marcado com `Modifier.layoutId(DemoFocus)`:
+ * 0 = o começo; 1 = o item à vista (quando ele começa para baixo do meio, sobe até um terço da altura). Depois, na
+ * fração [next], segue do primeiro até o item marcado com `Modifier.layoutId(DemoFocusNext)`, do mesmo jeito (para
+ * cima ou para baixo). Como a [ScrolledColumn], mede e posiciona na mesma passada: o mesmo instante dá sempre o mesmo
+ * quadro. A conta usa o alto do item, e não a altura dele: a linha que fecha ou abre ([Reveal]) não mexe na rolagem.
+ *
+ * Com [minimal], rola só o que falta para o item aparecer inteiro, com uma folga embaixo (o item que já está à vista
+ * fica onde está: o que vem antes dele, como o seletor do mês da fatura, continua na tela). Aí a conta usa também a
+ * altura do item.
+ *
+ * Com [part], o ponto pode ser uma parte no fundo de uma peça (uma categoria da grade de verdade, marcada com
+ * [demoFocusPart]): as linhas de alinhamento dela sobem pelas peças até aqui, com o alto e o pé da parte.
+ */
+@Composable
+internal fun FocusColumn(
+    focus: Float, modifier: Modifier = Modifier, next: Float = 0f, minimal: Boolean = false, part: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    Layout(content, modifier) { measurables, constraints ->
+        val inner = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        val placeables = measurables.map { it.measure(inner) }
+        val contentH = placeables.sumOf { it.height }
+        val w = placeables.maxOfOrNull { it.width }?.coerceIn(constraints.minWidth, constraints.maxWidth) ?: constraints.minWidth
+        val h = contentH.coerceIn(constraints.minHeight, constraints.maxHeight)
+        var top = -1
+        var topNext = -1
+        var size = 0
+        var sizeNext = 0
+        var y = 0
+        measurables.forEachIndexed { i, m ->
+            if (top < 0 && m.layoutId == DemoFocus) { top = y; size = placeables[i].height }
+            if (top < 0 && part) {
+                // A parte marcada no fundo de uma peça ([demoFocusPart]): as linhas dela sobem até aqui.
+                val a = placeables[i][DemoFocusTop]
+                if (a != AlignmentLine.Unspecified) {
+                    top = y + a
+                    size = (placeables[i][DemoFocusBottom].takeIf { it != AlignmentLine.Unspecified } ?: a) - a
+                }
+            }
+            if (topNext < 0 && m.layoutId == DemoFocusNext) { topNext = y; sizeNext = placeables[i].height }
+            y += placeables[i].height
+        }
+        val maxShift = (contentH - h).coerceAtLeast(0)
+        val margin = 16.dp.roundToPx()
+        // Quanto rolar para o item que começa em [at] (com a altura [height]) ficar à vista (sem marca, nada).
+        fun most(at: Int, height: Int) = when {
+            at < 0 -> 0
+            minimal -> (at + height + margin - h).coerceIn(0, maxShift)
+            at > h / 2 -> (at - h / 3).coerceIn(0, maxShift)
+            else -> 0
+        }
+        val first = most(top, size) * focus.coerceIn(0f, 1f)
+        val shift = (if (topNext < 0) first else lerp(first, most(topNext, sizeNext).toFloat(), next.coerceIn(0f, 1f))).roundToInt()
+        layout(w, h) {
+            var yy = -shift
+            placeables.forEach { it.placeRelative(0, yy); yy += it.height }
+        }
+    }
+}
+
+/** O alto e o pé da parte marcada com [demoFocusPart], como a [FocusColumn] com `part` os lê. */
+internal val DemoFocusTop = HorizontalAlignmentLine(::min)
+internal val DemoFocusBottom = HorizontalAlignmentLine(::max)
+
+/**
+ * Marca esta parte de uma peça como o ponto da [FocusColumn] (com `part`): as duas linhas de alinhamento passam pelas
+ * peças de cima (como a linha de base de um texto), em qualquer língua e tamanho de letra.
+ */
+internal fun Modifier.demoFocusPart(): Modifier = this.layout { m, c ->
+    val p = m.measure(c)
+    layout(p.width, p.height, mapOf(DemoFocusTop to 0, DemoFocusBottom to p.height)) { p.placeRelative(0, 0) }
+}
+
+/**
+ * As marcas da cena com a parte [name] de uma peça de verdade (marcada lá com `demoMark`) como o ponto da
+ * [FocusColumn] (com `part`): para rolar até uma categoria da grade, que é uma peça só.
+ */
+@Composable
+internal fun FocusPart(name: String?, content: @Composable () -> Unit) {
+    val base = LocalDemoMarks.current
+    if (name == null || base == null) { content(); return }
+    val marks = remember(base, name) { DemoMarks { n -> if (n == name) base.mark(n).demoFocusPart() else base.mark(n) } }
+    CompositionLocalProvider(LocalDemoMarks provides marks, content = content)
+}
+
+/**
+ * O mesmo que o [Reveal], como modificador (para uma linha que a peça de verdade desenha, como as das "Categorias
+ * sugeridas"): só a fração [shown] da altura, de cima para baixo e apagando junto.
+ */
+internal fun Modifier.revealed(shown: Float): Modifier {
+    val f = shown.coerceIn(0f, 1f)
+    return this.clipToBounds().graphicsLayer { alpha = f }.layout { m, c ->
+        val p = m.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        layout(p.width, (p.height * f).roundToInt()) { p.placeRelative(0, 0) }
+    }
+}
+
+/**
+ * Mostra a fração [shown] da altura de [content], de cima para baixo e apagando junto: a linha que sai da lista ou volta
+ * para ela, como os itens do Extrato de verdade (DS-MOV-07). Com 0 não ocupa espaço, mas continua na cena.
+ */
+@Composable
+private fun Reveal(shown: Float, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val f = shown.coerceIn(0f, 1f)
+    Layout(content, modifier.clipToBounds().graphicsLayer { alpha = f }) { ms, c ->
+        val p = ms.first().measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        layout(p.width, (p.height * f).roundToInt()) { p.placeRelative(0, 0) }
+    }
+}
+
+/**
+ * O Extrato da pessoa (a aba), com as peças de verdade: a barra de cima com a busca, o seletor do mês, o resumo do mês
+ * (entrou, saiu e o resultado), Lista | Calendário, os filtros e os lançamentos do mês por dia, do mais novo para o mais
+ * antigo, com o botão "Lançar" no canto, como no app.
+ *
+ * A linha de [target] (ela tem de estar nos dados de [input]) fica marcada como "row" e acesa com [glow] (0 a 1). Com
+ * [deleted], a cena a apagou: ela sai das contas (o resumo do mês e o total do dia) e fecha conforme [shown] vai a 0; ao
+ * desfazer, volta para as contas e abre de novo conforme [shown] vai a 1 (DS-MOV-07). [focus] rola a lista até ela
+ * ([FocusColumn]); [lift] (de 0 a 1) sobe o "Lançar" para cima da mensagem de baixo, como no app (ERR-046).
+ */
+@Composable
+fun DemoScope.ExtratoContent(
+    input: DemoInput, target: Tx? = null, glow: Float = 0f, deleted: Boolean = false, shown: Float = 1f,
+    focus: Float = 0f, lift: Float = 0f,
+) {
+    val l = input.l
+    val ym = l.today.ym()
+    val txs = l.monthTxs(ym)
+    val gone = if (deleted) target?.id else null
+    // O resumo do mês sem a linha apagada (ele é a soma das entradas e das saídas do mês, como o `monthSummary`).
+    val month = l.monthSummary(ym)
+    val summary = AccountStatement.Summary(
+        month.income - txs.filter { it.id == gone && it.type == TxType.INCOME }.sumOf { it.amount },
+        month.expense - txs.filter { it.id == gone && it.type == TxType.EXPENSE }.sumOf { it.amount },
+    )
+    val tint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = glow.coerceIn(0f, 1f))
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            CryoTopBar(
+                Res.s(R.string.tab_transactions),
+                actions = { IconButton(onClick = NoOp) { Icon(Icons.Rounded.Search, Res.s(R.string.txs_buscar)) } },
+            )
+            FocusColumn(focus, Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                MonthSelector(Dates.monthYear(ym, l.today), onPrev = NoOp, onNext = NoOp, modifier = Modifier.padding(horizontal = 8.dp))
+                FlatItem(Modifier.padding(horizontal = 16.dp)) {
+                    Row(Modifier.fillMaxWidth()) {
+                        SummaryCell(Res.s(R.string.month_in), summary.income, CryoTheme.colors.income, Modifier.weight(1f))
+                        SummaryCell(Res.s(R.string.month_out), summary.expense, CryoTheme.colors.expense, Modifier.weight(1f))
+                        SummaryCell(
+                            Res.s(R.string.txs_resultado), summary.result,
+                            if (summary.result >= 0) CryoTheme.colors.income else CryoTheme.colors.expense, Modifier.weight(1f), signed = true,
+                        )
+                    }
+                }
+                Segmented(
+                    listOf(0 to Res.s(R.string.txs_lista), 1 to Res.s(R.string.txs_calendario)), 0, {},
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SourceChip(null, l, onOpen = NoOp, onClear = NoOp)
+                    TxFilter.entries.forEach { f -> FilterChip(selected = f == TxFilter.ALL, onClick = NoOp, label = { Text(f.label) }) }
+                    FilterChip(
+                        selected = false, onClick = NoOp, label = { Text(Res.s(R.string.txs_previstas)) },
+                        leadingIcon = { Icon(Icons.Rounded.EventRepeat, null, Modifier.size(18.dp)) },
+                    )
+                }
+                txs.groupBy { it.date }.toSortedMap(compareByDescending { it }).forEach { (date, list) ->
+                    // As que continuam: com a linha apagada, as vizinhas já tomam o lugar dela (os cantos do grupo). Sozinha no
+                    // dia, ela leva o título do dia junto, ao sair e ao voltar.
+                    val rest = list.filter { it.id != gone }
+                    if (list.all { it.id == target?.id }) Reveal(shown) { DayHeader(date, list, l) } else DayHeader(date, rest, l)
+                    list.forEachIndexed { i, t ->
+                        if (t.id == target?.id) {
+                            // A marca na linha que aparece (a margem dos lados por fora dela): o contorno abraça a linha.
+                            Reveal(shown, Modifier.layoutId(DemoFocus)) {
+                                TxRow(
+                                    t, l, onClick = NoOp,
+                                    modifier = Modifier.padding(horizontal = Depth.Margin).anchor("row")
+                                        .groupedRow(i, list.size, tint, margin = 0.dp),
+                                )
+                            }
+                        } else {
+                            TxRow(t, l, onClick = NoOp, modifier = Modifier.groupedRow(rest.indexOf(t), rest.size))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(96.dp))
+            }
+        }
+        ExtendedFloatingActionButton(
+            onClick = NoOp, icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(Res.s(R.string.home_shortcut_new)) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = DemoSnackLift * lift.coerceIn(0f, 1f)),
+        )
+    }
+}
+
+/**
+ * Uma janela de confirmação do app (o `AlertDialog` do Material, como o "Apagar lançamento?"), desenhada na cena com as
+ * mesmas medidas e cores: enquanto [p] vai de 0 a 1, o fundo escurece e a janela aparece no meio, crescendo um pouco,
+ * como a de verdade. A janela fica marcada como "dialog"; o botão de confirmar ([confirm]), como "dlg_ok", e o outro
+ * ([dismiss]), como "dlg_cancel".
+ */
+@Composable
+fun DemoScope.DemoDialog(p: Float, title: String, text: String, confirm: String, dismiss: String) {
+    if (p <= 0f) return
+    val q = p.coerceIn(0f, 1f)
+    // A janela é uma camada por cima da tela (o que ela cobre não leva mais o anel do toque). O fundo escurece como o das
+    // janelas do Android: 60% de preto, nos dois temas.
+    DemoLayer {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f * q)), contentAlignment = Alignment.Center) {
+            Surface(
+                shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor,
+                tonalElevation = AlertDialogDefaults.TonalElevation,
+                modifier = Modifier.padding(horizontal = 16.dp).sizeIn(minWidth = 280.dp, maxWidth = 560.dp)
+                    .graphicsLayer { alpha = q; scaleX = .9f + .1f * q; scaleY = .9f + .1f * q }
+                    .anchor("dialog").demoCover(),
+            ) {
+                Column(Modifier.padding(24.dp)) {
+                    Text(
+                        title, style = MaterialTheme.typography.headlineSmall, color = AlertDialogDefaults.titleContentColor,
+                        modifier = Modifier.padding(bottom = 16.dp),
+                    )
+                    Text(
+                        text, style = MaterialTheme.typography.bodyMedium, color = AlertDialogDefaults.textContentColor,
+                        modifier = Modifier.padding(bottom = 24.dp),
+                    )
+                    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = NoOp, modifier = Modifier.anchor("dlg_cancel")) { Text(dismiss) }
+                        TextButton(onClick = NoOp, modifier = Modifier.anchor("dlg_ok")) { Text(confirm) }
+                    }
+                }
+            }
         }
     }
 }
